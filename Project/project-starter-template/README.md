@@ -1,9 +1,8 @@
-# Project Name
+# AI-Powered Student Companion
 
-> One-sentence description of what this project does and for whom.
-> _(Replace this whole header block with your real project info.)_
+An AI-powered platform that helps university students organize their academic life, plan their studies, and keep track of courses, assignments, exams, and deadlines in one place.
 
-**Team:** Name 1, Name 2, Name 3, Name 4
+**Team:** Alaa Elmir,Khadija Neji, Imen Nasr
 **Course:** CS 488 — AI-First Software Engineering
 **Status:** 🚧 In development
 
@@ -11,12 +10,20 @@
 
 ## What it does
 
-_2–3 sentences. The problem, your solution, and the AI-assisted part._
+The AI-Powered Student Companion is designed to help university students manage their academic workload from one central dashboard. Students can organize courses and deadlines, generate study plans based on upcoming exams, and upload lecture PDFs to create AI-generated summaries and quizzes. The platform also supports group-project task assignment and progress tracking, helping students stay organized and understand what needs attention next.
+**Main features**
+- Academic organization: Manage courses, assignments, exams, and deadlines.
+- AI study planning: Generate study plans based on upcoming exams and deadlines.
+- Lecture assistance: Upload lecture PDFs and generate summaries and quizzes.
+- Group-project collaboration: Assign tasks and track project progress.
+- Progress dashboard: View workload, progress, and upcoming deadlines.
 
 ## Tech stack
 
-_e.g. React + Vite frontend, FastAPI backend, PostgreSQL. (Keep in sync with `AI_CONTEXT.md`.)_
-
+Frontend: React or Next.js
+Backend: Node.js with Express
+Database: PostgreSQL or Supabase
+AI features: An LLM API for study-plan generation, summaries, and quizzes
 ## Getting started
 
 ```bash
