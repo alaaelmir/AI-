@@ -54,6 +54,7 @@ cp .env.example .env
 
 ## Documentation
 
+- [Requirements](docs/requirements.md) — what the system must do
 - [Architecture](docs/architecture.md) — how the system is put together
 - [Setup details](docs/setup.md) — full environment setup
 - [Decisions (ADRs)](docs/decisions/) — why we chose what we chose

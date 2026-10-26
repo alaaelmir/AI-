@@ -29,7 +29,8 @@ Main features:
 - Deadline / task reminders via an external email or push service.
 
 Link to design docs so the assistant can go deeper:
-- Requirements / design: `Lab5_Design_StudentCompanion (1).docx`
+- Requirements (FR-1..6, NFRs, use cases): [`docs/requirements.md`](docs/requirements.md)
+- Original design: `Lab5_Design_StudentCompanion (1).docx`
 - Architecture: [`docs/architecture.md`](docs/architecture.md)
 - Diagrams (in `docs/`): architecture, class views A/B, sequence diagrams for "Generate study plan" and "Upload lecture PDF and generate summary + quiz"
 - Decisions: [`docs/decisions/`](docs/decisions/)
