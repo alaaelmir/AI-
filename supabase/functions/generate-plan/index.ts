@@ -1,0 +1,105 @@
+// POST { exam_ids: string[], weekly_hours: number }
+// Reads the caller's exams (RLS-scoped via their JWT), asks the LLM for sessions,
+// validates the output, then replaces the caller's unfinished sessions for those exams.
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import { validatePlan, type Exam } from '../_shared/validate.ts';
+
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+
+const ATTEMPTS = 2;
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+  if (req.method !== 'POST') return json({ error: 'MethodNotAllowed' }, 405);
+
+  const auth = req.headers.get('Authorization');
+  if (!auth) return json({ error: 'Unauthorized' }, 401);
+
+  const body = await req.json().catch(() => null);
+  const examIds: unknown = body?.exam_ids;
+  const weeklyHours: unknown = body?.weekly_hours;
+  if (!Array.isArray(examIds) || examIds.length === 0 || !examIds.every((i) => typeof i === 'string')) {
+    return json({ error: 'exam_ids must be a non-empty array of ids' }, 400);
+  }
+  if (typeof weeklyHours !== 'number' || !(weeklyHours > 0) || weeklyHours > 80) {
+    return json({ error: 'weekly_hours must be a number between 0 and 80' }, 400);
+  }
+
+  // Caller's own JWT: every query below is filtered by RLS.
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: auth } },
+  });
+  const { data: u, error: authErr } = await db.auth.getUser();
+  if (authErr || !u.user) return json({ error: 'Unauthorized' }, 401);
+
+  const now = new Date();
+  const { data: exams, error: examErr } = await db
+    .from('items')
+    .select('id, title, due_at')
+    .eq('type', 'exam')
+    .eq('done', false)
+    .gt('due_at', now.toISOString())
+    .in('id', examIds as string[]);
+  if (examErr) return json({ error: 'DbError' }, 500);
+  if (!exams || exams.length === 0) return json({ error: 'NoUpcomingExams' }, 422);
+
+  const baseUrl = Deno.env.get('LLM_BASE_URL');
+  const apiKey = Deno.env.get('LLM_API_KEY');
+  const model = Deno.env.get('LLM_MODEL');
+  if (!baseUrl || !apiKey || !model) return json({ error: 'LlmNotConfigured' }, 500);
+
+  const prompt = [
+    `Today is ${now.toISOString()}. The student can study at most ${weeklyHours} hours per calendar week (Mon-Sun, UTC).`,
+    'Create dated study sessions for these exams. Every session must END before its exam time. Use only future times.',
+    'Exams (JSON): ' + JSON.stringify(exams.map((e) => ({ exam_id: e.id, title: e.title, due_at: e.due_at }))),
+    'Reply with JSON only: {"sessions":[{"exam_id":string,"topic":string,"starts_at":ISO-8601 UTC,"duration_minutes":integer 5-480}]}',
+  ].join('\n');
+
+  let sessions = null;
+  for (let attempt = 0; attempt < ATTEMPTS && !sessions; attempt++) {
+    try {
+      const res = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model,
+          temperature: 0.2,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: 'You are a study planner. Output valid JSON only.' },
+            { role: 'user', content: prompt },
+          ],
+        }),
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (!res.ok) continue;
+      const content = (await res.json())?.choices?.[0]?.message?.content;
+      const result = validatePlan(JSON.parse(content), exams as Exam[], weeklyHours, new Date());
+      if (result.ok) sessions = result.sessions;
+    } catch {
+      // timeout, network error, or non-JSON output: retry, then fail below.
+    }
+  }
+  if (!sessions) return json({ error: 'PlanGenerationFailed' }, 502);
+
+  // Replace only unfinished sessions; finished ones stay as history.
+  // Insert first, then delete the old rows, so a failed insert never loses the old plan.
+  const ids = exams.map((e) => e.id);
+  const old = await db.from('study_sessions').select('id').in('exam_id', ids).eq('done', false);
+  if (old.error) return json({ error: 'DbError' }, 500);
+  const ins = await db.from('study_sessions').insert(sessions);
+  if (ins.error) return json({ error: 'DbError' }, 500);
+  const oldIds = (old.data ?? []).map((r) => r.id);
+  if (oldIds.length > 0) {
+    const del = await db.from('study_sessions').delete().in('id', oldIds);
+    if (del.error) return json({ error: 'DbError' }, 500);
+  }
+
+  return json({ sessions });
+});
