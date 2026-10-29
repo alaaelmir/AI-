@@ -15,10 +15,10 @@
 **Name:** AI-Powered Student Companion
 **One-liner:** A web app that gives university students one dashboard for courses, deadlines, generated study plans, lecture summaries/quizzes, and group-project tracking.
 **Primary users:** University students (individually and in group projects).
-**The AI-assisted component:** An LLM (OpenAI-compatible adapter) generates summaries and quizzes from uploaded lecture PDFs. Slow PDF extraction and LLM calls run in a background worker, not in the request path. **Study plans are not LLM-generated** — they use a `SchedulingStrategy` (default: earliest-deadline-first).
+**The AI-assisted component:** An LLM (OpenAI-compatible adapter) generates summaries and quizzes from uploaded lecture PDFs. Slow PDF extraction and LLM calls run in a background worker, not in the request path. **MVP study plans are LLM-generated (ADR 0007)** by a Supabase Edge Function calling Grok; output is validated before saving. Post-MVP, a `SchedulingStrategy` may replace it (ADR 0004).
 
 **Team:** Alaa Elmir, Khadija Neji, Imen Nasr — CS 488, AI-First Software Engineering.
-**Status:** Design complete for MVP. Architecture and stack are accepted (ADRs 0002–0006). No application code exists yet. Do not assume anything is implemented unless it is in `apps/` or `src/`.
+**Status:** Design complete for MVP. Architecture and stack are accepted (ADRs 0002–0006). The MVP (auth, courses/exams/assignments, study plan) is in `src/` (Expo) and `supabase/`. Do not assume anything else is implemented.
 
 Main features:
 - Academic organization: courses, assignments, exams, deadlines.
@@ -41,12 +41,12 @@ Locked for MVP. Changing one of these requires an ADR.
 
 | Layer       | Choice                                                                 |
 |-------------|------------------------------------------------------------------------|
-| Language    | TypeScript on Node.js 20                                               |
-| Frontend    | Next.js App Router (`apps/web`); calls the Express API                 |
-| Backend     | Express REST API (`apps/api`) — modular monolith                       |
-| Database    | PostgreSQL via `DATABASE_URL`                                          |
-| Auth        | JWT access (15m) + refresh (7d); bcrypt                                |
-| AI          | OpenAI-compatible HTTP API behind adapter; summaries/quizzes only      |
+| Language    | TypeScript                                                             |
+| Frontend    | Expo (React Native) in `src/` (ADR 0007)                               |
+| Backend     | Supabase (Postgres + Auth + Edge Functions) in `supabase/` (ADR 0007)  |
+| Database    | Supabase Postgres with row-level security                              |
+| Auth        | Supabase Auth (email + password)                                       |
+| AI          | Grok via OpenAI-compatible API (`LLM_BASE_URL`), study plans in the Edge Function |
 | Async work  | PostgreSQL job table + Node worker                                     |
 | Storage     | Local disk (`UPLOAD_DIR`) behind a storage interface                   |
 | Notifications | In-app `Notification` rows; no email/push in v1                      |
@@ -76,7 +76,7 @@ Architecture rules:
 - Dashboard/notifications read through repositories; do not import other modules' internals.
 - PDF and LLM work goes through the job worker; uploads return `202 Accepted`.
 - LLM access only through the AI service adapter; validate structured output before saving.
-- Study-plan generation must not call the LLM.
+- MVP study plans: only the `generate-plan` Edge Function calls the LLM; validate its output before saving (ADR 0007).
 
 ## 4. Conventions the assistant MUST follow
 
@@ -101,7 +101,7 @@ Architecture rules:
 - Don't delete or rewrite large sections you weren't asked to touch.
 - Don't commit generated files, build output, `node_modules/`, or `.env`.
 - Don't run LLM or PDF processing inside a request handler.
-- Don't call the LLM from study-plan code.
+- Don't call the LLM from the client or expose the LLM key to the app.
 - Don't paste private user data, credentials, or students' lecture material into AI chats.
 
 ## 6. Glossary / domain terms

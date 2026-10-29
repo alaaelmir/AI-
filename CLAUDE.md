@@ -9,16 +9,17 @@ just adds Claude-specific working notes.
 
 ## Project in one line
 
-AI-Powered Student Companion: Express REST API + Next.js client for courses,
-deadlines, algorithmic study plans, and LLM lecture summaries/quizzes. Design
-is accepted for MVP; no application code yet.
+AI-Powered Student Companion: Expo (React Native) client + Supabase for courses,
+deadlines, and Grok-generated study plans (ADR 0007). The MVP code is in `src/`
+and `supabase/`. PDF summaries/quizzes and the Express/Next design (ADR 0003)
+are post-MVP.
 
 ## How to work in this repo
 
 - Follow every rule in `AI_CONTEXT.md` (style, secrets, dependencies, tests, commits).
 - Before making changes, skim `docs/requirements.md`, `docs/architecture.md`, and
   `docs/decisions/`.
-- Check whether code exists in `apps/` before claiming a feature is implemented.
+- Check whether code exists in `src/` or `supabase/` before claiming a feature is implemented.
 - Plan first for anything touching more than two files; wait for approval.
 - Keep changes small and focused. Explain non-obvious choices in the PR description.
 - When behavior changes, update `docs/CHANGELOG.md` in the same change.
@@ -32,7 +33,8 @@ is accepted for MVP; no application code yet.
 - Feature modules reach the DB only through the repository layer.
 - PDF extraction and LLM calls run in the background worker, never in a request handler.
 - LLM calls go through the AI service adapter; validate structured output against a schema.
-- Do not call the LLM from study-plan generation.
+- MVP study plans call the LLM only from the `generate-plan` Edge Function (ADR 0007). Never call the LLM from the client, and never expose the LLM key to the app.
+- Validate LLM output with `supabase/functions/_shared/validate.ts` before saving.
 - Every protected endpoint checks the token and resource ownership.
 
 ## Useful commands
