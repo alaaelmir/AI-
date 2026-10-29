@@ -1,9 +1,10 @@
 import { Session } from '@supabase/supabase-js';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Button, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { supabase } from './lib/supabase';
 import AuthScreen from './screens/AuthScreen';
+import HomeScreen from './screens/HomeScreen';
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -30,10 +31,7 @@ export default function App() {
     <>
       <StatusBar style="auto" />
       {session ? (
-        <View style={styles.center}>
-          <Text>Logged in as {session.user.email}</Text>
-          <Button title="Log out" onPress={() => supabase.auth.signOut()} />
-        </View>
+        <HomeScreen email={session.user.email ?? ''} />
       ) : (
         <AuthScreen />
       )}
