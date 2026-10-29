@@ -1,6 +1,6 @@
 # 4. Study plans are algorithmic, not LLM-generated
 
-- **Status:** Accepted
+- **Status:** Superseded by #7 (MVP only)
 - **Date:** 2026-10-29
 
 ## Context
