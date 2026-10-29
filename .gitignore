@@ -93,3 +93,4 @@ Pods/
 .dart_tool/
 .flutter-plugins
 .flutter-plugins-dependencies
+supabase/.temp/

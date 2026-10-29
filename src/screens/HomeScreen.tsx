@@ -2,9 +2,12 @@ import { useState } from 'react';
 import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { supabase } from '../lib/supabase';
 import CoursesScreen from './CoursesScreen';
+import PlanScreen from './PlanScreen';
 import UpcomingScreen from './UpcomingScreen';
 
-type Tab = 'upcoming' | 'courses';
+type Tab = 'upcoming' | 'courses' | 'plan';
+
+const LABELS: Record<Tab, string> = { upcoming: 'Upcoming', courses: 'Courses', plan: 'Plan' };
 
 export default function HomeScreen({ email }: { email: string }) {
   const [tab, setTab] = useState<Tab>('upcoming');
@@ -17,13 +20,15 @@ export default function HomeScreen({ email }: { email: string }) {
         </Pressable>
       </View>
       <View style={styles.tabs}>
-        {(['upcoming', 'courses'] as const).map((t) => (
+        {(['upcoming', 'courses', 'plan'] as const).map((t) => (
           <Pressable key={t} style={[styles.tab, tab === t && styles.tabOn]} onPress={() => setTab(t)}>
-            <Text style={tab === t && styles.tabOnText}>{t === 'upcoming' ? 'Upcoming' : 'Courses'}</Text>
+            <Text style={tab === t && styles.tabOnText}>{LABELS[t]}</Text>
           </Pressable>
         ))}
       </View>
-      {tab === 'upcoming' ? <UpcomingScreen /> : <CoursesScreen />}
+      {tab === 'upcoming' && <UpcomingScreen />}
+      {tab === 'courses' && <CoursesScreen />}
+      {tab === 'plan' && <PlanScreen />}
     </SafeAreaView>
   );
 }
