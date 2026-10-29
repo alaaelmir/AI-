@@ -9,22 +9,19 @@ just adds Claude-specific working notes.
 
 ## Project in one line
 
-AI-Powered Student Companion: Node/Express REST API + React/Next.js client for
-courses, deadlines, AI study plans, and PDF summaries/quizzes. Design phase;
-stack is proposed, not implemented.
+AI-Powered Student Companion: Express REST API + Next.js client for courses,
+deadlines, algorithmic study plans, and LLM lecture summaries/quizzes. Design
+is accepted for MVP; no application code yet.
 
 ## How to work in this repo
 
 - Follow every rule in `AI_CONTEXT.md` (style, secrets, dependencies, tests, commits).
-- Before making changes, skim `docs/architecture.md` and the latest entries in
-  `docs/decisions/` so your changes fit existing decisions.
-- Check whether code exists in `src/` before claiming a feature is implemented.
-  Docs describe a proposed design.
+- Before making changes, skim `docs/requirements.md`, `docs/architecture.md`, and
+  `docs/decisions/`.
+- Check whether code exists in `apps/` before claiming a feature is implemented.
 - Plan first for anything touching more than two files; wait for approval.
 - Keep changes small and focused. Explain non-obvious choices in the PR description.
 - When behavior changes, update `docs/CHANGELOG.md` in the same change.
-- Open-stack choices (TypeScript, DB host, queue, LLM provider, test runner):
-  ask or write an ADR. Don't decide silently.
 - Never push to `main`. Use `feat/<short-name>` branches and PRs (`CONTRIBUTING.md`).
 - Run the project's tests before claiming something works; report real output.
 - Windows + Git Bash dev machines: use forward slashes, LF line endings.
@@ -35,6 +32,7 @@ stack is proposed, not implemented.
 - Feature modules reach the DB only through the repository layer.
 - PDF extraction and LLM calls run in the background worker, never in a request handler.
 - LLM calls go through the AI service adapter; validate structured output against a schema.
+- Do not call the LLM from study-plan generation.
 - Every protected endpoint checks the token and resource ownership.
 
 ## Useful commands
@@ -45,13 +43,13 @@ stack is proposed, not implemented.
 # check docs consistency:      ./scripts/check-docs.sh
 # install deps:   npm install        # once package.json exists
 # run the app:    npm run dev        # TODO: confirm once scaffolded
-# run tests:      npm test           # TODO: runner not chosen
-# lint/format:    npm run lint && npm run format
+# run tests:      npm test           # Vitest, once scaffolded
 ```
 
 ## Project-specific guidance
 
 - Never claim proposed features (queue, scheduler, notifications) exist until code lands.
 - Lecture PDFs and LLM prompts may contain student data. Don't log full contents.
-- `Lab5_Design_StudentCompanion (1).docx` is the original design source; `docs/*.png` hold the diagrams.
+- `Lab5_Design_StudentCompanion (1).docx` is the original design source; `docs/*.png`
+  are Lab 5 figures. If a PNG disagrees with `docs/architecture.md`, follow the markdown.
 - Add recurring mistakes here as they appear.

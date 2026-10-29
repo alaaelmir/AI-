@@ -1,25 +1,29 @@
 # Architecture
 
-> This document carries forward the AI-powered Student Companion design from
-> Lab 5. The stack and architecture are proposed design decisions, not a claim
-> that the application has already been implemented.
+> Software design for the AI-powered Student Companion, carried forward from
+> Lab 5 and aligned with [`requirements.md`](requirements.md). Stack choices
+> below are **accepted for implementation** (ADR 0002–0006). Application code
+> does not exist yet; do not describe these modules as implemented.
 
 ## 1. Overview
 
 The Student Companion is a web application for managing courses, assignments,
 exams, deadlines, study plans, lecture materials, and group projects. The
-proposed design is a layered, modular monolith: a web client calls a single
-REST API, whose feature modules use a shared repository layer for relational
-data. A background worker handles slow PDF extraction and LLM work, while a
-notification scheduler handles reminders. Scrum with two-week sprints is the
-proposed development methodology, allowing the team to iterate on AI features
-and student feedback.
+design is a layered, modular monolith: a Next.js web client calls a single
+Express REST API. Feature modules use a shared repository layer for PostgreSQL.
+A background worker handles slow PDF extraction and LLM work. A scheduler
+writes in-app notifications for approaching deadlines.
+
+Study plans are **algorithmic** (Strategy pattern). The LLM is used only to
+turn lecture PDFs into a summary and quiz.
+
+Development methodology: Scrum with two-week sprints.
 
 ## 2. Component diagram
 
 ```mermaid
 flowchart LR
-    Student --> Web["Web client<br/>Next.js / React"]
+    Student --> Web["Web client<br/>Next.js"]
     Web --> API["REST API<br/>Express"]
 
     API --> Auth["Authentication"]
@@ -28,6 +32,7 @@ flowchart LR
     API --> Documents["Document processing"]
     API --> Projects["Group projects"]
     API --> Dashboard["Dashboard and analytics"]
+    API --> Notes["Notifications"]
 
     Auth --> Repositories["Repository layer"]
     Academic --> Repositories
@@ -35,168 +40,224 @@ flowchart LR
     Documents --> Repositories
     Projects --> Repositories
     Dashboard --> Repositories
-    Repositories --> DB[("PostgreSQL<br/>hosted e.g. Supabase")]
+    Notes --> Repositories
+    Repositories --> DB[("PostgreSQL")]
 
-    Documents --> Files[("Object storage<br/>lecture PDFs")]
-    Documents --> Queue[["Background job queue"]]
+    Documents --> Files[("File storage<br/>local disk / later S3")]
+    Documents --> Queue[["Job table"]]
     Queue --> Worker["Background worker"]
     Worker --> PDF["PDF text extraction"]
     Worker --> AI["AI service adapter"]
-    AI --> LLM["External LLM API"]
+    AI --> LLM["OpenAI-compatible LLM API"]
     Worker --> Repositories
 
     Scheduler["Notification scheduler"] --> Repositories
-    Scheduler --> Notify["External email / push service"]
 ```
+
+The PNG in this folder (`Architecture Diagram.png`) is the Lab 5 figure. It
+still shows “Email / Push” and “PostgreSQL / Supabase”. Treat **this mermaid
+diagram and this document** as the current design: notifications are in-app;
+Postgres is local via `DATABASE_URL`; file storage is local behind an
+interface.
 
 The API layer is the single entry point for routing, input validation,
 authentication/authorization, and error handling. Application modules own
-feature-specific business logic and access persisted data through repositories.
-PDF and LLM processing runs outside the request path; document uploads return
-an accepted response while the job is processed. Deadline reminders are found
-by the scheduler, and task-assignment or document-ready events can trigger
-notifications or dashboard updates without coupling feature modules to those
+feature-specific business logic and access persisted data only through
+repositories. Dashboard and notification code **read via repositories**; they
+must not import another feature module’s internals. Domain events (deadline
+approaching, task assigned, document ready) keep producers from depending on
 consumers.
 
-The external systems are the LLM API, object storage, and the selected email or
-push service. The exact providers and queue implementation have not yet been
-chosen.
+PDF and LLM processing run outside the request path; uploads return `202
+Accepted` while the job is processed.
 
 ### Component responsibilities
 
 | Component | Responsibility |
 | --- | --- |
-| Web client | Dashboard, calendar, forms, PDF upload, quiz, and project-board screens; calls the REST API. |
-| API layer | Routes requests, validates input, applies JWT authentication/authorization, and returns errors and responses. |
-| Authentication module | Registration, login, password hashing, token issue/refresh, and user profiles. |
-| Academic management module | CRUD and status tracking for courses, assignments, exams, and deadlines; queries upcoming items. |
-| Study plan generator | Creates and rebalances study sessions using upcoming exams, topics, availability, and a scheduling strategy. |
-| Document processing module | Validates PDF uploads, stores files, creates processing jobs, and exposes document results and status. |
-| Job queue and background worker | Runs text extraction and LLM requests asynchronously, retries transient failures, and records job status. |
-| AI service adapter | Builds prompts, calls an LLM through a provider-neutral interface, and validates structured output as summaries and quizzes. |
-| Group project module | Manages projects, members, task assignment/status, and progress. |
-| Dashboard and analytics module | Aggregates workload, progress, study-plan, and deadline data into dashboard views. |
-| Notification scheduler | Finds approaching deadlines and task assignments and sends reminders through an external service. |
-| Repository layer and relational database | Encapsulates data access and persists application entities with transactional integrity. |
-| File storage | Stores uploaded lecture PDFs outside the relational database. |
+| Web client | Dashboard, calendar, forms, PDF upload, quiz, and (v1) project-board screens; calls the REST API. |
+| API layer | Routes requests, validates input, applies JWT authentication/authorization, and returns `{ error: { code, message } }` on failure. |
+| Authentication module | Registration, login, bcrypt hashing, access/refresh tokens, profile. |
+| Academic management module | CRUD and status tracking for courses, assignments, exams; upcoming-item queries. |
+| Study plan generator | Creates and rebalances sessions using upcoming exams, topics, availability, and a `SchedulingStrategy`. Default: earliest-deadline-first. |
+| Document processing module | Validates PDF uploads, stores files, creates processing jobs, exposes status and results. |
+| Job table and background worker | Runs text extraction and LLM requests asynchronously, retries transient failures, records job status. |
+| AI service adapter | Builds prompts, calls an OpenAI-compatible LLM, validates structured output as Summary and Quiz/Question. |
+| Group project module | Projects, members, task assignment/status, progress (v1, not MVP). |
+| Dashboard and analytics module | Aggregates workload, progress, study-plan, and deadline data. |
+| Notification module + scheduler | Persists in-app notifications; cron finds approaching deadlines. |
+| Repository layer and PostgreSQL | Encapsulates data access; transactional integrity. |
+| File storage | Stores lecture PDFs outside the database (local disk in MVP). |
 
 ## 3. Key modules
 
-| Module | Responsibility | Proposed location |
+| Module | Responsibility | Location when code starts |
 | --- | --- | --- |
-| Web client | Student-facing screens and API calls | Next.js / React application |
-| API layer | REST endpoints, middleware, validation, and error handling | Express application |
-| Authentication | Accounts, password hashing, and JWT lifecycle | Express application module |
-| Academic management | Courses and academic items | Express application module |
-| Study plan | Plan orchestration and scheduling strategies | Express application module |
-| Document processing | Upload lifecycle, extraction jobs, summaries, and quizzes | Express application module |
-| Group projects | Projects, membership, and tasks | Express application module |
-| Dashboard and analytics | Workload and progress aggregation | Express application module |
-| Repositories | Persistence interfaces and PostgreSQL data access | Data layer |
-| Background worker | PDF extraction and AI job execution | Node.js worker process |
-| Notification scheduler | Deadline/task reminders | Scheduled Node.js worker |
+| Web client | Student-facing screens and API calls | `apps/web` — Next.js App Router |
+| API layer | REST endpoints, middleware, validation, errors | `apps/api` — Express |
+| Authentication | Accounts, bcrypt, JWT lifecycle | `apps/api` module |
+| Academic management | Courses and academic items | `apps/api` module |
+| Study plan | Plan orchestration and scheduling strategies | `apps/api` module |
+| Document processing | Upload lifecycle, jobs, summaries, quizzes | `apps/api` module |
+| Group projects | Projects, membership, tasks | `apps/api` module (after MVP) |
+| Dashboard and analytics | Workload and progress aggregation | `apps/api` module |
+| Notifications | In-app notification CRUD | `apps/api` module |
+| Repositories | Persistence interfaces and PostgreSQL | `apps/api` data layer |
+| Background worker | PDF extraction and AI job execution | `apps/api` worker process |
+| Notification scheduler | Deadline scan | `apps/api` scheduled process |
 
-The code-level folder structure and framework choice are not yet established;
-the locations above describe logical modules, not existing source paths.
+Folder names above are the intended layout; create them when scaffolding
+starts. Shared TypeScript types may live in `packages/shared`.
 
 ## 4. Data model
 
-The proposed relational model has the following core entities and relationships:
+UUIDs for all primary keys. PostgreSQL table names are `snake_case`.
 
 | Entity | Key data and behavior | Relationships |
 | --- | --- | --- |
-| User | `userId`, email, password hash, name; register, log in, update profile | Enrolls in courses; owns study plans; joins group projects; may be assigned tasks; receives notifications. |
-| Course | `courseId`, code, name, semester; add items, list upcoming items, archive | Composes academic items and lecture documents; may be associated with group projects. |
-| AcademicItem (abstract) | `itemId`, title, due date, status; mark complete, check overdue/days remaining | Belongs to a course; base type for Assignment and Exam. |
-| Assignment | Weight and estimated hours; log progress | Extends AcademicItem. |
-| Exam | Topics and duration; add topic, calculate readiness | Extends AcademicItem; a study plan can prepare for one or more exams. |
-| StudyPlan | `planId`, start date, end date; generate, rebalance, list sessions by day | Owned by a User; composes StudySessions; uses a SchedulingStrategy. |
-| StudySession | `sessionId`, topic, start time, duration, completion state; complete or reschedule | Composed by a StudyPlan. |
-| LectureDocument | `docId`, file name/path, extracted text, processing status | Belongs to a Course; stored in object storage; has associated Summary and Quiz results. |
-| Summary | `summaryId`, content, creation time; generate and export | Associated with a LectureDocument. |
-| Quiz | `quizId`, difficulty; generate questions, accept answers, calculate score | Associated with a LectureDocument; composes Question entities. |
-| Question | Question text, options, correct answer; check an answer | Composed by a Quiz. |
-| GroupProject | `projectId`, title, deadline; manage members/tasks, calculate progress | May be associated with a Course; has two or more User members and composes Tasks. |
-| Task | `taskId`, description, status, due date; assign and update status | Composed by a GroupProject; may have zero or one User assignee. |
-| Notification | User, message, type, sent time; send | Created for academic-item or task events and delivered through the notification service. |
+| User | `userId`, email (unique), password hash, name | Owns courses and study plans; joins group projects; receives notifications. |
+| Course | `courseId`, `ownerId`, code, name, semester, archived flag | Composes academic items and lecture documents; may be linked from group projects. |
+| AcademicItem (abstract) | `itemId`, title, due date, status `OPEN`/`DONE` | Belongs to a course; base type for Assignment and Exam. Mapped as a table with a type discriminator. |
+| Assignment | Weight, estimated hours, hours logged | Extends AcademicItem. |
+| Exam | Topics (`text[]`), duration minutes | Extends AcademicItem; a study plan prepares for one or more exams. |
+| StudyPlan | `planId`, start date, end date | Owned by a User; composes StudySessions; uses a SchedulingStrategy (code, not a table). |
+| StudySession | topic, start time, duration minutes, `completed` | Composed by a StudyPlan; optionally tied to an Exam. |
+| LectureDocument | file name, storage key, extracted text, status, failure reason | Belongs to a Course; file in object storage; has Summary and Quiz. |
+| Summary | content, created at | Associated with a LectureDocument (1:1). |
+| Quiz | difficulty (default medium) | Associated with a LectureDocument (1:1); composes Questions. |
+| Question | prompt, four options, correct option index | Composed by a Quiz. |
+| GroupProject | title, deadline, `ownerId`, optional `courseId` | Two or more members before tasks; composes Tasks. |
+| Task | description, status, due date, optional assignee | Composed by a GroupProject. |
+| Notification | user, message, type, state, created at | Created for academic-item, task, or document-ready events. |
+| ProcessingJob | document id, attempts, last error, locked at | Used by the worker; not shown on the Lab 5 class diagrams. |
 
-Assignment and Exam share deadline behavior through the abstract
-AcademicItem; they are the only planned inheritance relationship. Other
-relationships are associations or compositions. Scheduling behavior belongs
-in strategies rather than in Exam. Question and Notification are included to
-address the Lab 5 peer-review findings: a quiz's questions have their own
-structure, and the notification component needs a corresponding domain model.
+Assignment and Exam share deadline behavior through AcademicItem; they are the
+only planned inheritance relationship. Scheduling behavior belongs in
+strategies, not on Exam.
+
+**Diagram lag:** `Class Diagram view A.png` and `Class diagram, view B.png`
+are Lab 5 exports. They omit standalone `Question` and `Notification` classes
+(called out in Lab 5 peer self-review) and still label User–Course as
+“enrolls in”. This section is authoritative. Update the PNGs when the diagrams
+are redrawn; do not implement from the PNGs if they disagree with this table.
+
+`Exam.getReadiness()` on view A is **not** a v1 requirement. Do not build it
+in MVP.
 
 ## 5. Key flows
 
 ### Generate a study plan (UC-2 / FR-2)
 
 1. The student selects upcoming exams and weekly availability in the web client.
-2. The client sends `POST /study-plans` with exam IDs and availability.
-3. The controller authenticates the request and asks the StudyPlanService to
+2. The client sends `POST /study-plans` with exam IDs and availability windows.
+3. The controller authenticates the request and asks StudyPlanService to
    generate a plan for that user.
-4. The service loads the user's selected upcoming exams through ExamRepository.
-   If there are no upcoming exams, the API returns `400 Bad Request` with a
-   `NoUpcomingExams` error and the client explains the issue.
-5. Otherwise, the service delegates session allocation to a scheduling
-   strategy, then saves the plan and sessions through StudyPlanRepository.
-6. The API returns `201 Created` with the plan; the client displays sessions
-   in the calendar.
+4. The service loads the selected upcoming exams through ExamRepository.
+   If none qualify, the API returns `400` with `NoUpcomingExams`.
+5. Otherwise the service delegates allocation to `SchedulingStrategy`
+   (sequence diagram step 9 still shows `allocateSessions()` on the service;
+   implement that call as a strategy, per Lab 5).
+6. The service saves the plan and sessions through StudyPlanRepository.
+7. The API returns `201 Created`; the client shows sessions in the calendar.
+
+No LLM is invoked in this flow.
 
 ### Upload a lecture PDF and generate study material (UC-5 / FR-3)
 
 1. The student selects a course and uploads a PDF using
    `POST /courses/{id}/documents`.
-2. The API validates the file type and size. Document Processing stores the
-   file, persists a `PROCESSING` document record, and enqueues a job.
-3. The API returns `202 Accepted` with the document ID without waiting for
-   extraction or LLM work.
+2. The API validates type, size, and page count. Document Processing stores
+   the file, persists a `PROCESSING` document and a `ProcessingJob`, and
+   returns.
+3. The API returns `202 Accepted` with the document ID.
 4. A background worker extracts and chunks the PDF text, then calls the AI
-   service adapter to request a summary and quiz.
-5. The adapter validates the provider response and maps it to Summary, Quiz,
-   and Question data. The worker persists the results and marks the document
-   `READY`.
-6. The client polls `GET /documents/{docId}/results` and displays the summary
-   and interactive quiz when they are ready.
+   service adapter for a summary and five quiz questions.
+5. The adapter validates the provider JSON and maps it to Summary, Quiz, and
+   Question rows. The worker marks the document `READY` (or `FAILED`).
+6. The client polls `GET /documents/{docId}` until status is terminal, then
+   `GET /documents/{docId}/results`.
 
-If extraction fails (for example, an unreadable or scanned PDF), the document
-is marked `FAILED` and the student receives an error status. LLM errors and
-timeouts are retried with back-off up to three attempts; after that, the job is
-marked failed and the student is informed.
+Failure paths match FR-3.6–FR-3.8. Sequence diagram Figure 4 is still correct
+on the happy path; persistence goes through repositories, not a generic
+“Database” actor.
 
 ## 6. The AI-assisted component
 
-The AI feature runs in the background worker, not in the development tools.
-For a validated lecture PDF, the worker extracts and chunks its text. The
-provider-neutral AI service adapter constructs prompts and sends the text and
-generation instructions to the selected external LLM API. It validates the
-structured response and converts it into Summary, Quiz, and Question records
-before persistence. The provider/model and exact prompt format remain
-undecided.
+The AI feature runs in the background worker. For a validated lecture PDF, the
+worker extracts and chunks text. The provider-neutral adapter sends the text
+plus generation instructions to the configured OpenAI-compatible API, validates
+the structured response, and persists Summary / Quiz / Question.
 
-AI work is asynchronous so slow external calls do not block upload requests.
-Transient LLM failures are retried with back-off up to three times; invalid
-output or exhausted retries result in a visible failed document status rather
-than a success-shaped result. Unreadable PDFs also fail with a student-visible
-status. The adapter boundary is intended to allow the provider to change
-without spreading provider-specific SDK types through application modules.
+This is **not** used for study-plan generation.
 
-## 7. Known trade-offs / open questions
+AI work is asynchronous so slow calls do not block uploads. Transient failures
+retry with back-off up to three times. Invalid output or exhausted retries
+yield `FAILED`, never a success-shaped payload. Unreadable PDFs fail with a
+student-visible reason.
+
+## 7. REST API (MVP unless noted)
+
+All endpoints except register/login require `Authorization: Bearer <access>`.
+JSON request/response. Multipart only for upload.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| POST | `/auth/register` | email, name, password |
+| POST | `/auth/login` | returns access + refresh |
+| POST | `/auth/refresh` | refresh token |
+| POST | `/auth/logout` | invalidate refresh |
+| GET | `/users/me` | |
+| PATCH | `/users/me` | name |
+| GET | `/courses` | owner's courses |
+| POST | `/courses` | |
+| GET | `/courses/{id}` | |
+| PATCH | `/courses/{id}` | includes archive |
+| GET | `/courses/{id}/items` | assignments + exams |
+| POST | `/courses/{id}/assignments` | |
+| POST | `/courses/{id}/exams` | |
+| PATCH | `/academic-items/{id}` | |
+| DELETE | `/academic-items/{id}` | |
+| POST | `/academic-items/{id}/complete` | |
+| POST | `/assignments/{id}/hours` | add hours worked |
+| GET | `/academic-items/upcoming` | |
+| POST | `/study-plans` | `{ examIds, availability }` |
+| GET | `/study-plans/{id}` | |
+| GET | `/study-plans/{id}/sessions` | optional `date` |
+| PATCH | `/sessions/{id}` | complete or reschedule |
+| POST | `/study-plans/{id}/rebalance` | v1, not MVP |
+| POST | `/courses/{id}/documents` | multipart PDF |
+| GET | `/documents/{id}` | status |
+| GET | `/documents/{id}/results` | 409 if not `READY` |
+| POST | `/quizzes/{id}/attempts` | `{ answers: number[] }` |
+| DELETE | `/documents/{id}` | |
+| GET | `/dashboard` | FR-5 widgets |
+| GET | `/notifications` | v1 |
+| PATCH | `/notifications/{id}/read` | v1 |
+| POST | `/projects` | v1 |
+| GET | `/projects/{id}` | v1 |
+| POST | `/projects/{id}/members` | v1 |
+| POST | `/projects/{id}/tasks` | v1 |
+| PATCH | `/tasks/{id}` | v1 |
+
+## 8. Design patterns (from Lab 5)
+
+| Pattern | Where |
+| --- | --- |
+| Strategy | `SchedulingStrategy` for study plans |
+| Adapter | `LLMProvider` / AI service adapter |
+| Observer (events) | Document ready, task assigned, deadline approaching |
+| Repository | All persistence |
+| Factory | `AcademicItemFactory` for Assignment vs Exam |
+
+## 9. Known trade-offs
 
 - The modular monolith keeps implementation and deployment manageable for a
-  small team and one semester, but all modules deploy and scale together; their
-  boundaries must be enforced by convention.
-- Microservices were rejected as unnecessary operational overhead for the
-  expected team size and load. A BaaS-only design was also rejected because
-  the study-planning and document-processing workflows benefit from testable
-  application services.
-- The suggested stack is not finalized: choose Next.js or React, PostgreSQL
-  hosting (including whether to use Supabase), a Redis- or database-backed
-  job queue, a PDF extraction library, an LLM provider/model, and an email or
-  push service.
-- Confirm the FR identifiers and use-case IDs against the completed project
-  SRS; the Lab 5 labels are derived from the feature list and may need mapping.
-- Define upload size/type limits, scanned-PDF support, LLM privacy and retention
-  requirements, rate limits, and cost controls before implementation.
-- Native mobile apps, LMS integration, real-time chat, and offline mode are
-  proposed out of scope for version 1.
+  small team. Module boundaries are enforced by convention and folder layout.
+- Microservices were rejected (ops overhead). BaaS-only was rejected (study
+  plan and PDF pipeline need testable application services). Managed Postgres
+  (e.g. Supabase) remains compatible with `DATABASE_URL`.
+- A database-backed job table avoids Redis for MVP; it will not match Redis
+  throughput and is acceptable at class scale.
+- Local disk storage is not multi-instance safe; fine for one API + one worker
+  on a single machine.
+- Native mobile, LMS, chat, offline, OCR, and email/push stay out of v1.

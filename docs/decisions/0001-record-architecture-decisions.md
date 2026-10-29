@@ -1,7 +1,7 @@
 # 1. Record architecture decisions
 
 - **Status:** Accepted
-- **Date:** _TODO (the day you set this up)_
+- **Date:** 2026-10-26
 
 ## Context
 

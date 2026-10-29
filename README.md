@@ -1,29 +1,46 @@
 # AI-Powered Student Companion
 
-An AI-powered platform that helps university students organize their academic life, plan their studies, and keep track of courses, assignments, exams, and deadlines in one place.
+A web platform that helps university students organize courses, deadlines, and
+group work, generate study plans from upcoming exams, and turn lecture PDFs
+into summaries and quizzes.
 
-**Team:** Alaa Elmir,Khadija Neji, Imen Nasr
+**Team:** Alaa Elmir, Khadija Neji, Imen Nasr
 **Course:** CS 488 — AI-First Software Engineering
-**Status:** 🚧 In development
+**Status:** Design complete for MVP. Application code not started.
 
 ---
 
 ## What it does
 
-The AI-Powered Student Companion is designed to help university students manage their academic workload from one central dashboard. Students can organize courses and deadlines, generate study plans based on upcoming exams, and upload lecture PDFs to create AI-generated summaries and quizzes. The platform also supports group-project task assignment and progress tracking, helping students stay organized and understand what needs attention next.
+Students manage academic workload from one dashboard: courses and deadlines,
+study plans built from upcoming exams and weekly availability, lecture PDFs
+processed into summaries and quizzes, and (in v1) group-project tasks.
+
 **Main features**
-- Academic organization: Manage courses, assignments, exams, and deadlines.
-- AI study planning: Generate study plans based on upcoming exams and deadlines.
-- Lecture assistance: Upload lecture PDFs and generate summaries and quizzes.
-- Group-project collaboration: Assign tasks and track project progress.
-- Progress dashboard: View workload, progress, and upcoming deadlines.
+
+- Academic organization: courses, assignments, exams, and deadlines.
+- Study planning: dated sessions from selected exams, topics, and availability
+  (algorithmic; not LLM-generated).
+- Lecture assistance: upload a PDF and generate a summary and quiz (LLM).
+- Group-project collaboration: assign tasks and track progress (v1, after MVP).
+- Progress dashboard: workload, progress, and upcoming deadlines.
+
+MVP vs v1 is defined in [docs/requirements.md](docs/requirements.md) §11.
 
 ## Tech stack
 
-Frontend: React or Next.js
-Backend: Node.js with Express
-Database: PostgreSQL or Supabase
-AI features: An LLM API for study-plan generation, summaries, and quizzes
+| Layer | Choice |
+| --- | --- |
+| Language | TypeScript, Node.js 20 |
+| Web | Next.js (App Router) |
+| API | Express (modular monolith) |
+| Database | PostgreSQL |
+| AI | OpenAI-compatible LLM API, summaries/quizzes only |
+| Jobs | Database-backed worker |
+| Tests | Vitest |
+
+See [docs/decisions/](docs/decisions/) for why.
+
 ## Getting started
 
 ```bash
@@ -36,13 +53,10 @@ cd <repo>
 
 # 3. Copy environment template and fill in values
 cp .env.example .env
-
-# 4. Install dependencies
-#    TODO: your install command (npm install / pip install -r requirements.txt / ...)
-
-# 5. Run the app
-#    TODO: your run command
 ```
+
+Install and run commands land when the MVP is scaffolded. Full notes:
+[docs/setup.md](docs/setup.md).
 
 ## Project structure
 
@@ -54,9 +68,9 @@ cp .env.example .env
 
 ## Documentation
 
-- [Requirements](docs/requirements.md) — what the system must do
-- [Architecture](docs/architecture.md) — how the system is put together
-- [Setup details](docs/setup.md) — full environment setup
+- [Requirements](docs/requirements.md) — what the system must do (SRS of record)
+- [Architecture](docs/architecture.md) — components, data model, REST API
+- [Setup details](docs/setup.md) — environment setup
 - [Decisions (ADRs)](docs/decisions/) — why we chose what we chose
 - [Changelog](docs/CHANGELOG.md) — what changed, when
 - [Contributing / team workflow](CONTRIBUTING.md) — branches, commits, PRs

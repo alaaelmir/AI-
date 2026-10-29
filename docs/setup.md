@@ -1,14 +1,18 @@
 # Full Setup Guide
 
-Everything a new teammate (or your grader) needs to run the project from scratch.
-Keep this accurate — test it by following it on a clean machine when you can.
+The application is **not scaffolded yet**. This page lists the environment the
+locked stack expects so a teammate can start the MVP from a clean machine.
+Replace the TODO run commands when `package.json` exists.
 
 ## Prerequisites
 
 - Git
-- _TODO: runtime, e.g. Node 20+, Python 3.12+_
-- _TODO: database, if any_
-- A code editor with an AI assistant (VS Code + GitHub Copilot recommended)
+- **Node.js 20+** (CI uses Node 20)
+- **PostgreSQL 16** (local install or Docker), empty database
+- A code editor with an AI assistant (Cursor or VS Code + Copilot)
+
+Optional later: an OpenAI-compatible API key for FR-3. Study-plan and academic
+features must run without a key.
 
 ## Steps
 
@@ -18,29 +22,37 @@ git clone <your-repo-url>
 cd <repo>
 
 # 2. One-time project setup (git hooks, etc.)
-./scripts/setup.sh
+#    Git Bash / WSL:  ./scripts/setup.sh
+#    PowerShell:      bash ./scripts/setup.sh
 
 # 3. Environment variables
 cp .env.example .env
-# then edit .env and fill in the values
+# edit .env — at minimum DATABASE_URL
 
-# 4. Install dependencies
-# TODO: e.g. npm install  /  python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+# 4. Install dependencies (after the MVP scaffold exists)
+#    npm install
 
-# 5. Database setup (if any)
-# TODO: migrations / seed
+# 5. Database
+#    create database, run migrations (command TBD at scaffold)
 
-# 6. Run
-# TODO: e.g. npm run dev  /  uvicorn app.main:app --reload
+# 6. Run API, worker, and web (commands TBD at scaffold)
+#    npm run dev
 
-# 7. Run tests
-# TODO: e.g. npm test  /  pytest
+# 7. Tests
+#    npm test
 ```
+
+Windows: use Git Bash or WSL for `scripts/*.sh`. Keep LF line endings
+(`.editorconfig`).
+
+## Environment variables
+
+See `.env.example`. Never commit `.env`.
 
 ## Troubleshooting
 
-_Add problems and fixes as you hit them, so teammates don't lose an hour to the
-same issue._
+- **Problem:** `./scripts/setup.sh` fails in PowerShell
+  **Fix:** run it from Git Bash, or `bash ./scripts/setup.sh`.
 
-- **Problem:** _TODO_
-  **Fix:** _TODO_
+- **Problem:** LLM calls fail with 401
+  **Fix:** FR-3 needs `LLM_API_KEY`. Other features should still work.
