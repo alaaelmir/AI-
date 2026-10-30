@@ -24,6 +24,9 @@ export default function PlanScreen() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [hours, setHours] = useState('');
+  const [startHour, setStartHour] = useState('8');
+  const [endHour, setEndHour] = useState('22');
+  const [topics, setTopics] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,9 +52,21 @@ export default function PlanScreen() {
     const weekly = Number(hours);
     if (selected.length === 0) return setError('Select at least one exam.');
     if (!(weekly > 0) || weekly > 80) return setError('Weekly hours must be between 1 and 80.');
+    const start = Number(startHour);
+    const end = Number(endHour);
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end > 24 || end - start < 2) {
+      return setError('Study window must be whole hours, at least 2 hours long (e.g. 8 to 22).');
+    }
     setBusy(true);
     const { error: fnError } = await supabase.functions.invoke('generate-plan', {
-      body: { exam_ids: selected, weekly_hours: weekly },
+      body: {
+        exam_ids: selected,
+        weekly_hours: weekly,
+        tz_offset_minutes: new Date().getTimezoneOffset(),
+        day_start_hour: start,
+        day_end_hour: end,
+        topics,
+      },
     });
     if (fnError) {
       let code = fnError.message;
@@ -90,6 +105,15 @@ export default function PlanScreen() {
         </View>
         <TextInput style={styles.input} placeholder="Study hours per week" keyboardType="numeric"
           value={hours} onChangeText={setHours} />
+        <View style={styles.window}>
+          <Text>Study between</Text>
+          <TextInput style={[styles.input, styles.hour]} keyboardType="numeric" value={startHour} onChangeText={setStartHour} />
+          <Text>and</Text>
+          <TextInput style={[styles.input, styles.hour]} keyboardType="numeric" value={endHour} onChangeText={setEndHour} />
+          <Text>o'clock</Text>
+        </View>
+        <TextInput style={styles.input} placeholder="Topics (optional, e.g. recursion, graphs, sorting)"
+          value={topics} onChangeText={setTopics} maxLength={500} />
         <Pressable style={[styles.button, busy && styles.disabled]} onPress={generate} disabled={busy}>
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Generate plan</Text>}
         </Pressable>
@@ -119,6 +143,8 @@ const styles = StyleSheet.create({
   container: { flex: 1, padding: 16 },
   form: { gap: 8, marginBottom: 16 },
   label: { fontWeight: '600' },
+  window: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  hour: { width: 60, textAlign: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { borderWidth: 1, borderColor: '#ccc', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
   chipOn: { backgroundColor: '#2563eb', borderColor: '#2563eb' },

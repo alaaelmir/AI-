@@ -30,6 +30,16 @@ Deno.serve(async (req) => {
   if (typeof weeklyHours !== 'number' || !(weeklyHours > 0) || weeklyHours > 80) {
     return json({ error: 'weekly_hours must be a number between 0 and 80' }, 400);
   }
+  // Student-local rules. Defaults keep older clients working.
+  const tz = body?.tz_offset_minutes ?? 0;
+  const dayStart = body?.day_start_hour ?? 8;
+  const dayEnd = body?.day_end_hour ?? 22;
+  const topics = typeof body?.topics === 'string' ? body.topics.trim().slice(0, 500) : '';
+  if (!Number.isInteger(tz) || tz < -840 || tz > 840) return json({ error: 'bad tz_offset_minutes' }, 400);
+  if (!Number.isInteger(dayStart) || !Number.isInteger(dayEnd) || dayStart < 0 || dayEnd > 24 || dayEnd - dayStart < 2) {
+    return json({ error: 'day_start_hour/day_end_hour must give a window of at least 2 hours' }, 400);
+  }
+  const maxDayMinutes = 180;
 
   // Caller's own JWT: every query below is filtered by RLS.
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
@@ -54,9 +64,18 @@ Deno.serve(async (req) => {
   const model = Deno.env.get('LLM_MODEL');
   if (!baseUrl || !apiKey || !model) return json({ error: 'LlmNotConfigured' }, 500);
 
+  // getTimezoneOffset sign: UTC+1 is -60. Show the model "UTC+01:00".
+  const sign = tz <= 0 ? '+' : '-';
+  const abs = Math.abs(tz);
+  const utcLabel = `UTC${sign}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`;
   const prompt = [
-    `Today is ${now.toISOString()}. The student can study at most ${weeklyHours} hours per calendar week (Mon-Sun, UTC).`,
-    'Create dated study sessions for these exams. Every session must END before its exam time. Use only future times.',
+    `Today is ${now.toISOString()}. The student's timezone is ${utcLabel}.`,
+    `Weekly limit: at most ${weeklyHours} hours per calendar week (Mon-Sun, student-local). Daily limit: at most ${maxDayMinutes / 60} hours per day.`,
+    `Only schedule sessions that start at or after ${dayStart}:00 and end by ${dayEnd}:00 student-local time. Never schedule at night.`,
+    'Create dated study sessions for these exams. Every session must END before its exam time. Use only future times. Output starts_at in UTC.',
+    topics
+      ? `Topics to cover (spread them across sessions, one specific topic per session): ${topics}`
+      : 'Give each session a specific, descriptive topic (not just the exam title).',
     'Exams (JSON): ' + JSON.stringify(exams.map((e) => ({ exam_id: e.id, title: e.title, due_at: e.due_at }))),
     'Reply with JSON only: {"sessions":[{"exam_id":string,"topic":string,"starts_at":ISO-8601 UTC,"duration_minutes":integer 5-480}]}',
   ].join('\n');
@@ -80,7 +99,12 @@ Deno.serve(async (req) => {
       });
       if (!res.ok) continue;
       const content = (await res.json())?.choices?.[0]?.message?.content;
-      const result = validatePlan(JSON.parse(content), exams as Exam[], weeklyHours, new Date());
+      const result = validatePlan(
+        JSON.parse(content),
+        exams as Exam[],
+        { weeklyHours, tzOffsetMinutes: tz, dayStartHour: dayStart, dayEndHour: dayEnd, maxDayMinutes },
+        new Date(),
+      );
       if (result.ok) sessions = result.sessions;
     } catch {
       // timeout, network error, or non-JSON output: retry, then fail below.

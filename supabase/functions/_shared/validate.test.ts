@@ -1,69 +1,118 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { validatePlan } from './validate.ts';
+import { validatePlan, type Rules } from './validate.ts';
 
 const now = new Date('2026-11-02T08:00:00Z'); // a Monday
 const exams = [{ id: 'e1', due_at: '2026-11-20T09:00:00Z' }];
 
+const rules = (over: Partial<Rules> = {}): Rules => ({
+  weeklyHours: 5,
+  tzOffsetMinutes: 0,
+  dayStartHour: 8,
+  dayEndHour: 22,
+  maxDayMinutes: 180,
+  ...over,
+});
+
 const ok = { exam_id: 'e1', topic: 'Chapter 1', starts_at: '2026-11-03T10:00:00Z', duration_minutes: 60 };
 const plan = (...sessions: object[]) => ({ sessions });
+const run = (p: unknown, r: Partial<Rules> = {}) => validatePlan(p, exams, rules(r), now);
 
 test('accepts a valid plan', () => {
-  const r = validatePlan(plan(ok), exams, 5, now);
-  assert.equal(r.ok, true);
+  assert.equal(run(plan(ok)).ok, true);
 });
 
 test('rejects non-object, missing or empty sessions', () => {
   for (const raw of [null, 'x', {}, { sessions: [] }, { sessions: 'a' }]) {
-    assert.equal(validatePlan(raw, exams, 5, now).ok, false);
+    assert.equal(run(raw).ok, false);
   }
 });
 
 test('rejects unknown exam_id', () => {
-  assert.equal(validatePlan(plan({ ...ok, exam_id: 'zzz' }), exams, 5, now).ok, false);
+  assert.equal(run(plan({ ...ok, exam_id: 'zzz' })).ok, false);
 });
 
 test('rejects session after the exam date (FR-2.4)', () => {
   const late = { ...ok, starts_at: '2026-11-20T08:30:00Z', duration_minutes: 60 }; // ends 09:30 > 09:00
-  assert.equal(validatePlan(plan(late), exams, 5, now).ok, false);
+  assert.equal(run(plan(late)).ok, false);
 });
 
 test('accepts a session ending exactly at the exam time', () => {
   const edge = { ...ok, starts_at: '2026-11-20T08:00:00Z', duration_minutes: 60 };
-  assert.equal(validatePlan(plan(edge), exams, 5, now).ok, true);
+  assert.equal(run(plan(edge)).ok, true);
 });
 
 test('rejects sessions in the past', () => {
-  assert.equal(validatePlan(plan({ ...ok, starts_at: '2026-11-01T10:00:00Z' }), exams, 5, now).ok, false);
+  assert.equal(run(plan({ ...ok, starts_at: '2026-11-01T10:00:00Z' })).ok, false);
 });
 
 test('rejects bad duration and bad dates', () => {
   for (const bad of [{ duration_minutes: 4 }, { duration_minutes: 481 }, { duration_minutes: 30.5 },
     { duration_minutes: '60' }, { starts_at: 'not a date' }, { starts_at: 5 }, { topic: '  ' }]) {
-    assert.equal(validatePlan(plan({ ...ok, ...bad }), exams, 5, now).ok, false);
+    assert.equal(run(plan({ ...ok, ...bad })).ok, false);
   }
 });
 
 test('rejects a week over the weekly hours cap', () => {
   const a = { ...ok, starts_at: '2026-11-03T10:00:00Z', duration_minutes: 120 };
   const b = { ...ok, starts_at: '2026-11-04T10:00:00Z', duration_minutes: 120 };
-  assert.equal(validatePlan(plan(a, b), exams, 3, now).ok, false); // 4h > 3h
-  assert.equal(validatePlan(plan(a, b), exams, 4, now).ok, true); // exactly 4h
+  assert.equal(run(plan(a, b), { weeklyHours: 3 }).ok, false); // 4h > 3h
+  assert.equal(run(plan(a, b), { weeklyHours: 4 }).ok, true); // exactly 4h
 });
 
 test('weekly cap is per week, not total', () => {
   const wk1 = { ...ok, starts_at: '2026-11-03T10:00:00Z', duration_minutes: 120 };
   const wk2 = { ...ok, starts_at: '2026-11-10T10:00:00Z', duration_minutes: 120 };
-  assert.equal(validatePlan(plan(wk1, wk2), exams, 2, now).ok, true);
+  assert.equal(run(plan(wk1, wk2), { weeklyHours: 2 }).ok, true);
 });
 
 test('Sunday and next Monday fall in different weeks', () => {
   const sun = { ...ok, starts_at: '2026-11-08T10:00:00Z', duration_minutes: 120 };
   const mon = { ...ok, starts_at: '2026-11-09T10:00:00Z', duration_minutes: 120 };
-  assert.equal(validatePlan(plan(sun, mon), exams, 2, now).ok, true);
+  assert.equal(run(plan(sun, mon), { weeklyHours: 2 }).ok, true);
 });
 
 test('rejects more than 60 sessions', () => {
   const many = Array.from({ length: 61 }, () => ok);
-  assert.equal(validatePlan(plan(...many), exams, 1000, now).ok, false);
+  assert.equal(run(plan(...many), { weeklyHours: 1000 }).ok, false);
+});
+
+test('rejects a session before the waking-hours window', () => {
+  assert.equal(run(plan({ ...ok, starts_at: '2026-11-03T03:00:00Z' })).ok, false); // 3 AM
+  assert.equal(run(plan({ ...ok, starts_at: '2026-11-03T07:59:00Z' })).ok, false);
+});
+
+test('accepts a session starting exactly at the window start', () => {
+  assert.equal(run(plan({ ...ok, starts_at: '2026-11-03T08:00:00Z' })).ok, true);
+});
+
+test('rejects a session running past the window end, accepts one ending exactly at it', () => {
+  assert.equal(run(plan({ ...ok, starts_at: '2026-11-03T21:30:00Z', duration_minutes: 60 })).ok, false); // ends 22:30
+  assert.equal(run(plan({ ...ok, starts_at: '2026-11-03T21:00:00Z', duration_minutes: 60 })).ok, true); // ends 22:00
+});
+
+test('window is evaluated in the student timezone', () => {
+  // Student at UTC+1 (getTimezoneOffset = -60). 07:30Z is 08:30 local: allowed.
+  const early = { ...ok, starts_at: '2026-11-03T07:30:00Z' };
+  assert.equal(run(plan(early), { tzOffsetMinutes: -60 }).ok, true);
+  assert.equal(run(plan(early), { tzOffsetMinutes: 0 }).ok, false); // 07:30 UTC-as-local
+  // 21:30Z is 22:30 local at UTC+1: past the 22:00 end.
+  assert.equal(run(plan({ ...ok, starts_at: '2026-11-03T21:30:00Z', duration_minutes: 30 }), { tzOffsetMinutes: -60 }).ok, false);
+});
+
+test('rejects a day over the daily limit, accepts exactly the limit', () => {
+  const a = { ...ok, starts_at: '2026-11-03T09:00:00Z', duration_minutes: 120 };
+  const b = { ...ok, starts_at: '2026-11-03T13:00:00Z', duration_minutes: 120 };
+  assert.equal(run(plan(a, b), { weeklyHours: 10, maxDayMinutes: 200 }).ok, false); // 240 > 200
+  assert.equal(run(plan(a, b), { weeklyHours: 10, maxDayMinutes: 240 }).ok, true);
+});
+
+test('daily limit counts per local day, not UTC day', () => {
+  // At UTC-5 (offset 300): both sessions are on Nov 4 in UTC, but 03:00Z is 22:00 on the 3rd
+  // and 07:00Z is 02:00 on the 4th local. Window opened fully so only the day rule is tested.
+  const a = { ...ok, starts_at: '2026-11-04T03:00:00Z', duration_minutes: 120 };
+  const b = { ...ok, starts_at: '2026-11-04T07:00:00Z', duration_minutes: 120 };
+  const open = { tzOffsetMinutes: 300, weeklyHours: 10, dayStartHour: 0, dayEndHour: 24 };
+  assert.equal(run(plan(a, b), { ...open, maxDayMinutes: 120 }).ok, true); // 120 each local day
+  assert.equal(run(plan(a, b), { ...open, tzOffsetMinutes: 0, maxDayMinutes: 120 }).ok, false); // same UTC day: 240
 });
