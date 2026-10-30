@@ -9,7 +9,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 
 ### Added
 - MVP app: Expo client in `src/` (login, courses, exams/assignments, Upcoming list, Plan tab) and Supabase migration, `generate-plan` Edge Function, and plan validator in `supabase/`.
-- ADR 0007: MVP uses Expo + Supabase, and Grok generates study plans.
+- ADR 0007: MVP uses Expo + Supabase, and an LLM (Groq) generates study plans. Plans now respect waking hours, a 3h daily cap, the student timezone, and optional topics.
 - SRS of record in `docs/requirements.md` with MVP vs v1, closed questions, and concrete limits.
 - Architecture REST list, enums, and infra choices aligned with Lab 5.
 - ADRs 0002–0006 (monolith, stack, algorithmic study plans, jobs/storage/notifications, LLM adapter).

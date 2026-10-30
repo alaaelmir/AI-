@@ -94,3 +94,4 @@ Pods/
 .flutter-plugins
 .flutter-plugins-dependencies
 supabase/.temp/
+supabase/.token

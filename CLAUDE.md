@@ -10,7 +10,7 @@ just adds Claude-specific working notes.
 ## Project in one line
 
 AI-Powered Student Companion: Expo (React Native) client + Supabase for courses,
-deadlines, and Grok-generated study plans (ADR 0007). The MVP code is in `src/`
+deadlines, and LLM-generated (Groq) study plans (ADR 0007). The MVP code is in `src/`
 and `supabase/`. PDF summaries/quizzes and the Express/Next design (ADR 0003)
 are post-MVP.
 
