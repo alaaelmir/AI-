@@ -1,6 +1,6 @@
 # 3. TypeScript, Next.js, Express, PostgreSQL
 
-- **Status:** Accepted
+- **Status:** Superseded by #7 (client and backend)
 - **Date:** 2026-10-29
 
 ## Context
