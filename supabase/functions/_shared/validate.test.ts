@@ -116,3 +116,41 @@ test('daily limit counts per local day, not UTC day', () => {
   assert.equal(run(plan(a, b), { ...open, maxDayMinutes: 120 }).ok, true); // 120 each local day
   assert.equal(run(plan(a, b), { ...open, tzOffsetMinutes: 0, maxDayMinutes: 120 }).ok, false); // same UTC day: 240
 });
+
+const slot = (starts_at: string, duration_minutes: number) => ({ starts_at, duration_minutes });
+const runKept = (p: unknown, kept: ReturnType<typeof slot>[], r: Partial<Rules> = {}, owed?: number) =>
+  validatePlan(p, exams, rules(r), now, kept, owed);
+
+test('rejects overlap between new sessions', () => {
+  const a = { ...ok, starts_at: '2026-11-03T10:00:00Z', duration_minutes: 60 };
+  const b = { ...ok, starts_at: '2026-11-03T10:30:00Z', duration_minutes: 60 };
+  assert.equal(run(plan(a, b)).ok, false);
+  assert.equal(run(plan(a, { ...b, starts_at: '2026-11-03T11:00:00Z' })).ok, true); // back-to-back
+});
+
+test('rejects overlap with a kept session', () => {
+  const kept = [slot('2026-11-03T10:30:00Z', 60)];
+  assert.equal(runKept(plan(ok), kept).ok, false);
+  assert.equal(runKept(plan({ ...ok, starts_at: '2026-11-03T11:30:00Z' }), kept).ok, true);
+});
+
+test('kept sessions count toward the daily and weekly caps', () => {
+  const kept = [slot('2026-11-03T08:00:00Z', 150)]; // 150 of 180 used on the 3rd
+  const later = { ...ok, starts_at: '2026-11-03T14:00:00Z' }; // clear of the kept block
+  assert.equal(runKept(plan({ ...later, duration_minutes: 60 }), kept).ok, false); // 210 > 180
+  assert.equal(runKept(plan({ ...later, duration_minutes: 30 }), kept).ok, true); // exactly 180
+  // Weekly: 4h already done on Mon-Tue, 1h new = 5h exactly; 90 min = 5.5h > 5.
+  const week = [slot('2026-11-02T09:00:00Z', 120), slot('2026-11-03T15:00:00Z', 120)];
+  assert.equal(runKept(plan({ ...ok, starts_at: '2026-11-04T10:00:00Z', duration_minutes: 60 }), week).ok, true);
+  assert.equal(runKept(plan({ ...ok, starts_at: '2026-11-04T10:00:00Z', duration_minutes: 90 }), week).ok, false);
+});
+
+test('rebalance: total new minutes must be 80-100% of the minutes owed', () => {
+  const at = (h: number, dur: number) => ({ ...ok, starts_at: `2026-11-03T${String(h).padStart(2, '0')}:00:00Z`, duration_minutes: dur });
+  const owed = 100;
+  assert.equal(runKept(plan(at(10, 100)), [], {}, owed).ok, true); // 100%
+  assert.equal(runKept(plan(at(10, 80)), [], {}, owed).ok, true); // exactly 80%
+  assert.equal(runKept(plan(at(10, 75)), [], {}, owed).ok, false); // below 80%
+  assert.equal(runKept(plan(at(10, 101)), [], {}, owed).ok, false); // grew
+  assert.equal(runKept(plan(at(10, 50), at(12, 50)), [], {}, owed).ok, true); // split is fine
+});

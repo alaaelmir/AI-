@@ -8,7 +8,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ## [Unreleased]
 
 ### Added
-- `reschedule-session` Edge Function: moving a study session is now checked on the server for overlap, the 3h daily cap, waking hours and the exam date (migration `0004` stops clients changing `starts_at` directly). CI now typechecks the app and runs all unit tests. 5 new node tests.
+- Plan rebalance (FR-2.7): `generate-plan` with `rebalance: true` redistributes unfinished sessions, including overdue ones, over the time left, keeping 80-100% of the owed minutes. The plan validator now also rejects overlapping sessions and counts finished/other-exam sessions toward the daily and weekly caps, for normal Generate too. 4 new node tests.
 - Lecture PDFs: upload, background summary + 5-question quiz, take the quiz and see the score, delete, retry (FR-3). `process-document` Edge Function, migration `0003`, ADR 0008, new deps `expo-document-picker` and `unpdf`. 8 new node tests.
 - Dashboard tab (7-day deadlines, overdue, today's sessions, weekly workload, progress), Profile tab, edit/delete/archive for courses and items, hours logging, exam duration/topics, assignment estimate/weight, day-grouped plan with reschedule (migration `0002`; 5 new node tests).
 - MVP app: Expo client in `src/` (login, courses, exams/assignments, Upcoming list, Plan tab) and Supabase migration, `generate-plan` Edge Function, and plan validator in `supabase/`.

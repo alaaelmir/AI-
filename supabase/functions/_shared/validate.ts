@@ -20,7 +20,13 @@ export type Rules = {
   maxDayMinutes: number;
 };
 
+// A session that stays on the calendar and constrains the new ones: finished sessions and
+// unfinished sessions of exams that are not being (re)planned.
+export type Slot = { starts_at: string; duration_minutes: number };
+
 export const MAX_SESSIONS = 60;
+// Rebalance must keep the owed workload: not silently grow, and not shrink below this share.
+export const MIN_OWED_RATIO = 0.8;
 const MIN_MS = 60_000;
 const DAY_MS = 86_400_000;
 
@@ -34,7 +40,16 @@ function weekStart(t: number): number {
 export type Result = { ok: true; sessions: Session[] } | { ok: false; error: string };
 
 // Rejects the whole plan on the first violation. Never repairs model output.
-export function validatePlan(raw: unknown, exams: Exam[], rules: Rules, now: Date): Result {
+// `kept` sessions count toward the daily/weekly caps and may not be overlapped.
+// `owedMinutes` (rebalance only) bounds the total length of the new sessions.
+export function validatePlan(
+  raw: unknown,
+  exams: Exam[],
+  rules: Rules,
+  now: Date,
+  kept: Slot[] = [],
+  owedMinutes?: number,
+): Result {
   const list = (raw as { sessions?: unknown } | null)?.sessions;
   if (!Array.isArray(list) || list.length === 0) return { ok: false, error: 'sessions missing or empty' };
   if (list.length > MAX_SESSIONS) return { ok: false, error: 'too many sessions' };
@@ -43,6 +58,18 @@ export function validatePlan(raw: unknown, exams: Exam[], rules: Rules, now: Dat
   const perWeekMin = new Map<number, number>();
   const perDayMin = new Map<number, number>();
   const sessions: Session[] = [];
+  const taken: [number, number][] = [];
+
+  for (const k of kept) {
+    const start = Date.parse(k.starts_at);
+    const local = start - rules.tzOffsetMinutes * MIN_MS;
+    const day = Math.floor(local / DAY_MS);
+    const wk = weekStart(local);
+    perDayMin.set(day, (perDayMin.get(day) ?? 0) + k.duration_minutes);
+    perWeekMin.set(wk, (perWeekMin.get(wk) ?? 0) + k.duration_minutes);
+    taken.push([start, start + k.duration_minutes * MIN_MS]);
+  }
+  let newMinutes = 0;
 
   for (const s of list as Record<string, unknown>[]) {
     if (typeof s?.exam_id !== 'string' || !dueById.has(s.exam_id)) return { ok: false, error: 'unknown exam_id' };
@@ -64,6 +91,11 @@ export function validatePlan(raw: unknown, exams: Exam[], rules: Rules, now: Dat
       return { ok: false, error: 'session outside waking hours' };
     }
 
+    const end = start + dur * MIN_MS;
+    if (taken.some(([a, b]) => start < b && a < end)) return { ok: false, error: 'sessions overlap' };
+    taken.push([start, end]);
+    newMinutes += dur;
+
     const day = Math.floor(local / DAY_MS);
     const wk = weekStart(local);
     perDayMin.set(day, (perDayMin.get(day) ?? 0) + dur);
@@ -76,6 +108,9 @@ export function validatePlan(raw: unknown, exams: Exam[], rules: Rules, now: Dat
   }
   for (const m of perWeekMin.values()) {
     if (m > rules.weeklyHours * 60) return { ok: false, error: 'exceeds weekly hours' };
+  }
+  if (owedMinutes !== undefined && (newMinutes > owedMinutes || newMinutes < owedMinutes * MIN_OWED_RATIO)) {
+    return { ok: false, error: 'total minutes outside owed range' };
   }
   return { ok: true, sessions };
 }
