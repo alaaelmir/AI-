@@ -1,17 +1,9 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { validateReschedule } from '../lib/reschedule';
 import { supabase } from '../lib/supabase';
-import { Item } from '../lib/types';
-
-type Session = {
-  id: string;
-  exam_id: string;
-  topic: string;
-  starts_at: string;
-  duration_minutes: number;
-  done: boolean;
-};
+import { ITEM_COLUMNS, Item, StudySession as Session } from '../lib/types';
 
 const MESSAGES: Record<string, string> = {
   NoUpcomingExams: 'No upcoming exams selected. Add an exam first.',
@@ -28,17 +20,19 @@ export default function PlanScreen() {
   const [endHour, setEndHour] = useState('22');
   const [topics, setTopics] = useState('');
   const [busy, setBusy] = useState(false);
+  const [moveId, setMoveId] = useState<string | null>(null);
+  const [moveText, setMoveText] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [e, s] = await Promise.all([
-      supabase.from('items').select('id, course_id, type, title, due_at, done')
+      supabase.from('items').select(ITEM_COLUMNS)
         .eq('type', 'exam').eq('done', false).gt('due_at', new Date().toISOString()).order('due_at'),
       supabase.from('study_sessions').select('id, exam_id, topic, starts_at, duration_minutes, done')
         .order('starts_at'),
     ]);
     if (e.error || s.error) { setError((e.error ?? s.error)!.message); return; }
-    setExams(e.data ?? []);
+    setExams((e.data ?? []) as Item[]);
     setSessions(s.data ?? []);
   }, []);
 
@@ -86,6 +80,34 @@ export default function PlanScreen() {
     else load();
   }
 
+  async function reschedule(s: Session) {
+    const exam = exams.find((e) => e.id === s.exam_id);
+    if (!exam) return setError('Only sessions for upcoming exams can be moved.');
+    const result = validateReschedule(moveText, s.duration_minutes, {
+      dayStartHour: Number(startHour),
+      dayEndHour: Number(endHour),
+      examDueAt: exam.due_at,
+    });
+    if (!result.ok) return setError(result.error);
+    const { error } = await supabase.from('study_sessions').update({ starts_at: result.startsAt }).eq('id', s.id);
+    if (error) return setError(error.message);
+    setError(null);
+    setMoveId(null);
+    setMoveText('');
+    load();
+  }
+
+  // One section per local calendar day (FR-2.5), sessions already sorted by start.
+  const days = sessions.reduce<{ title: string; data: Session[] }[]>((acc, s) => {
+    const title = new Date(s.starts_at).toLocaleDateString(undefined, {
+      weekday: 'long', month: 'short', day: 'numeric',
+    });
+    const last = acc[acc.length - 1];
+    if (last?.title === title) last.data.push(s);
+    else acc.push({ title, data: [s] });
+    return acc;
+  }, []);
+
   const titleOf = (id: string) => exams.find((e) => e.id === id)?.title ?? 'Exam';
 
   return (
@@ -119,20 +141,37 @@ export default function PlanScreen() {
         </Pressable>
         {error && <Text style={styles.error}>{error}</Text>}
       </View>
-      <FlatList
-        data={sessions}
+      <SectionList
+        sections={days}
         keyExtractor={(s) => s.id}
         ListEmptyComponent={<Text style={styles.empty}>No study sessions yet.</Text>}
+        renderSectionHeader={({ section }) => <Text style={styles.day}>{section.title}</Text>}
         renderItem={({ item }) => (
-          <Pressable style={styles.row} onPress={() => toggleSession(item)}>
-            <Text style={styles.check}>{item.done ? '☑' : '☐'}</Text>
-            <View style={{ flex: 1 }}>
+          <View style={styles.row}>
+            <Pressable onPress={() => toggleSession(item)}>
+              <Text style={styles.check}>{item.done ? '☑' : '☐'}</Text>
+            </Pressable>
+            <View style={{ flex: 1, gap: 2 }}>
               <Text style={[styles.itemTitle, item.done && styles.done]}>{item.topic}</Text>
               <Text style={styles.meta}>
-                {titleOf(item.exam_id)} · {new Date(item.starts_at).toLocaleString()} · {item.duration_minutes} min
+                {titleOf(item.exam_id)} · {new Date(item.starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {item.duration_minutes} min
               </Text>
+              {!item.done && (
+                <Pressable onPress={() => { setMoveId(moveId === item.id ? null : item.id); setMoveText(''); }}>
+                  <Text style={styles.link}>Reschedule</Text>
+                </Pressable>
+              )}
+              {moveId === item.id && (
+                <View style={styles.window}>
+                  <TextInput style={[styles.input, { flex: 1 }]} placeholder="YYYY-MM-DD HH:MM"
+                    value={moveText} onChangeText={setMoveText} />
+                  <Pressable style={styles.moveButton} onPress={() => reschedule(item)}>
+                    <Text style={styles.buttonText}>Move</Text>
+                  </Pressable>
+                </View>
+              )}
             </View>
-          </Pressable>
+          </View>
         )}
       />
     </View>
@@ -142,6 +181,9 @@ export default function PlanScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 16 },
   form: { gap: 8, marginBottom: 16 },
+  day: { fontWeight: '700', paddingTop: 12, paddingBottom: 4, backgroundColor: '#fff' },
+  link: { color: '#2563eb' },
+  moveButton: { backgroundColor: '#2563eb', borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10 },
   label: { fontWeight: '600' },
   window: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   hour: { width: 60, textAlign: 'center' },
