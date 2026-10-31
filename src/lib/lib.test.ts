@@ -94,3 +94,25 @@ test('validateUpload: pdf by mime or extension, size limit, empty', () => {
   assert.notEqual(validateUpload('a.pdf', 'application/pdf', 0), null);
   assert.equal(validateUpload('a.pdf', 'application/pdf', undefined), null);
 });
+
+import { canCreateTasks, displayName, memberError, progress } from './projects.ts';
+
+test('progress: done over total, 0% with no tasks, rounds', () => {
+  assert.deepEqual(progress([]), { done: 0, total: 0, pct: 0 });
+  assert.deepEqual(progress([{ status: 'DONE' }, { status: 'TODO' }, { status: 'IN_PROGRESS' }]), { done: 1, total: 3, pct: 33 });
+  assert.equal(progress([{ status: 'DONE' }, { status: 'DONE' }]).pct, 100);
+});
+
+test('tasks need two members', () => {
+  assert.equal(canCreateTasks(1), false);
+  assert.equal(canCreateTasks(2), true);
+});
+
+test('displayName falls back to email; memberError maps known codes', () => {
+  assert.equal(displayName({ name: ' Sam ', email: 's@x.io' }), ' Sam '.trim());
+  assert.equal(displayName({ name: '  ', email: 's@x.io' }), 's@x.io');
+  assert.equal(displayName(undefined), 'Unknown');
+  assert.match(memberError('UserNotFound'), /No registered user/);
+  assert.match(memberError('NotOwner'), /Only the project owner/);
+  assert.equal(memberError('boom'), 'boom');
+});

@@ -18,7 +18,7 @@
 **The AI-assisted component:** An LLM (OpenAI-compatible adapter) generates summaries and quizzes from uploaded lecture PDFs. Slow PDF extraction and LLM calls run after the request returns `202`, not in the request path (MVP: Edge Function `process-document`, ADR 0008; post-MVP: a worker). **MVP study plans are LLM-generated (ADR 0007)** by a Supabase Edge Function calling Groq; output is validated before saving. Post-MVP, a `SchedulingStrategy` may replace it (ADR 0004).
 
 **Team:** Alaa Elmir, Khadija Neji, Imen Nasr — CS 488, AI-First Software Engineering.
-**Status:** Design complete for MVP. Architecture and stack are accepted (ADRs 0002–0006). The MVP (auth, courses/exams/assignments, dashboard, study plan, lecture PDF summary + quiz) is in `src/` (Expo) and `supabase/`. Do not assume anything else is implemented.
+**Status:** Design complete for MVP. Architecture and stack are accepted (ADRs 0002–0006). The MVP (auth, courses/exams/assignments, dashboard, study plan with rebalance, lecture PDF summary + quiz, group projects FR-4.1-4.5) is in `src/` (Expo) and `supabase/`. Do not assume anything else is implemented.
 
 Main features:
 - Academic organization: courses, assignments, exams, deadlines.
