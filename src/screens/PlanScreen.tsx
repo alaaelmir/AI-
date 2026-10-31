@@ -9,6 +9,7 @@ const MESSAGES: Record<string, string> = {
   NoUpcomingExams: 'No upcoming exams selected. Add an exam first.',
   PlanGenerationFailed: 'The AI did not return a valid plan. Try again.',
   LlmNotConfigured: 'The AI service is not set up yet.',
+  NothingToRebalance: 'No unfinished sessions to rebalance for the selected exams.',
 };
 
 export default function PlanScreen() {
@@ -41,7 +42,7 @@ export default function PlanScreen() {
   const toggleExam = (id: string) =>
     setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
 
-  async function generate() {
+  async function generate(rebalance = false) {
     setError(null);
     const weekly = Number(hours);
     if (selected.length === 0) return setError('Select at least one exam.');
@@ -60,6 +61,7 @@ export default function PlanScreen() {
         day_start_hour: start,
         day_end_hour: end,
         topics,
+        rebalance,
       },
     });
     if (fnError) {
@@ -108,6 +110,8 @@ export default function PlanScreen() {
     return acc;
   }, []);
 
+  const missed = sessions.filter((s) => !s.done && Date.parse(s.starts_at) < Date.now()).length;
+
   const titleOf = (id: string) => exams.find((e) => e.id === id)?.title ?? 'Exam';
 
   return (
@@ -136,9 +140,13 @@ export default function PlanScreen() {
         </View>
         <TextInput style={styles.input} placeholder="Topics (optional, e.g. recursion, graphs, sorting)"
           value={topics} onChangeText={setTopics} maxLength={500} />
-        <Pressable style={[styles.button, busy && styles.disabled]} onPress={generate} disabled={busy}>
+        <Pressable style={[styles.button, busy && styles.disabled]} onPress={() => generate()} disabled={busy}>
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Generate plan</Text>}
         </Pressable>
+        <Pressable style={[styles.secondary, busy && styles.disabled]} onPress={() => generate(true)} disabled={busy}>
+          <Text style={styles.link}>Rebalance remaining sessions</Text>
+        </Pressable>
+        {missed > 0 && <Text style={styles.meta}>{missed} unfinished session(s) are overdue. Rebalance moves them.</Text>}
         {error && <Text style={styles.error}>{error}</Text>}
       </View>
       <SectionList
@@ -194,6 +202,7 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 10, fontSize: 16 },
   button: { backgroundColor: '#2563eb', borderRadius: 8, padding: 12, alignItems: 'center' },
   disabled: { opacity: 0.6 },
+  secondary: { borderWidth: 1, borderColor: '#2563eb', borderRadius: 8, padding: 12, alignItems: 'center' },
   buttonText: { color: '#fff', fontWeight: '600' },
   error: { color: '#b00020' },
   empty: { color: '#666', textAlign: 'center', marginTop: 24 },
