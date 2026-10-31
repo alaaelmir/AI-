@@ -52,11 +52,17 @@ jobs:
         working-directory: src
 
       - name: Typecheck app
-        run: npx tsc --noEmit
+        run: npm run typecheck
         working-directory: src
 
       - name: Unit tests
-        run: node --test src/lib/*.test.ts supabase/functions/_shared/*.test.ts
+        run: npm run test:unit
+        working-directory: src
+
+      # Applies the migrations to an in-memory Postgres (PGlite) and runs supabase/tests/*.sql.
+      - name: SQL tests (RLS, triggers)
+        run: npm run test:sql
+        working-directory: src
 
       # --- Python projects (only runs if requirements.txt exists) -------------
       - name: Set up Python

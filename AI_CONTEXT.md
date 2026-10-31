@@ -51,7 +51,7 @@ Locked for MVP. Changing one of these requires an ADR.
 | Storage     | Local disk (`UPLOAD_DIR`) behind a storage interface                   |
 | Notifications | In-app `Notification` rows; no email/push in v1                      |
 | Package mgr | npm                                                                    |
-| Testing     | Vitest                                                                 |
+| Testing     | `node --test` (TypeScript) + SQL tests on PGlite (`npm test` in `src/`)  |
 | Deploy      | none yet                                                               |
 
 ## 3. Project structure

@@ -1,58 +1,77 @@
 # Full Setup Guide
 
-The application is **not scaffolded yet**. This page lists the environment the
-locked stack expects so a teammate can start the MVP from a clean machine.
-Replace the TODO run commands when `package.json` exists.
+Expo (React Native) client in `src/`, Supabase (Postgres, Auth, Storage, Edge Functions)
+in `supabase/`. See `docs/decisions/0007-*.md` and `0008-*.md`.
 
 ## Prerequisites
 
-- Git
-- **Node.js 20+** (CI uses Node 20)
-- **PostgreSQL 16** (local install or Docker), empty database
-- A code editor with an AI assistant (Cursor or VS Code + Copilot)
+- Git and **Node.js 24** (the tests run `.ts` files directly; CI uses Node 24)
+- A Supabase project (free tier is enough) and the Supabase CLI (`supabase --version`)
+- A Groq API key for study plans and lecture summaries. Everything else works without it.
 
-Optional later: an OpenAI-compatible API key for FR-3. Study-plan and academic
-features must run without a key.
-
-## Steps
+## First run
 
 ```bash
-# 1. Clone
-git clone <your-repo-url>
-cd <repo>
+git clone <your-repo-url> && cd <repo>
+./scripts/setup.sh                 # git hooks (Git Bash / WSL; PowerShell: bash ./scripts/setup.sh)
 
-# 2. One-time project setup (git hooks, etc.)
-#    Git Bash / WSL:  ./scripts/setup.sh
-#    PowerShell:      bash ./scripts/setup.sh
-
-# 3. Environment variables
-cp .env.example .env
-# edit .env — at minimum DATABASE_URL
-
-# 4. Install dependencies (after the MVP scaffold exists)
-#    npm install
-
-# 5. Database
-#    create database, run migrations (command TBD at scaffold)
-
-# 6. Run API, worker, and web (commands TBD at scaffold)
-#    npm run dev
-
-# 7. Tests
-#    npm test
+cd src && npm install
+cp ../.env.example .env            # fill EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY
+npx expo start --web               # http://localhost:8081
 ```
 
-Windows: use Git Bash or WSL for `scripts/*.sh`. Keep LF line endings
-(`.editorconfig`).
+## Backend (once per Supabase project)
 
-## Environment variables
+```bash
+supabase login                     # opens a browser; or: supabase login --token <token>
+supabase link --project-ref <ref>
+supabase db push --yes             # applies supabase/migrations/*
+supabase secrets set LLM_BASE_URL=https://api.groq.com/openai/v1 LLM_API_KEY=... LLM_MODEL=openai/gpt-oss-120b
+supabase functions deploy generate-plan
+supabase functions deploy process-document
+supabase functions deploy reschedule-session
+```
 
-See `.env.example`. Never commit `.env`.
+- `pg_cron` must be enabled (Dashboard > Database > Extensions) before migration `0007`.
+- If you ran older migrations by hand in the SQL editor, mark them applied first:
+  `supabase migration repair --status applied 0001 0002` (list the ones you ran).
+- Optional demo data: paste `supabase/seed.sql` in the SQL editor after registering an account.
+- Check for drift any time: `./scripts/check-deploy.sh`. Redeploy a function whenever its code
+  or the `_shared/` files it imports change; a stale function keeps running the old code.
+
+## Tests
+
+```bash
+cd src
+npm run typecheck
+npm run test:unit    # validators, dashboard maths, quiz scoring, etc.
+npm run test:sql     # applies every migration to an in-memory Postgres and runs supabase/tests/*.sql
+npm test             # all of the above except typecheck
+```
+
+`test:sql` uses PGlite with small stubs of Supabase's `auth` and `storage`, and skips the
+`pg_cron` migration. After changing a policy, also paste the matching file from
+`supabase/tests/` into the Supabase SQL editor; it rolls back and ends with "ALL ... PASSED".
+
+## Smoke test (two accounts)
+
+Edge Functions and screens have no automated end-to-end test. Before a demo, with accounts A and B:
+
+1. A: add a course, an exam, an assignment due tomorrow. Dashboard shows it; Alerts gets a
+   deadline notification within 15 minutes.
+2. A: Plan tab, generate a plan, reschedule one session onto another (rejected: overlap), mark one
+   done, skip one, press Rebalance (the skipped one is rescheduled).
+3. A: Lectures tab, upload a text PDF. It reaches READY; take the quiz. Upload a scanned PDF;
+   it ends FAILED with a reason.
+4. A: Groups tab, create a project, add B by email, create a task for B (needs 2 members).
+   B: sees the project, gets an Alerts entry, sets the task to Done. A's progress updates.
+5. B cannot see A's courses, documents or study sessions.
 
 ## Troubleshooting
 
-- **Problem:** `./scripts/setup.sh` fails in PowerShell
-  **Fix:** run it from Git Bash, or `bash ./scripts/setup.sh`.
-
-- **Problem:** LLM calls fail with 401
-  **Fix:** FR-3 needs `LLM_API_KEY`. Other features should still work.
+- **`./scripts/setup.sh` fails in PowerShell:** run it from Git Bash, or `bash ./scripts/setup.sh`.
+- **Plan or lecture calls fail:** check `supabase secrets list` shows the three `LLM_*` secrets and
+  the functions are deployed (`./scripts/check-deploy.sh`).
+- **Rebalance regenerates instead of rebalancing:** `generate-plan` is stale; redeploy it.
+- **Reschedule says permission denied:** migration `0004` is applied but `reschedule-session` is not deployed.
+- **`supabase login` says "non-TTY":** use `supabase login --token <token>`.
