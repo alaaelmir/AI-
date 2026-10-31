@@ -6,6 +6,7 @@ type Mode = 'login' | 'register';
 
 export default function AuthScreen() {
   const [mode, setMode] = useState<Mode>('login');
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -23,7 +24,12 @@ export default function AuthScreen() {
       const { error } = await supabase.auth.signInWithPassword(creds);
       if (error) setMessage(error.message);
     } else {
-      const { data, error } = await supabase.auth.signUp(creds);
+      if (!name.trim()) {
+        setMessage('Enter your name.');
+        setBusy(false);
+        return;
+      }
+      const { data, error } = await supabase.auth.signUp({ ...creds, options: { data: { name: name.trim() } } });
       if (error) setMessage(error.message);
       else if (!data.session) setMessage('Check your email to confirm your account, then log in.');
     }
@@ -33,6 +39,9 @@ export default function AuthScreen() {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Student Companion</Text>
+      {mode === 'register' && (
+        <TextInput style={styles.input} placeholder="Name" value={name} onChangeText={setName} />
+      )}
       <TextInput
         style={styles.input}
         placeholder="Email"
