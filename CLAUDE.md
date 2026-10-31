@@ -10,9 +10,9 @@ just adds Claude-specific working notes.
 ## Project in one line
 
 AI-Powered Student Companion: Expo (React Native) client + Supabase for courses,
-deadlines, and LLM-generated (Groq) study plans (ADR 0007). The MVP code is in `src/`
-and `supabase/`. PDF summaries/quizzes and the Express/Next design (ADR 0003)
-are post-MVP.
+deadlines, LLM-generated (Groq) study plans (ADR 0007), and lecture PDF summaries/quizzes
+(ADR 0008). The MVP code is in `src/` and `supabase/`. The Express/Next design (ADR 0003)
+is post-MVP.
 
 ## How to work in this repo
 
@@ -31,7 +31,7 @@ are post-MVP.
 
 - API layer: routing, validation, JWT auth, errors. No business logic.
 - Feature modules reach the DB only through the repository layer.
-- PDF extraction and LLM calls run in the background worker, never in a request handler.
+- PDF extraction and LLM calls run in the background worker, never in a request handler. MVP exception (ADR 0008): the `process-document` Edge Function answers 202 and does the work after the response.
 - LLM calls go through the AI service adapter; validate structured output against a schema.
 - MVP study plans call the LLM only from the `generate-plan` Edge Function (ADR 0007). Never call the LLM from the client, and never expose the LLM key to the app.
 - Validate LLM output with `supabase/functions/_shared/validate.ts` before saving.

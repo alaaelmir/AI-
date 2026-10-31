@@ -1,0 +1,53 @@
+// Pure validation for the lecture-PDF flow. No Deno/Node APIs, so it is testable
+// with `node --test` and importable from the Edge Function.
+
+export const MAX_BYTES = 10 * 1024 * 1024; // FR-3.2
+export const MAX_PAGES = 40; // FR-3.2
+export const MAX_JOBS_PER_DAY = 20; // FR-3.12
+export const MIN_TEXT_CHARS = 200; // below this the PDF is treated as scanned (FR-3.6)
+export const MAX_PROMPT_CHARS = 60_000; // keeps one request inside the model's context
+export const QUESTION_COUNT = 5; // FR-3.5
+// A run that has not finished by now is considered dead (NFR-8): the function
+// has a hard wall-clock limit, so a longer-lived PROCESSING row means it was killed.
+export const STALE_AFTER_MS = 5 * 60_000;
+
+export type QuizQuestion = { question: string; options: string[]; correct_index: number };
+export type DocumentResult = { summary: string; quiz: QuizQuestion[] };
+
+export type DocResult = { ok: true; value: DocumentResult } | { ok: false; error: string };
+
+// Rejects the whole result on the first violation. Never repairs model output (FR-3.8).
+export function validateDocumentResult(raw: unknown): DocResult {
+  const r = raw as { summary?: unknown; quiz?: unknown } | null;
+  if (typeof r?.summary !== 'string') return { ok: false, error: 'summary missing' };
+  const summary = r.summary.trim();
+  if (summary.length < 50 || summary.length > 6000) return { ok: false, error: 'summary length' };
+
+  if (!Array.isArray(r.quiz) || r.quiz.length !== QUESTION_COUNT) return { ok: false, error: 'quiz size' };
+  const quiz: QuizQuestion[] = [];
+  for (const q of r.quiz as Record<string, unknown>[]) {
+    if (typeof q?.question !== 'string' || q.question.trim() === '' || q.question.length > 500) {
+      return { ok: false, error: 'bad question' };
+    }
+    const opts = q.options;
+    if (!Array.isArray(opts) || opts.length !== 4 || !opts.every((o) => typeof o === 'string' && o.trim() !== '' && o.length <= 300)) {
+      return { ok: false, error: 'bad options' };
+    }
+    const options = (opts as string[]).map((o) => o.trim());
+    if (new Set(options.map((o) => o.toLowerCase())).size !== 4) return { ok: false, error: 'duplicate options' };
+    const c = q.correct_index;
+    if (typeof c !== 'number' || !Number.isInteger(c) || c < 0 || c > 3) return { ok: false, error: 'bad correct_index' };
+    quiz.push({ question: q.question.trim(), options, correct_index: c });
+  }
+  return { ok: true, value: { summary, quiz } };
+}
+
+export type Status = 'PROCESSING' | 'READY' | 'FAILED';
+
+// READY is never reprocessed; FAILED can be retried. PROCESSING can be claimed when no run
+// has started yet (fresh upload) or the last run is stale (killed before finishing).
+export function canProcess(status: Status, claimedAt: string | null, now: Date): boolean {
+  if (status === 'FAILED') return true;
+  if (status !== 'PROCESSING') return false;
+  return claimedAt === null || now.getTime() - Date.parse(claimedAt) > STALE_AFTER_MS;
+}

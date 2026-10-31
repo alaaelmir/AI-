@@ -2,14 +2,15 @@ import { useState } from 'react';
 import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import CoursesScreen from './CoursesScreen';
 import DashboardScreen from './DashboardScreen';
+import DocumentsScreen from './DocumentsScreen';
 import PlanScreen from './PlanScreen';
 import ProfileScreen from './ProfileScreen';
 import UpcomingScreen from './UpcomingScreen';
 
-type Tab = 'dashboard' | 'upcoming' | 'courses' | 'plan' | 'profile';
+type Tab = 'dashboard' | 'upcoming' | 'courses' | 'plan' | 'documents' | 'profile';
 
 const LABELS: Record<Tab, string> = {
-  dashboard: 'Dashboard', upcoming: 'Upcoming', courses: 'Courses', plan: 'Plan', profile: 'Profile',
+  dashboard: 'Dashboard', upcoming: 'Upcoming', courses: 'Courses', plan: 'Plan', documents: 'Lectures', profile: 'Profile',
 };
 
 export default function HomeScreen({ email }: { email: string }) {
@@ -27,6 +28,7 @@ export default function HomeScreen({ email }: { email: string }) {
       {tab === 'upcoming' && <UpcomingScreen />}
       {tab === 'courses' && <CoursesScreen />}
       {tab === 'plan' && <PlanScreen />}
+      {tab === 'documents' && <DocumentsScreen />}
       {tab === 'profile' && <ProfileScreen email={email} />}
     </SafeAreaView>
   );

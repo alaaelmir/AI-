@@ -67,3 +67,30 @@ test('reschedule rejects bad format, fake date, past, outside hours, after exam'
   assert.equal(bad('2026-11-10 21:30', 60).ok, false);
   assert.equal(bad('2026-11-20 08:30', 60).ok, false);
 });
+
+import { isStale, scoreQuiz, validateUpload } from './quiz.ts';
+
+test('scoreQuiz counts only matching answers, unanswered is wrong', () => {
+  const quiz = [0, 1, 2].map((c) => ({ question: 'q', options: ['a', 'b', 'c', 'd'], correct_index: c }));
+  assert.equal(scoreQuiz(quiz, [0, 1, 2]), 3);
+  assert.equal(scoreQuiz(quiz, [0, 0, null]), 1);
+  assert.equal(scoreQuiz(quiz, []), 0);
+});
+
+test('isStale: only PROCESSING past 5 minutes, falling back to created_at', () => {
+  const ago = (min: number) => new Date(now.getTime() - min * 60_000).toISOString();
+  assert.equal(isStale('PROCESSING', ago(1), ago(10), now), false);
+  assert.equal(isStale('PROCESSING', ago(6), ago(10), now), true);
+  assert.equal(isStale('PROCESSING', null, ago(6), now), true);
+  assert.equal(isStale('READY', ago(60), ago(60), now), false);
+  assert.equal(isStale('FAILED', ago(60), ago(60), now), false);
+});
+
+test('validateUpload: pdf by mime or extension, size limit, empty', () => {
+  assert.equal(validateUpload('a.pdf', 'application/pdf', 1000), null);
+  assert.equal(validateUpload('A.PDF', undefined, 1000), null);
+  assert.notEqual(validateUpload('a.docx', 'application/msword', 1000), null);
+  assert.notEqual(validateUpload('a.pdf', 'application/pdf', 10 * 1024 * 1024 + 1), null);
+  assert.notEqual(validateUpload('a.pdf', 'application/pdf', 0), null);
+  assert.equal(validateUpload('a.pdf', 'application/pdf', undefined), null);
+});
