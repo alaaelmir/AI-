@@ -51,6 +51,19 @@ test('rejects overlap, allows back-to-back', () => {
   assert.equal(err(input({ startsAt: '2026-11-10T09:00:00Z', others })), null);
 });
 
+test('enforces the weekly cap over Mon-Sun, only when a limit is given', () => {
+  // Week of Mon 2026-11-09: 4 h already planned Mon-Tue.
+  const week = [slot('2026-11-09T09:00:00Z', 120), slot('2026-11-10T15:00:00Z', 120)];
+  const at = (startsAt: string, durationMinutes: number, weeklyMinutes?: number) =>
+    err(input({ startsAt, durationMinutes, others: week, weeklyMinutes }));
+  assert.equal(at('2026-11-12T10:00:00Z', 60, 300), null); // 5h exactly
+  assert.notEqual(at('2026-11-12T10:00:00Z', 61, 300), null); // 5h01
+  assert.equal(at('2026-11-12T10:00:00Z', 120), null); // no limit given: not checked
+  // Sunday 15 Nov is still that week; Monday 16 Nov starts a new one.
+  assert.notEqual(at('2026-11-15T10:00:00Z', 61, 300), null);
+  assert.equal(at('2026-11-16T10:00:00Z', 120, 300), null);
+});
+
 test('enforces the daily cap on the student-local day, not the UTC day', () => {
   const others = [slot('2026-11-10T09:00:00Z', 60), slot('2026-11-10T11:00:00Z', 60)]; // 120 min
   assert.equal(err(input({ startsAt: '2026-11-10T13:00:00Z', others })), null); // 180 exactly

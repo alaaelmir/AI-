@@ -15,6 +15,7 @@ import {
   type Status,
   validateDocumentResult,
   type DocumentResult,
+  stripLectureTags,
 } from '../_shared/validate-doc.ts';
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
@@ -67,15 +68,25 @@ Deno.serve(async (req) => {
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
-  // FR-3.12: 20 runs per rolling 24 h. Counted from document_jobs, which outlives deleted documents.
+  // FR-3.12: 20 runs per rolling 24 h, counted from document_jobs (it outlives deleted documents).
+  // Record this run first, then count: parallel requests all see each other's rows, so the limit
+  // fails closed instead of letting every one of them read "19" and pass.
+  const { data: job, error: jobErr } = await admin
+    .from('document_jobs')
+    .insert({ user_id: u.user.id, document_id: doc.id })
+    .select('id')
+    .single();
+  if (jobErr || !job) return json({ error: 'DbError' }, 500);
+  const undoJob = () => admin.from('document_jobs').delete().eq('id', job.id);
+
   const since = new Date(now.getTime() - 86_400_000).toISOString();
   const { count, error: countErr } = await admin
     .from('document_jobs')
     .select('id', { count: 'exact', head: true })
     .eq('user_id', u.user.id)
     .gte('created_at', since);
-  if (countErr) return json({ error: 'DbError' }, 500);
-  if ((count ?? 0) >= MAX_JOBS_PER_DAY) return json({ error: 'RateLimited' }, 429);
+  if (countErr) { await undoJob(); return json({ error: 'DbError' }, 500); }
+  if ((count ?? 0) > MAX_JOBS_PER_DAY) { await undoJob(); return json({ error: 'RateLimited' }, 429); }
 
   // Compare-and-swap claim so two simultaneous requests cannot both run.
   const claimedAt = now.toISOString();
@@ -86,10 +97,8 @@ Deno.serve(async (req) => {
     .eq('status', doc.status);
   claim = doc.claimed_at === null ? claim.is('claimed_at', null) : claim.eq('claimed_at', doc.claimed_at);
   const { data: claimed, error: claimErr } = await claim.select('id');
-  if (claimErr) return json({ error: 'DbError' }, 500);
-  if (!claimed || claimed.length === 0) return json({ error: 'AlreadyProcessing' }, 409);
-
-  await admin.from('document_jobs').insert({ user_id: u.user.id, document_id: doc.id });
+  if (claimErr) { await undoJob(); return json({ error: 'DbError' }, 500); }
+  if (!claimed || claimed.length === 0) { await undoJob(); return json({ error: 'AlreadyProcessing' }, 409); }
 
   const run = async () => {
     // Only the run that still owns the claim may write a result.
@@ -143,8 +152,8 @@ Deno.serve(async (req) => {
 
 // FR-3.7: retry timeouts, API errors and invalid output with back-off, then give up.
 async function askLlm(text: string, baseUrl: string, apiKey: string, model: string): Promise<DocumentResult | null> {
-  // The lecture is untrusted data: it can't close its own wrapper tag.
-  const lecture = text.replaceAll('</lecture>', '');
+  // The lecture is untrusted data: it can't open or close its own wrapper tag.
+  const lecture = stripLectureTags(text);
   const prompt = [
     'Summarize the lecture below for a university student, then write a multiple-choice quiz about it.',
     'The summary is 100-300 words of plain prose.',

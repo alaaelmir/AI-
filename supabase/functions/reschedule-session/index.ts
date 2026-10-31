@@ -1,4 +1,4 @@
-// POST { session_id, starts_at, tz_offset_minutes, day_start_hour, day_end_hour }
+// POST { session_id, starts_at, tz_offset_minutes, day_start_hour, day_end_hour, weekly_hours? }
 // Moves one unfinished study session after checking it against the student's other
 // sessions and the exam date (FR-2.6). Reads go through the caller's JWT (RLS); the write
 // uses the service role because clients cannot update starts_at (migration 0004).
@@ -28,9 +28,13 @@ Deno.serve(async (req) => {
   const tz = body?.tz_offset_minutes ?? 0;
   const dayStart = body?.day_start_hour ?? 8;
   const dayEnd = body?.day_end_hour ?? 22;
+  const weeklyHours: unknown = body?.weekly_hours;
   if (typeof sessionId !== 'string' || sessionId === '') return json({ error: 'session_id required' }, 400);
   if (typeof startsAt !== 'string' || Number.isNaN(Date.parse(startsAt))) {
     return json({ error: 'starts_at must be an ISO date-time' }, 400);
+  }
+  if (weeklyHours !== undefined && (typeof weeklyHours !== 'number' || !(weeklyHours > 0) || weeklyHours > 80)) {
+    return json({ error: 'weekly_hours must be a number between 0 and 80' }, 400);
   }
   if (!Number.isInteger(tz) || tz < -840 || tz > 840) return json({ error: 'bad tz_offset_minutes' }, 400);
   if (!Number.isInteger(dayStart) || !Number.isInteger(dayEnd) || dayStart < 0 || dayEnd > 24 || dayEnd - dayStart < 2) {
@@ -56,10 +60,10 @@ Deno.serve(async (req) => {
   if (eErr) return json({ error: 'DbError' }, 500);
   if (!exam) return json({ error: 'NotFound' }, 404);
 
-  // Only sessions within two days of the target can overlap it or share its local day.
+  // Only sessions within a week of the target can overlap it or share its local day or week.
   const target = Date.parse(startsAt);
-  const from = new Date(target - 2 * 86_400_000).toISOString();
-  const to = new Date(target + 2 * 86_400_000).toISOString();
+  const from = new Date(target - 7 * 86_400_000).toISOString();
+  const to = new Date(target + 7 * 86_400_000).toISOString();
   const { data: others, error: oErr } = await db
     .from('study_sessions')
     .select('starts_at, duration_minutes')
@@ -78,18 +82,25 @@ Deno.serve(async (req) => {
       dayStartHour: dayStart,
       dayEndHour: dayEnd,
       maxDayMinutes: MAX_DAY_MINUTES,
+      weeklyMinutes: typeof weeklyHours === 'number' ? weeklyHours * 60 : undefined,
     },
     new Date(),
   );
   if (!result.ok) return json({ error: 'RescheduleRejected', reason: result.error }, 422);
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-  const { error: uErr } = await admin
+  // done = false again here: the student may have ticked it done since the read above.
+  const { data: moved, error: uErr } = await admin
     .from('study_sessions')
     .update({ starts_at: result.startsAt })
     .eq('id', session.id)
-    .eq('user_id', u.user.id);
+    .eq('user_id', u.user.id)
+    .eq('done', false)
+    .select('id');
   if (uErr) return json({ error: 'DbError' }, 500);
+  if (!moved || moved.length === 0) {
+    return json({ error: 'RescheduleRejected', reason: 'A finished session cannot be moved.' }, 422);
+  }
 
   return json({ starts_at: result.startsAt });
 });

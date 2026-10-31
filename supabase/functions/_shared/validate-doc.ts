@@ -51,3 +51,15 @@ export function canProcess(status: Status, claimedAt: string | null, now: Date):
   if (status !== 'PROCESSING') return false;
   return claimedAt === null || now.getTime() - Date.parse(claimedAt) > STALE_AFTER_MS;
 }
+
+// Removes <lecture> / </lecture> in any case or spacing, repeating until stable so that
+// "</lec</lecture>ture>" cannot rebuild a tag after one pass.
+export function stripLectureTags(text: string): string {
+  const tag = /<\s*\/?\s*lecture\s*>/gi;
+  let out = text;
+  for (let prev = ''; prev !== out; ) {
+    prev = out;
+    out = out.replace(tag, '');
+  }
+  return out;
+}

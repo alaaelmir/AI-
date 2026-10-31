@@ -31,7 +31,7 @@ const MIN_MS = 60_000;
 const DAY_MS = 86_400_000;
 
 // Monday 00:00 of the week containing t. Works on a timestamp already shifted to local time.
-function weekStart(t: number): number {
+export function weekStart(t: number): number {
   const day = new Date(t).getUTCDay(); // 0 = Sunday
   const sinceMonday = (day + 6) % 7;
   return Math.floor(t / DAY_MS) * DAY_MS - sinceMonday * DAY_MS;

@@ -9,6 +9,7 @@ const MESSAGES: Record<string, string> = {
   NoUpcomingExams: 'No upcoming exams selected. Add an exam first.',
   PlanGenerationFailed: 'The AI did not return a valid plan. Try again.',
   LlmNotConfigured: 'The AI service is not set up yet.',
+  PlanChanged: 'Your plan changed while this was running. Try again.',
   NothingToRebalance: 'No unfinished sessions to rebalance for the selected exams.',
 };
 
@@ -99,6 +100,8 @@ export default function PlanScreen() {
         tz_offset_minutes: new Date().getTimezoneOffset(),
         day_start_hour: Number(startHour),
         day_end_hour: Number(endHour),
+        // Same weekly limit the plan was generated with; skipped if the field is empty.
+        weekly_hours: Number(hours) > 0 && Number(hours) <= 80 ? Number(hours) : undefined,
       },
     });
     if (fnError) {
