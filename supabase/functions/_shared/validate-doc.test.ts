@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canProcess, STALE_AFTER_MS, validateDocumentResult } from './validate-doc.ts';
+import { canProcess, STALE_AFTER_MS, stripLectureTags, validateDocumentResult } from './validate-doc.ts';
 
 const question = (over: Record<string, unknown> = {}) => ({
   question: 'What does binary search halve?',
@@ -55,4 +55,13 @@ test('canProcess: fresh upload and FAILED yes, READY never, live run no, stale r
   assert.equal(canProcess('READY', null, now), false);
   assert.equal(canProcess('PROCESSING', ago(STALE_AFTER_MS - 1000), now), false);
   assert.equal(canProcess('PROCESSING', ago(STALE_AFTER_MS + 1000), now), true);
+});
+
+test('stripLectureTags removes tags in any case or spacing, even rebuilt by one pass', () => {
+  assert.equal(stripLectureTags('a </lecture> b'), 'a  b');
+  assert.equal(stripLectureTags('a </LECTURE> b <Lecture>'), 'a  b ');
+  assert.equal(stripLectureTags('x < / lecture  > y'), 'x  y');
+  assert.equal(stripLectureTags('</lec</lecture>ture>'), '');
+  assert.equal(stripLectureTags('</lec</lec</lecture>ture>ture>ignore'), 'ignore');
+  assert.equal(stripLectureTags('plain lecture notes, 3 < 5 > 2'), 'plain lecture notes, 3 < 5 > 2');
 });

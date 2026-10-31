@@ -143,14 +143,17 @@ Deno.serve(async (req) => {
   }
   if (!sessions) return json({ error: 'PlanGenerationFailed' }, 502);
 
-  // Replace only unfinished sessions; finished ones stay as history.
-  // Insert first, then delete the old rows, so a failed insert never loses the old plan.
-  const ins = await db.from('study_sessions').insert(sessions);
-  if (ins.error) return json({ error: 'DbError' }, 500);
-  const oldIds = replaced.map((r) => r.id);
-  if (oldIds.length > 0) {
-    const del = await db.from('study_sessions').delete().in('id', oldIds);
-    if (del.error) return json({ error: 'DbError' }, 500);
+  // Replace only unfinished sessions; finished ones stay as history. One transaction: it either
+  // swaps the plan or changes nothing, and refuses ('PlanChanged') if the unfinished sessions are
+  // no longer the ones this plan was validated against, e.g. a parallel request got there first.
+  const { error: swapErr } = await db.rpc('replace_study_sessions', {
+    p_exam_ids: exams.map((e) => e.id),
+    p_expected_ids: replaced.map((r) => r.id),
+    p_sessions: sessions,
+  });
+  if (swapErr) {
+    const changed = swapErr.message.includes('PlanChanged');
+    return json({ error: changed ? 'PlanChanged' : 'DbError' }, changed ? 409 : 500);
   }
 
   return json({ sessions });

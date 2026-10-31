@@ -1,5 +1,6 @@
 // Pure server-side check for moving one study session (FR-2.6). No Deno/Node APIs, so it is
 // testable with `node --test` and importable from the Edge Function.
+import { weekStart } from './validate.ts';
 
 export type Slot = { starts_at: string; duration_minutes: number };
 
@@ -14,6 +15,8 @@ export type RescheduleInput = {
   dayStartHour: number;
   dayEndHour: number;
   maxDayMinutes: number;
+  // The student's weekly study limit (Mon-Sun, local). Omitted by older clients: not checked.
+  weeklyMinutes?: number;
 };
 
 export type RescheduleResult = { ok: true; startsAt: string } | { ok: false; error: string };
@@ -36,15 +39,22 @@ export function validateReschedule(i: RescheduleInput, now: Date): RescheduleRes
   }
 
   const day = Math.floor(local / DAY_MS);
+  const week = weekStart(local);
   let dayMinutes = i.durationMinutes;
+  let weekMinutes = i.durationMinutes;
   for (const o of i.others) {
     const oStart = Date.parse(o.starts_at);
     const oEnd = oStart + o.duration_minutes * MIN_MS;
     if (start < oEnd && oStart < end) return { ok: false, error: 'This overlaps another study session.' };
-    if (Math.floor((oStart - i.tzOffsetMinutes * MIN_MS) / DAY_MS) === day) dayMinutes += o.duration_minutes;
+    const oLocal = oStart - i.tzOffsetMinutes * MIN_MS;
+    if (Math.floor(oLocal / DAY_MS) === day) dayMinutes += o.duration_minutes;
+    if (weekStart(oLocal) === week) weekMinutes += o.duration_minutes;
   }
   if (dayMinutes > i.maxDayMinutes) {
     return { ok: false, error: `That day would exceed ${i.maxDayMinutes / 60} hours of study.` };
+  }
+  if (i.weeklyMinutes !== undefined && weekMinutes > i.weeklyMinutes) {
+    return { ok: false, error: `That week would exceed ${i.weeklyMinutes / 60} hours of study.` };
   }
   return { ok: true, startsAt: new Date(start).toISOString() };
 }
