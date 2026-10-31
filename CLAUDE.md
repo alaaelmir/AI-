@@ -50,7 +50,7 @@ is post-MVP.
 
 ## Project-specific guidance
 
-- Never claim proposed features (queue, scheduler, notifications) exist until code lands.
+- Never claim proposed features (queue, Node scheduler, email/push) exist until code lands.
 - Lecture PDFs and LLM prompts may contain student data. Don't log full contents.
 - `Lab5_Design_StudentCompanion (1).docx` is the original design source; `docs/*.png`
   are Lab 5 figures. If a PNG disagrees with `docs/architecture.md`, follow the markdown.

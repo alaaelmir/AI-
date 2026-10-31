@@ -68,3 +68,11 @@ export type Profile = { id: string; name: string; email: string };
 
 export const PROJECT_COLUMNS = 'id, owner_id, title, deadline, course_label';
 export const TASK_COLUMNS = 'id, project_id, description, due_at, assignee_id, status';
+
+export type AppNotification = {
+  id: string;
+  type: 'DEADLINE' | 'TASK_ASSIGNED' | 'DOCUMENT_READY';
+  message: string;
+  state: 'UNREAD' | 'READ';
+  created_at: string;
+};
