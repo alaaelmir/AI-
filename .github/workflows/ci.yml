@@ -38,6 +38,26 @@ jobs:
         if: ${{ hashFiles('package.json') != '' }}
         run: npm test --if-present
 
+      # --- Expo app + Supabase functions (src/, supabase/) --------------------
+      # Node 24 runs the .ts tests directly (native type stripping).
+      - name: Set up Node 24 for the app
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: src/package-lock.json
+
+      - name: Install app deps
+        run: npm ci
+        working-directory: src
+
+      - name: Typecheck app
+        run: npx tsc --noEmit
+        working-directory: src
+
+      - name: Unit tests
+        run: node --test src/lib/*.test.ts supabase/functions/_shared/*.test.ts
+
       # --- Python projects (only runs if requirements.txt exists) -------------
       - name: Set up Python
         if: ${{ hashFiles('requirements.txt') != '' }}

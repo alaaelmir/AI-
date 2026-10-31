@@ -89,8 +89,24 @@ export default function PlanScreen() {
       examDueAt: exam.due_at,
     });
     if (!result.ok) return setError(result.error);
-    const { error } = await supabase.from('study_sessions').update({ starts_at: result.startsAt }).eq('id', s.id);
-    if (error) return setError(error.message);
+    // The server re-checks everything and also enforces overlap and the daily cap.
+    const { error: fnError } = await supabase.functions.invoke('reschedule-session', {
+      body: {
+        session_id: s.id,
+        starts_at: result.startsAt,
+        tz_offset_minutes: new Date().getTimezoneOffset(),
+        day_start_hour: Number(startHour),
+        day_end_hour: Number(endHour),
+      },
+    });
+    if (fnError) {
+      let message = fnError.message;
+      if (fnError instanceof FunctionsHttpError) {
+        const body = await fnError.context.json().catch(() => null);
+        message = body?.reason ?? body?.error ?? message;
+      }
+      return setError(message);
+    }
     setError(null);
     setMoveId(null);
     setMoveText('');
