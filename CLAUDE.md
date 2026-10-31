@@ -43,9 +43,14 @@ is post-MVP.
 # one-time setup (git hooks):  ./scripts/setup.sh
 # refresh README tree:         ./scripts/update-structure.sh
 # check docs consistency:      ./scripts/check-docs.sh
-# install deps:   npm install        # once package.json exists
-# run the app:    npm run dev        # TODO: confirm once scaffolded
-# run tests:      npm test           # Vitest, once scaffolded
+# all commands below run from src/
+# install deps:   npm install
+# run the app:    npx expo start --web
+# typecheck:      npm run typecheck
+# unit tests:     npm run test:unit  # node --test, no Deno needed
+# SQL tests:      npm run test:sql   # migrations + supabase/tests/*.sql on PGlite
+# everything:     npm test
+# deploy drift:   ./scripts/check-deploy.sh   # needs supabase login + link
 ```
 
 ## Project-specific guidance

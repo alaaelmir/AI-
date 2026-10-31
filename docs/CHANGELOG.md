@@ -8,6 +8,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ## [Unreleased]
 
 ### Added
+- `npm test` in `src/` now also runs the SQL tests on PGlite (new dev dependency `@electric-sql/pglite`), and CI runs them. `scripts/check-deploy.sh` reports migrations not applied and Edge Functions deployed before their code last changed. `.gitattributes` enforces LF. `docs/setup.md`, `CLAUDE.md` and `AI_CONTEXT.md` rewritten for the Expo + Supabase stack.
 - In-app notifications (FR-1.7, FR-4.6, document ready): Alerts tab with unread badge and mark-read, triggers for task assigned (not for self-assigned) and document ready, deadline scan every 15 min via `pg_cron` for items due within 24 h (migrations `0006`, `0007`), and `supabase/tests/notifications_rls.sql` (17 assertions).
 - Group projects (FR-4.1-4.5): Groups tab with create/members/tasks/status/progress, assigned tasks on the Dashboard (FR-5.3). Migration `0005` (profiles, projects, members, tasks with membership-based RLS, `add_project_member`), RLS test script `supabase/tests/projects_rls.sql` (28 assertions), 3 new node tests. The assignment notification (FR-4.6) waits for the notifications work.
 - Plan rebalance (FR-2.7): `generate-plan` with `rebalance: true` redistributes unfinished sessions, including overdue ones, over the time left, keeping 80-100% of the owed minutes. The plan validator now also rejects overlapping sessions and counts finished/other-exam sessions toward the daily and weekly caps, for normal Generate too. 4 new node tests.

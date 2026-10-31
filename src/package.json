@@ -15,6 +15,7 @@
     "react-native-web": "^0.21.4"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.5.8",
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3"
   },
@@ -22,7 +23,11 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "test:unit": "node --test lib/*.test.ts ../supabase/functions/_shared/*.test.ts",
+    "test:sql": "node test-sql.mjs",
+    "test": "npm run test:unit && npm run test:sql",
+    "typecheck": "tsc --noEmit"
   },
   "private": true
 }
