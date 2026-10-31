@@ -44,3 +44,27 @@ export type Doc = {
 
 export const DOC_COLUMNS =
   'id, course_id, title, storage_path, status, fail_reason, page_count, summary, quiz, claimed_at, created_at';
+
+export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'DONE';
+
+export type Project = {
+  id: string;
+  owner_id: string;
+  title: string;
+  deadline: string;
+  course_label: string | null;
+};
+
+export type Task = {
+  id: string;
+  project_id: string;
+  description: string;
+  due_at: string;
+  assignee_id: string | null;
+  status: TaskStatus;
+};
+
+export type Profile = { id: string; name: string; email: string };
+
+export const PROJECT_COLUMNS = 'id, owner_id, title, deadline, course_label';
+export const TASK_COLUMNS = 'id, project_id, description, due_at, assignee_id, status';

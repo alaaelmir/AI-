@@ -83,7 +83,7 @@ Accepted` while the job is processed.
 | Document processing module | Validates PDF uploads, stores files, creates processing jobs, exposes status and results. |
 | Job table and background worker | Runs text extraction and LLM requests asynchronously, retries transient failures, records job status. |
 | AI service adapter | Builds prompts, calls an OpenAI-compatible LLM, validates structured output as Summary and Quiz/Question. |
-| Group project module | Projects, members, task assignment/status, progress (v1, not MVP). |
+| Group project module | Projects, members, task assignment/status, progress. Implemented in Supabase for v1 as RLS tables plus an `add_project_member` function (no API module); in-app notification on assignment (FR-4.6) is not built yet. |
 | Dashboard and analytics module | Aggregates workload, progress, study-plan, and deadline data. |
 | Notification module + scheduler | Persists in-app notifications; cron finds approaching deadlines. |
 | Repository layer and PostgreSQL | Encapsulates data access; transactional integrity. |

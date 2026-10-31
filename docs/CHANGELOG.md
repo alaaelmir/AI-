@@ -8,6 +8,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ## [Unreleased]
 
 ### Added
+- Group projects (FR-4.1-4.5): Groups tab with create/members/tasks/status/progress, assigned tasks on the Dashboard (FR-5.3). Migration `0005` (profiles, projects, members, tasks with membership-based RLS, `add_project_member`), RLS test script `supabase/tests/projects_rls.sql` (28 assertions), 3 new node tests. The assignment notification (FR-4.6) waits for the notifications work.
 - Plan rebalance (FR-2.7): `generate-plan` with `rebalance: true` redistributes unfinished sessions, including overdue ones, over the time left, keeping 80-100% of the owed minutes. The plan validator now also rejects overlapping sessions and counts finished/other-exam sessions toward the daily and weekly caps, for normal Generate too. 4 new node tests.
 - Lecture PDFs: upload, background summary + 5-question quiz, take the quiz and see the score, delete, retry (FR-3). `process-document` Edge Function, migration `0003`, ADR 0008, new deps `expo-document-picker` and `unpdf`. 8 new node tests.
 - Dashboard tab (7-day deadlines, overdue, today's sessions, weekly workload, progress), Profile tab, edit/delete/archive for courses and items, hours logging, exam duration/topics, assignment estimate/weight, day-grouped plan with reschedule (migration `0002`; 5 new node tests).

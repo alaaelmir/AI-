@@ -3,25 +3,33 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { buildDashboard, Dashboard } from '../lib/dashboard';
 import { formatDue } from '../lib/dates';
 import { supabase } from '../lib/supabase';
-import { Course, ITEM_COLUMNS, Item, StudySession } from '../lib/types';
+import { Course, ITEM_COLUMNS, Item, StudySession, TASK_COLUMNS, Task } from '../lib/types';
 
 export default function DashboardScreen() {
   const [dash, setDash] = useState<Dashboard | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
+  const [myTasks, setMyTasks] = useState<(Task & { project_title: string })[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const [i, s, c] = await Promise.all([
+    const { data: auth } = await supabase.auth.getUser();
+    const [i, s, c, g] = await Promise.all([
       supabase.from('items').select(ITEM_COLUMNS),
       supabase.from('study_sessions').select('id, exam_id, topic, starts_at, duration_minutes, done'),
       supabase.from('courses').select('id, code, name, archived'),
+      // FR-5.3: open group tasks assigned to me, with the project title.
+      supabase.from('tasks').select(`${TASK_COLUMNS}, group_projects(title)`)
+        .eq('assignee_id', auth.user?.id ?? '').neq('status', 'DONE').order('due_at'),
     ]);
-    const failed = i.error ?? s.error ?? c.error;
+    const failed = i.error ?? s.error ?? c.error ?? g.error;
     if (failed) { setError(failed.message); return; }
     // Archived courses drop out of every view, including their deadlines.
     const live = new Set((c.data ?? []).filter((x) => !x.archived).map((x) => x.id));
     const items = ((i.data ?? []) as Item[]).filter((x) => live.has(x.course_id));
     setCourses(c.data ?? []);
+    setMyTasks(((g.data ?? []) as unknown as (Task & { group_projects: { title: string } | null })[]).map(
+      ({ group_projects, ...t }) => ({ ...t, project_title: group_projects?.title ?? '' }),
+    ));
     setDash(buildDashboard(items, (s.data ?? []) as StudySession[]));
   }, []);
 
@@ -63,6 +71,14 @@ export default function DashboardScreen() {
       {dash.today.map((s) => (
         <Text key={s.id} style={s.done && styles.done}>
           {new Date(s.starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {s.topic} · {s.duration_minutes} min
+        </Text>
+      ))}
+
+      <Text style={styles.heading}>Group tasks assigned to you</Text>
+      {myTasks.length === 0 && <Text style={styles.meta}>No open group tasks.</Text>}
+      {myTasks.map((t) => (
+        <Text key={t.id}>
+          {t.description} · {t.project_title} · due {formatDue(t.due_at)}
         </Text>
       ))}
     </ScrollView>
