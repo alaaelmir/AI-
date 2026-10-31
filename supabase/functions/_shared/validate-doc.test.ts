@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { canProcess, STALE_AFTER_MS, validateDocumentResult } from './validate-doc.ts';
+
+const question = (over: Record<string, unknown> = {}) => ({
+  question: 'What does binary search halve?',
+  options: ['The input', 'The search space', 'The key', 'The memory'],
+  correct_index: 1,
+  ...over,
+});
+const good = (over: Record<string, unknown> = {}) => ({
+  summary: 'Binary search finds a key in a sorted array by repeatedly halving the search space until it is found.',
+  quiz: [question(), question(), question(), question(), question()],
+  ...over,
+});
+
+test('accepts a well-formed result and trims text', () => {
+  const r = validateDocumentResult(good({ quiz: Array(5).fill(question({ question: '  Why?  ' })) }));
+  assert.equal(r.ok, true);
+  if (r.ok) assert.equal(r.value.quiz[0].question, 'Why?');
+});
+
+test('rejects non-objects and missing or short summary', () => {
+  assert.equal(validateDocumentResult(null).ok, false);
+  assert.equal(validateDocumentResult('text').ok, false);
+  assert.equal(validateDocumentResult(good({ summary: undefined })).ok, false);
+  assert.equal(validateDocumentResult(good({ summary: 'too short' })).ok, false);
+});
+
+test('rejects wrong question count', () => {
+  assert.equal(validateDocumentResult(good({ quiz: [question()] })).ok, false);
+  assert.equal(validateDocumentResult(good({ quiz: Array(6).fill(question()) })).ok, false);
+  assert.equal(validateDocumentResult(good({ quiz: 'nope' })).ok, false);
+});
+
+test('rejects bad options and bad correct_index', () => {
+  const withQ = (q: unknown) => good({ quiz: [q, question(), question(), question(), question()] });
+  assert.equal(validateDocumentResult(withQ(question({ options: ['a', 'b', 'c'] }))).ok, false);
+  assert.equal(validateDocumentResult(withQ(question({ options: ['a', 'b', 'c', ''] }))).ok, false);
+  assert.equal(validateDocumentResult(withQ(question({ options: ['a', 'B', 'c', 'b'] }))).ok, false);
+  assert.equal(validateDocumentResult(withQ(question({ options: ['a', 'b', 'c', 4] }))).ok, false);
+  assert.equal(validateDocumentResult(withQ(question({ correct_index: 4 }))).ok, false);
+  assert.equal(validateDocumentResult(withQ(question({ correct_index: -1 }))).ok, false);
+  assert.equal(validateDocumentResult(withQ(question({ correct_index: 1.5 }))).ok, false);
+  assert.equal(validateDocumentResult(withQ(question({ correct_index: '1' }))).ok, false);
+  assert.equal(validateDocumentResult(withQ(question({ question: '  ' }))).ok, false);
+});
+
+const now = new Date('2026-11-02T12:00:00Z');
+const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
+
+test('canProcess: fresh upload and FAILED yes, READY never, live run no, stale run yes', () => {
+  assert.equal(canProcess('PROCESSING', null, now), true);
+  assert.equal(canProcess('FAILED', ago(1000), now), true);
+  assert.equal(canProcess('READY', null, now), false);
+  assert.equal(canProcess('PROCESSING', ago(STALE_AFTER_MS - 1000), now), false);
+  assert.equal(canProcess('PROCESSING', ago(STALE_AFTER_MS + 1000), now), true);
+});

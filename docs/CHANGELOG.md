@@ -8,6 +8,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ## [Unreleased]
 
 ### Added
+- Lecture PDFs: upload, background summary + 5-question quiz, take the quiz and see the score, delete, retry (FR-3). `process-document` Edge Function, migration `0003`, ADR 0008, new deps `expo-document-picker` and `unpdf`. 8 new node tests.
 - Dashboard tab (7-day deadlines, overdue, today's sessions, weekly workload, progress), Profile tab, edit/delete/archive for courses and items, hours logging, exam duration/topics, assignment estimate/weight, day-grouped plan with reschedule (migration `0002`; 5 new node tests).
 - MVP app: Expo client in `src/` (login, courses, exams/assignments, Upcoming list, Plan tab) and Supabase migration, `generate-plan` Edge Function, and plan validator in `supabase/`.
 - ADR 0007: MVP uses Expo + Supabase, and an LLM (Groq) generates study plans. Plans now respect waking hours, a 3h daily cap, the student timezone, and optional topics.

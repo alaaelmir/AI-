@@ -15,10 +15,10 @@
 **Name:** AI-Powered Student Companion
 **One-liner:** A web app that gives university students one dashboard for courses, deadlines, generated study plans, lecture summaries/quizzes, and group-project tracking.
 **Primary users:** University students (individually and in group projects).
-**The AI-assisted component:** An LLM (OpenAI-compatible adapter) generates summaries and quizzes from uploaded lecture PDFs. Slow PDF extraction and LLM calls run in a background worker, not in the request path. **MVP study plans are LLM-generated (ADR 0007)** by a Supabase Edge Function calling Groq; output is validated before saving. Post-MVP, a `SchedulingStrategy` may replace it (ADR 0004).
+**The AI-assisted component:** An LLM (OpenAI-compatible adapter) generates summaries and quizzes from uploaded lecture PDFs. Slow PDF extraction and LLM calls run after the request returns `202`, not in the request path (MVP: Edge Function `process-document`, ADR 0008; post-MVP: a worker). **MVP study plans are LLM-generated (ADR 0007)** by a Supabase Edge Function calling Groq; output is validated before saving. Post-MVP, a `SchedulingStrategy` may replace it (ADR 0004).
 
 **Team:** Alaa Elmir, Khadija Neji, Imen Nasr — CS 488, AI-First Software Engineering.
-**Status:** Design complete for MVP. Architecture and stack are accepted (ADRs 0002–0006). The MVP (auth, courses/exams/assignments, study plan) is in `src/` (Expo) and `supabase/`. Do not assume anything else is implemented.
+**Status:** Design complete for MVP. Architecture and stack are accepted (ADRs 0002–0006). The MVP (auth, courses/exams/assignments, dashboard, study plan, lecture PDF summary + quiz) is in `src/` (Expo) and `supabase/`. Do not assume anything else is implemented.
 
 Main features:
 - Academic organization: courses, assignments, exams, deadlines.
