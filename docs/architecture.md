@@ -87,7 +87,7 @@ defaulting to `auth.uid()`.
 | `group_projects`, `project_members`, `tasks` | Group work | Access by membership. Members are added only through `add_project_member`. |
 | `notifications` | In-app notifications | Types `DEADLINE`, `TASK_ASSIGNED`, `DOCUMENT_READY`. Unique `dedupe_key` per user. |
 
-Differences from the Lab 5 class diagrams: no `AcademicItem` hierarchy, no
+Differences from the Lab 5 class diagrams ([2a](figure-2a-class-academic.png), [2b](figure-2b-class-lectures-groups.png)): no `AcademicItem` hierarchy, no
 `StudyPlan`, `Summary`, `Quiz` or `Question` tables (summary and quiz are
 columns on `documents`), no `ProcessingJob` (state is on `documents` and
 `document_jobs`), no `Quiz.difficulty`, no `Exam.getReadiness()`.
@@ -186,9 +186,19 @@ notification scheduler. It remains the target if the MVP outgrows Supabase.
 | Email / push in the architecture figure | In-app only |
 | REST list (`POST /study-plans`, `GET /documents/{id}/results`, and so on) | Not built; see §7 |
 
-The Lab 5 PNG figures are no longer in `docs/`; the original is in
-`Lab5.docx` at the repo root. They describe the
-post-MVP design, not this build.
+### Lab 5 figures
+
+The figures below are the Lab 5 exports (source: `Lab5.docx` at the repo root).
+They describe the post-MVP design, not this build. Where a figure disagrees
+with this document, this document wins. The as-built diagram is §2.
+
+| Figure | Shows | Where the MVP differs |
+| --- | --- | --- |
+| [Figure 1](figure-1-architecture.png) | Component / architecture | Next.js, Express, worker, local storage and email/push are not built (see the table above). |
+| [Figure 2a](figure-2a-class-academic.png) | Classes: academic items and study plans | No `StudyPlan`, `SchedulingStrategy`, `AcademicItemFactory` or `AcademicItem` hierarchy; no `semester`; no `getReadiness()`. |
+| [Figure 2b](figure-2b-class-lectures-groups.png) | Classes: lectures and group projects | `Summary`, `Quiz`, `Question` are columns on `documents`; no `semester` or `difficulty`. |
+| [Figure 3](figure-3-sequence-study-plan.png) | UC-2 generate study plan | The LLM plus validator replaces the strategy; `generate-plan` replaces `POST /study-plans`; `NoUpcomingExams` is 422, not 400. See §5. |
+| [Figure 4](figure-4-sequence-lecture-pdf.png) | UC-5 upload PDF, summary + quiz | No queue, worker or separate parser; the file is stored before it is validated. Limits, 202 and retries are as drawn. See §5. |
 
 ## 9. Known trade-offs
 

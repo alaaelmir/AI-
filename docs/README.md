@@ -11,10 +11,11 @@ teammates (and your grader) will thank you.
 | [decisions/](decisions/) | Architecture Decision Records (ADRs) — one file per real decision | you make a notable choice |
 | [CHANGELOG.md](CHANGELOG.md) | Human-readable history of what changed | behavior changes |
 
-Lab 5 source: `Lab5.docx` at the repo root. It is the
-post-MVP design; the Lab 5 PNG figures were removed from this folder. Where Lab 5
+Lab 5 source: `Lab5.docx` at the repo root. Its five figures are in this folder
+(`figure-1-architecture.png` to `figure-4-sequence-lecture-pdf.png`). They show the
+post-MVP design (Next.js, Express, worker), not the built MVP. Where a figure
 disagrees with `architecture.md`, **the markdown wins** (§8 there lists every
-difference).
+difference and links each figure).
 
 ## The one rule
 
