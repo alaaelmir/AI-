@@ -200,26 +200,6 @@ with this document, this document wins. The as-built diagram is §2.
 | [Figure 3](figure-3-sequence-study-plan.png) | UC-2 generate study plan | The LLM plus validator replaces the strategy; `generate-plan` replaces `POST /study-plans`; `NoUpcomingExams` is 422, not 400. See §5. |
 | [Figure 4](figure-4-sequence-lecture-pdf.png) | UC-5 upload PDF, summary + quiz | No queue, worker or separate parser; the file is stored before it is validated. Limits, 202 and retries are as drawn. See §5. |
 
-**Figure 1. Component / architecture (Lab 5 design)**
-
-![Figure 1: component and architecture diagram](figure-1-architecture.png)
-
-**Figure 2a. Classes: academic items and study plans**
-
-![Figure 2a: class diagram for academic items and study plans](figure-2a-class-academic.png)
-
-**Figure 2b. Classes: lectures and group projects**
-
-![Figure 2b: class diagram for lectures and group projects](figure-2b-class-lectures-groups.png)
-
-**Figure 3. Sequence: generate a study plan (UC-2)**
-
-![Figure 3: sequence diagram for generating a study plan](figure-3-sequence-study-plan.png)
-
-**Figure 4. Sequence: upload a lecture PDF (UC-5)**
-
-![Figure 4: sequence diagram for uploading a lecture PDF](figure-4-sequence-lecture-pdf.png)
-
 ## 9. Known trade-offs
 
 - No server to run, and authorization is in the database. The cost is

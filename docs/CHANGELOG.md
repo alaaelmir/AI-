@@ -8,7 +8,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ## [Unreleased]
 
 ### Added
-- `docs/architecture.md` restored (PR #18 had removed it) with the five Lab 5 `figure-*.png` images embedded in the "Lab 5 figures" section.
+- `docs/architecture.md` restored (PR #18 had removed it); new `docs/architecture-figures.md` shows all five Lab 5 `figure-*.png` images with the MVP differences.
 - Lab 5 figures added to `docs/` as `figure-*.png`, linked from `docs/architecture.md` with the MVP differences for each; docs now say they show the post-MVP design.
 - `docs/architecture.md` rewritten for the built MVP (it had been deleted): component diagram, responsibilities, tables, UC-2 and UC-5 flows as built, Edge Function interface, and a table of every difference from the Lab 5 design.
 - `docs/requirements.md` rewritten to match the built app: Supabase/Expo stack and LLM study plans (ADR 0007, 0008), all FR-1 to FR-6 built except FR-3.10 and FR-2.8, new FR-7 (notifications), the Edge Function error codes, and a §12 status table per requirement. Removed Express, Node worker, local-disk storage and bcrypt/JWT-lifetime claims the code does not have.
