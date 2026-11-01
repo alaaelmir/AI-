@@ -8,6 +8,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ## [Unreleased]
 
 ### Added
+- `docs/architecture.md` rewritten for the built MVP (it had been deleted): component diagram, responsibilities, tables, UC-2 and UC-5 flows as built, Edge Function interface, and a table of every difference from the Lab 5 design.
 - `docs/requirements.md` rewritten to match the built app: Supabase/Expo stack and LLM study plans (ADR 0007, 0008), all FR-1 to FR-6 built except FR-3.10 and FR-2.8, new FR-7 (notifications), the Edge Function error codes, and a §12 status table per requirement. Removed Express, Node worker, local-disk storage and bcrypt/JWT-lifetime claims the code does not have.
 - Backend review fixes (migration `0008`): plan replacement is one transaction (`replace_study_sessions`; `generate-plan` returns `PlanChanged` on a parallel change), reschedule enforces the weekly hours and refuses to move a session that was just finished, lecture prompt-injection guard strips tags repeatedly and case-insensitively, the document rate limit records the run before counting, clients can no longer seed `claimed_at`, quiz attempts must match the quiz, and profile email follows the auth email. 16 new SQL assertions and 4 unit tests.
 - `npm test` in `src/` now also runs the SQL tests on PGlite (new dev dependency `@electric-sql/pglite`), and CI runs them. `scripts/check-deploy.sh` reports migrations not applied and Edge Functions deployed before their code last changed. `.gitattributes` enforces LF. `docs/setup.md`, `CLAUDE.md` and `AI_CONTEXT.md` rewritten for the Expo + Supabase stack.
@@ -24,6 +25,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Initial project scaffold from the CS 488 starter template.
 
 ### Changed
+- `AI_CONTEXT.md`, `CLAUDE.md` and `docs/README.md` now describe the Supabase/Edge Function MVP (async work, storage, structure, guardrails, glossary) and mark the Express/worker/repository design as post-MVP.
 - Home screen uses a side rail, course chips, upcoming cards, and a profile panel. The numbers are the student's own hours, open deadlines, and completion.
 - Upcoming, Courses, Plan, Lectures, Groups, Alerts, and Profile use the same cream page, pastel chips, and coral buttons as the home screen.
 - Side-rail icons match each page: home, calendar, book, checklist, lecture, people, and bell.

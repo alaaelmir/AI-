@@ -6,15 +6,15 @@ teammates (and your grader) will thank you.
 | File | What goes here | Update when… |
 |------|----------------|--------------|
 | [requirements.md](requirements.md) | SRS of record: FR/NFR, MVP vs v1, closed questions | scope or a requirement changes |
-| [architecture.md](architecture.md) | How the system fits together: components, data, API, flows | the structure or API changes |
+| [architecture.md](architecture.md) | How the system is built (MVP), data model, Edge Function interface, flows, differences from Lab 5 | the structure, tables or functions change |
 | [setup.md](setup.md) | Full steps to run the project locally | the setup steps change |
 | [decisions/](decisions/) | Architecture Decision Records (ADRs) — one file per real decision | you make a notable choice |
 | [CHANGELOG.md](CHANGELOG.md) | Human-readable history of what changed | behavior changes |
 
-Lab 5 source: `Lab5_Design_StudentCompanion (1).docx` at the repo root.
-Diagrams in this folder (architecture, class views A/B, UC-2 and UC-5
-sequences) are Lab 5 exports. If a PNG disagrees with `architecture.md`,
-**the markdown wins** until the figure is redrawn.
+Lab 5 source: `Lab5.docx` at the repo root. It is the
+post-MVP design; the Lab 5 PNG figures were removed from this folder. Where Lab 5
+disagrees with `architecture.md`, **the markdown wins** (§8 there lists every
+difference).
 
 ## The one rule
 

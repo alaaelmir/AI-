@@ -1,0 +1,206 @@
+# Architecture
+
+> How the system is built **today** (the MVP in `src/` and `supabase/`), and how
+> it differs from the Lab 5 design. Stack decisions: ADR 0007 (Expo + Supabase +
+> LLM study plans) and ADR 0008 (lecture PDFs in an Edge Function). The Lab 5
+> design (Next.js + Express + worker, ADRs 0002 to 0006) is kept as the
+> post-MVP target in §8. Requirement status per FR is in
+> [`requirements.md`](requirements.md) §12.
+
+## 1. Overview
+
+The Student Companion is an Expo (React Native) app, also run in a browser, on
+top of Supabase. There is no custom API server. The client talks to Supabase
+directly for ordinary data; row-level security (RLS) is the authorization layer.
+Three Edge Functions hold the work that must not run in the client: LLM calls,
+PDF processing, and the validated session move. Database triggers and `pg_cron`
+produce in-app notifications.
+
+Methodology: Scrum with two-week sprints (ADR 0002).
+
+## 2. Component diagram
+
+```mermaid
+flowchart LR
+    Student --> App["Expo client<br/>(React Native / web)"]
+
+    App -->|"supabase-js, user JWT"| DB[("Supabase Postgres<br/>RLS on every table")]
+    App -->|"upload PDF"| Store[("Storage bucket<br/>lectures")]
+    App -->|"invoke, user JWT"| GP["generate-plan"]
+    App -->|"invoke, user JWT"| RS["reschedule-session"]
+    App -->|"invoke, user JWT"| PD["process-document"]
+    App --> Auth["Supabase Auth"]
+
+    GP -->|"caller's JWT (RLS)"| DB
+    RS -->|"read: JWT, write: service role"| DB
+    PD -->|"service role"| DB
+    PD --> Store
+    PD --> PDF["unpdf text extraction"]
+
+    GP --> LLM["OpenAI-compatible LLM API<br/>Groq gpt-oss-120b"]
+    PD --> LLM
+
+    Triggers["DB triggers<br/>task assigned, document ready"] --> DB
+    Cron["pg_cron every 15 min<br/>deadline scan"] --> DB
+```
+
+External systems: the LLM API only. The key (`LLM_API_KEY`) exists only as an
+Edge Function secret. The app holds the Supabase URL and anon key.
+
+### Component responsibilities
+
+| Component | Responsibility |
+| --- | --- |
+| Expo client (`src/`) | Screens (Home, Courses, Upcoming, Plan, Lectures, Groups, Alerts, Profile, Dashboard), forms, PDF picker, quiz, polling. Reads and writes simple data through `supabase-js`. Pure helpers in `src/lib/` (dashboard, reschedule preview, quiz scoring). Never calls the LLM. |
+| Supabase Auth | Registration, login, sessions, password hashing. No auth code in the app. |
+| Postgres + RLS | Persistence and authorization: one owner per row, membership checks for group projects. Security-definer functions for membership, `add_project_member`, notifications. |
+| `generate-plan` | Checks the caller, reads their upcoming exams and sessions, asks the LLM for sessions, validates with `_shared/validate.ts`, then swaps the plan in one transaction (`replace_study_sessions`). Also handles rebalance. |
+| `reschedule-session` | Validates a session move (future, before the exam, daily window, no overlap, day and week caps) and writes it with the service role, because clients cannot update `starts_at`. |
+| `process-document` | Checks ownership, rate limit and claim, answers `202`, then in the background: download, `%PDF-` / size / page checks, text extraction, LLM summary + quiz with up to 3 attempts, validation with `_shared/validate-doc.ts`, ends `READY` or `FAILED`. |
+| Storage | Private `lectures` bucket, PDF only, 10 MB, objects under `<user_id>/`. |
+| Notifications | `notifications` rows created only by triggers and `create_deadline_notifications()` (`pg_cron`). The app polls and lets the student mark them read. |
+| Dashboard | Computed in the client from the student's own rows (`src/lib/dashboard.ts`); no server module. |
+
+## 3. Layout
+
+| Path | Contents |
+| --- | --- |
+| `src/` | Expo app: `App.tsx`, `screens/`, `components/`, `lib/` |
+| `supabase/migrations/` | `0001` to `0008`: schema, RLS, triggers, cron, review fixes |
+| `supabase/functions/` | `generate-plan`, `reschedule-session`, `process-document`, and `_shared/` validators with tests |
+| `supabase/tests/` | SQL tests run on PGlite by `npm test` |
+
+## 4. Data model
+
+UUID primary keys, `snake_case` names. Every user-owned row has `user_id`
+defaulting to `auth.uid()`.
+
+| Table | Purpose | Notes |
+| --- | --- | --- |
+| `courses` | Course of a student | `code`, `name`, `archived`. No semester. |
+| `items` | Exam or assignment | `type` is `exam` or `assignment` (replaces AcademicItem, Assignment, Exam and the factory). `done` is the `OPEN`/`DONE` status. Assignment fields: `weight`, `est_hours`, `hours_logged`. Exam fields: `duration_min`, `topics`. |
+| `study_sessions` | One scheduled study block | Belongs to an exam item. A "study plan" is the set of a student's sessions; there is no `StudyPlan` table. |
+| `documents` | Lecture PDF | Status `PROCESSING`/`READY`/`FAILED`, `summary`, `quiz` (JSON array of questions) live here. Clients cannot update it. |
+| `quiz_attempts` | A submitted quiz | Answers, score, total. |
+| `document_jobs` | One row per processing run | Rate limit (20 per 24 h). Service role only. |
+| `profiles` | Name and email | Written by triggers on `auth.users`; visible to people sharing a project. |
+| `group_projects`, `project_members`, `tasks` | Group work | Access by membership. Members are added only through `add_project_member`. |
+| `notifications` | In-app notifications | Types `DEADLINE`, `TASK_ASSIGNED`, `DOCUMENT_READY`. Unique `dedupe_key` per user. |
+
+Differences from the Lab 5 class diagrams: no `AcademicItem` hierarchy, no
+`StudyPlan`, `Summary`, `Quiz` or `Question` tables (summary and quiz are
+columns on `documents`), no `ProcessingJob` (state is on `documents` and
+`document_jobs`), no `Quiz.difficulty`, no `Exam.getReadiness()`.
+
+## 5. Key flows
+
+### Generate a study plan (UC-2 / FR-2)
+
+1. The student picks upcoming exams, weekly hours, a daily window and optional
+   topics on the Plan screen.
+2. The client invokes `generate-plan` with `exam_ids`, `weekly_hours`, the
+   time-zone offset and the window.
+3. The function authenticates the caller and loads their open, future exams
+   through RLS. None found: `NoUpcomingExams` (422), nothing changes.
+4. It builds a prompt with the exams, already booked sessions and limits, and
+   asks the LLM for JSON (up to 2 attempts).
+5. `validate.ts` rejects the whole plan if any rule is broken (FR-2.10). Never
+   repaired. All attempts failed: `PlanGenerationFailed` (502).
+6. `replace_study_sessions` swaps the unfinished sessions in one transaction;
+   `PlanChanged` (409) if they changed meanwhile.
+7. The function returns the sessions; the client shows them by day.
+
+Rebalance is the same call with `rebalance: true`. Moving one session goes
+through `reschedule-session`.
+
+### Upload a lecture PDF and generate study material (UC-5 / FR-3)
+
+1. The student picks a PDF and a course. The client uploads it to the
+   `lectures` bucket and inserts a `documents` row with status `PROCESSING`.
+2. The client invokes `process-document`. The function checks ownership,
+   the 20-per-day limit and claims the row (compare-and-swap), then returns
+   `202` with the document id.
+3. After the response (`EdgeRuntime.waitUntil`): download the file, check
+   `%PDF-`, 10 MB and 40 pages, extract text. Under 200 characters: `FAILED`
+   ("scanned PDFs are not supported").
+4. Ask the LLM for a summary and 5 questions, up to 3 attempts with 1 s and 3 s
+   back-off. The text is capped at 60,000 characters and wrapped as untrusted.
+5. `validate-doc.ts` accepts the result or the document ends `FAILED`. On
+   success the row becomes `READY` and a trigger writes a `DOCUMENT_READY`
+   notification.
+6. The client polls the document until it is terminal, then shows the summary
+   and quiz. A `PROCESSING` row older than 5 minutes is shown as failed and can
+   be retried.
+7. The student takes the quiz; the attempt is stored in `quiz_attempts`.
+
+## 6. The AI-assisted components
+
+Two features call the LLM, both only from Edge Functions, both through an
+OpenAI-compatible `chat/completions` call configured by `LLM_BASE_URL`,
+`LLM_API_KEY` and `LLM_MODEL` (Groq `openai/gpt-oss-120b`):
+
+- **Study plans** (`generate-plan`, ADR 0007): the LLM proposes sessions, fixed
+  rules decide whether they are accepted.
+- **Summary and quiz** (`process-document`, ADR 0008): runs after the `202`,
+  never in the request path.
+
+LLM output is untrusted: parsed into a schema, rejected on any violation,
+never executed. Lecture text is never logged. There is no shared adapter
+module yet; each function holds its own `fetch` call. The adapter of ADR 0006
+is the post-MVP shape.
+
+## 7. Interface (Edge Functions and tables)
+
+There is no REST API. The client uses `supabase-js` against tables (limited by
+RLS) and these functions, all `POST` with the user's JWT:
+
+| Function | Body | Success | Errors |
+| --- | --- | --- | --- |
+| `generate-plan` | `exam_ids`, `weekly_hours`, `tz_offset_minutes`, `day_start_hour`, `day_end_hour`, `topics?`, `rebalance?` | `200 { sessions }` | `NoUpcomingExams` 422, `NothingToRebalance` 422, `PlanGenerationFailed` 502, `PlanChanged` 409 |
+| `reschedule-session` | `session_id`, `starts_at`, window, `weekly_hours?` | `200 { starts_at }` | `RescheduleRejected` 422 with `reason`, `NotFound` 404 |
+| `process-document` | `document_id` | `202 { document_id }` | `AlreadyProcessing` 409, `RateLimited` 429, `NotFound` 404 |
+
+All three also return `Unauthorized` 401, `MethodNotAllowed` 405, `DbError` 500
+and 400 with a message for bad input; the two LLM functions return
+`LlmNotConfigured` 500. The Lab 5 `{ error: { code, message } }` shape is not
+used; errors are `{ "error": "<Code>" }`.
+
+## 8. Differences from Lab 5 and the post-MVP design
+
+The accepted Lab 5 design (ADRs 0002 to 0006) is: Next.js client, Express REST
+API with JWT auth, feature modules over a repository layer, PostgreSQL, a job
+table with a Node worker, local file storage, an AI service adapter, and a
+notification scheduler. It remains the target if the MVP outgrows Supabase.
+
+| Lab 5 element (figures 1 to 4) | Built MVP |
+| --- | --- |
+| Next.js web client | Expo client (also runs in the browser) |
+| Express API layer, JWT, bcrypt | Supabase Auth and RLS; Edge Functions for privileged work |
+| Feature modules and repository layer | Direct `supabase-js` calls from screens; rules live in RLS, SQL functions and `_shared/` validators |
+| Job queue and Node worker | `EdgeRuntime.waitUntil` in `process-document`; run bounded by the platform time limit |
+| Pdf Parser, AI Service as separate components | `unpdf` and a `fetch` call inside the functions |
+| Local-disk storage behind an interface | Supabase Storage bucket |
+| Algorithmic study plan, `SchedulingStrategy` and its three strategies | LLM-generated plan plus a validator; no strategy interface (FR-2.8 not built) |
+| `AcademicItemFactory`, `AcademicItem` hierarchy | One `items` table with a `type` column |
+| Notification scheduler, Observer events | DB triggers and `pg_cron` |
+| Email / push in the architecture figure | In-app only |
+| REST list (`POST /study-plans`, `GET /documents/{id}/results`, and so on) | Not built; see §7 |
+
+The Lab 5 PNG figures are no longer in `docs/`; the original is in
+`Lab5.docx` at the repo root. They describe the
+post-MVP design, not this build.
+
+## 9. Known trade-offs
+
+- No server to run, and authorization is in the database. The cost is
+  vendor lock-in to Supabase and business rules split between SQL and Edge
+  Functions.
+- The client reads and writes tables directly, so "API layer only" and
+  "repository layer only" are not enforced in the MVP. RLS and function checks
+  replace them.
+- Plan generation is non-deterministic and costs money; the validator bounds the
+  risk. `generate-plan` has no per-user rate limit yet (NFR-12).
+- A processing run must finish inside the Edge Function wall-clock limit; a
+  PDF that needs more would need the worker back (ADR 0008).
+- Deadline reminders need the `pg_cron` extension enabled by hand.
+- Native store releases, LMS, chat, offline, OCR, and email/push stay out of v1.
