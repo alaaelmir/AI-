@@ -31,7 +31,7 @@ Main features:
 Docs:
 - Requirements (SRS of record): [`docs/requirements.md`](docs/requirements.md)
 - Architecture as built, data model, Edge Function interface, and Lab 5 differences: [`docs/architecture.md`](docs/architecture.md)
-- Original Lab 5: `Lab5_Design_StudentCompanion (5).docx` (post-MVP design; the Lab 5 PNGs were removed from `docs/`)
+- Original Lab 5: `Lab5.docx` (post-MVP design; the Lab 5 PNGs were removed from `docs/`)
 - Decisions: [`docs/decisions/`](docs/decisions/)
 
 ## 2. Tech stack

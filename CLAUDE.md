@@ -60,6 +60,6 @@ Post-MVP target (ADR 0002 to 0006, not built): API layer without business logic,
 
 - Never claim proposed features (queue, Node scheduler, email/push) exist until code lands.
 - Lecture PDFs and LLM prompts may contain student data. Don't log full contents.
-- `Lab5_Design_StudentCompanion (5).docx` is the original design source (post-MVP design). The
+- `Lab5.docx` is the original design source (post-MVP design). The
   Lab 5 PNGs were removed from `docs/`. If Lab 5 disagrees with `docs/architecture.md`, follow the markdown.
 - Add recurring mistakes here as they appear.

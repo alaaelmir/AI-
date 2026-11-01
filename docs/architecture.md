@@ -187,7 +187,7 @@ notification scheduler. It remains the target if the MVP outgrows Supabase.
 | REST list (`POST /study-plans`, `GET /documents/{id}/results`, and so on) | Not built; see §7 |
 
 The Lab 5 PNG figures are no longer in `docs/`; the original is in
-`Lab5_Design_StudentCompanion (5).docx` at the repo root. They describe the
+`Lab5.docx` at the repo root. They describe the
 post-MVP design, not this build.
 
 ## 9. Known trade-offs
