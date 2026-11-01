@@ -2,6 +2,8 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 import * as DocumentPicker from 'expo-document-picker';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import CourseChip from '../components/CourseChip';
+import { card, cardShadow, chipTone, coral, courseMark, ink, muted } from '../lib/design';
 import { isStale, MAX_UPLOAD_BYTES, validateUpload } from '../lib/quiz';
 import { supabase } from '../lib/supabase';
 import { Course, DOC_COLUMNS, Doc } from '../lib/types';
@@ -119,10 +121,8 @@ export default function DocumentsScreen() {
       <View style={styles.form}>
         <Text style={styles.meta}>Upload a lecture PDF (max 10 MB, 40 pages, text-based) for a summary and quiz.</Text>
         <View style={styles.chips}>
-          {courses.map((c) => (
-            <Pressable key={c.id} onPress={() => setCourseId(c.id)} style={[styles.chip, courseId === c.id && styles.chipOn]}>
-              <Text style={courseId === c.id && styles.chipOnText}>{c.code}</Text>
-            </Pressable>
+          {courses.map((c, index) => (
+            <CourseChip key={c.id} code={c.code} name={c.name} index={index} selected={courseId === c.id} onPress={() => setCourseId(c.id)} />
           ))}
         </View>
         <Pressable style={[styles.button, busy && styles.disabled]} onPress={upload} disabled={busy}>
@@ -137,11 +137,17 @@ export default function DocumentsScreen() {
         renderItem={({ item }) => {
           const stale = isStale(item.status, item.claimed_at, item.created_at);
           const failed = item.status === 'FAILED' || stale;
+          const course = courses.find((c) => c.id === item.course_id);
+          const tone = chipTone(Math.max(0, courses.findIndex((c) => c.id === item.course_id)));
+          const statusTone = failed ? { bg: '#ffe8df', fg: '#e25b2a' } : item.status === 'READY' ? { bg: '#e5f6d8', fg: '#3d8f2f' } : { bg: '#efe4ff', fg: '#7a4dff' };
           return (
             <View style={styles.row}>
+              <View style={[styles.badge, { backgroundColor: statusTone.bg }]}>
+                <Text style={{ color: statusTone.fg, fontWeight: '800' }}>{courseMark(course?.name ?? '', course?.code ?? '')}</Text>
+              </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={styles.docTitle}>{item.title}</Text>
-                <Text style={styles.meta}>{codeOf(item.course_id)} · {new Date(item.created_at).toLocaleDateString()}</Text>
+                <Text style={[styles.meta, { color: tone.fg }]}>{codeOf(item.course_id)} · {new Date(item.created_at).toLocaleDateString()}</Text>
                 {item.status === 'READY' && (
                   <Pressable onPress={() => setOpenId(item.id)}><Text style={styles.link}>Open summary and quiz</Text></Pressable>
                 )}
@@ -172,19 +178,20 @@ export default function DocumentsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  form: { gap: 8, marginBottom: 16 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { borderWidth: 1, borderColor: '#ccc', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
-  chipOn: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
-  chipOnText: { color: '#fff' },
-  button: { backgroundColor: '#2563eb', borderRadius: 8, padding: 12, alignItems: 'center' },
+  container: { flex: 1 },
+  form: { gap: 10, marginBottom: 16, backgroundColor: card, borderRadius: 24, padding: 16, boxShadow: cardShadow },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
   disabled: { opacity: 0.6 },
-  buttonText: { color: '#fff', fontWeight: '600' },
-  link: { color: '#2563eb' },
+  buttonText: { color: '#fff', fontWeight: '700' },
+  link: { color: coral, fontWeight: '700' },
   error: { color: '#b00020' },
-  meta: { color: '#666' },
-  empty: { color: '#666', textAlign: 'center', marginTop: 24 },
-  row: { flexDirection: 'row', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#eee' },
-  docTitle: { fontWeight: '600' },
+  meta: { color: muted },
+  empty: { color: muted, textAlign: 'center', marginTop: 24, backgroundColor: card, borderRadius: 18, padding: 24 },
+  row: {
+    flexDirection: 'row', gap: 12, alignItems: 'flex-start',
+    backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow,
+  },
+  badge: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  docTitle: { fontWeight: '800', color: ink },
 });

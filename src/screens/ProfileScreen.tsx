@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { card, cardShadow, coral, ink, initials, muted } from '../lib/design';
 import { supabase } from '../lib/supabase';
 
 // FR-6.5: name only. Email change is out of v1.
@@ -19,24 +20,32 @@ export default function ProfileScreen({ email }: { email: string }) {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.meta}>{email}</Text>
-      <TextInput style={styles.input} placeholder="Name" value={name} onChangeText={setName} />
-      <Pressable style={styles.button} onPress={save}>
-        <Text style={styles.buttonText}>Save</Text>
-      </Pressable>
-      {message && <Text style={styles.meta}>{message}</Text>}
-      <Pressable onPress={() => supabase.auth.signOut()}>
-        <Text style={styles.link}>Log out</Text>
-      </Pressable>
+      <View style={styles.card}>
+        <View style={styles.photo}><Text style={styles.photoText}>{initials(name, email)}</Text></View>
+        <Text style={styles.title}>{name.trim() || email}</Text>
+        <Text style={styles.meta}>{email}</Text>
+        <TextInput style={styles.input} placeholder="Name" value={name} onChangeText={setName} />
+        <Pressable style={styles.button} onPress={save}>
+          <Text style={styles.buttonText}>Save</Text>
+        </Pressable>
+        {message && <Text style={styles.meta}>{message}</Text>}
+        <Pressable onPress={() => supabase.auth.signOut()}>
+          <Text style={styles.link}>Log out</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 8 },
-  meta: { color: '#666' },
-  input: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 10, fontSize: 16 },
-  button: { backgroundColor: '#2563eb', borderRadius: 8, padding: 12, alignItems: 'center' },
-  buttonText: { color: '#fff', fontWeight: '600' },
-  link: { color: '#2563eb', marginTop: 16 },
+  container: { flex: 1 },
+  card: { backgroundColor: card, borderRadius: 24, padding: 24, gap: 12, alignItems: 'center', boxShadow: cardShadow },
+  photo: { width: 84, height: 84, borderRadius: 42, backgroundColor: '#f3d7c4', alignItems: 'center', justifyContent: 'center' },
+  photoText: { fontSize: 28, fontWeight: '800', color: ink },
+  title: { fontSize: 22, fontWeight: '800', color: ink },
+  meta: { color: muted },
+  input: { alignSelf: 'stretch', backgroundColor: '#f4f1ea', borderRadius: 16, padding: 14, fontSize: 16, color: ink },
+  button: { alignSelf: 'stretch', backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
+  buttonText: { color: '#fff', fontWeight: '700' },
+  link: { color: coral, fontWeight: '700', marginTop: 8 },
 });

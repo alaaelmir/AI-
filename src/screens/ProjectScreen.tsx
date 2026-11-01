@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { formatDue, parseDueDate } from '../lib/dates';
+import { card, cardShadow, CHIP_TONES, coral, ink, muted } from '../lib/design';
 import { canCreateTasks, displayName, memberError, progress } from '../lib/projects';
 import { supabase } from '../lib/supabase';
 import { Profile, Project, TASK_COLUMNS, Task, TaskStatus } from '../lib/types';
@@ -186,24 +187,24 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
 }
 
 const styles = StyleSheet.create({
-  pad: { padding: 16, gap: 8 },
-  title: { fontSize: 20, fontWeight: '700' },
-  heading: { fontWeight: '700', fontSize: 16, marginTop: 16 },
-  meta: { color: '#666' },
-  link: { color: '#2563eb' },
+  pad: { gap: 10, paddingBottom: 24 },
+  title: { fontSize: 24, fontWeight: '800', color: ink },
+  heading: { fontWeight: '800', fontSize: 18, color: ink, marginTop: 8 },
+  meta: { color: muted },
+  link: { color: coral, fontWeight: '700' },
   error: { color: '#b00020' },
   line: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
-  input: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 10, fontSize: 16 },
-  button: { backgroundColor: '#2563eb', borderRadius: 8, padding: 12, alignItems: 'center' },
-  smallButton: { backgroundColor: '#2563eb', borderRadius: 8, paddingHorizontal: 16, paddingVertical: 11 },
-  buttonText: { color: '#fff', fontWeight: '600' },
+  input: { backgroundColor: '#f4f1ea', borderRadius: 16, padding: 14, fontSize: 16, color: ink },
+  button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
+  smallButton: { backgroundColor: coral, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12 },
+  buttonText: { color: '#fff', fontWeight: '700' },
   disabled: { opacity: 0.5 },
-  chip: { borderWidth: 1, borderColor: '#ccc', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
-  chipOn: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
-  chipOnText: { color: '#fff' },
-  task: { gap: 4, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#eee' },
-  taskTitle: { fontWeight: '600' },
-  done: { textDecorationLine: 'line-through', color: '#888' },
-  bar: { height: 8, borderRadius: 4, backgroundColor: '#e5e7eb', overflow: 'hidden' },
-  barFill: { height: 8, backgroundColor: '#2563eb' },
+  chip: { backgroundColor: CHIP_TONES[1].bg, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  chipOn: { backgroundColor: CHIP_TONES[1].fg },
+  chipOnText: { color: '#fff', fontWeight: '700' },
+  task: { gap: 6, backgroundColor: card, borderRadius: 18, padding: 14, boxShadow: cardShadow },
+  taskTitle: { fontWeight: '800', color: ink },
+  done: { textDecorationLine: 'line-through', color: muted },
+  bar: { height: 8, borderRadius: 4, backgroundColor: '#ece7de', overflow: 'hidden' },
+  barFill: { height: 8, backgroundColor: '#7dce6a' },
 });

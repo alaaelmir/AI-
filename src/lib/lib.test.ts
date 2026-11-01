@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { activitySlices, chipTone, conicGradient, courseMark, firstName, greetingFor, initials } from './design.ts';
 import { buildDashboard } from './dashboard.ts';
 import { validateReschedule } from './reschedule.ts';
 import type { Item, StudySession } from './types.ts';
@@ -106,6 +107,25 @@ test('progress: done over total, 0% with no tasks, rounds', () => {
 test('tasks need two members', () => {
   assert.equal(canCreateTasks(1), false);
   assert.equal(canCreateTasks(2), true);
+});
+
+test('greeting and name follow the clock and the profile', () => {
+  assert.equal(greetingFor(new Date(2026, 10, 1, 9)), 'Good Morning');
+  assert.equal(greetingFor(new Date(2026, 10, 1, 13)), 'Good Afternoon');
+  assert.equal(greetingFor(new Date(2026, 10, 1, 19)), 'Good Evening');
+  assert.equal(firstName('Khadija Neji', 'k@x.io'), 'Khadija');
+  assert.equal(firstName('  ', 'khadija.naji@gmail.com'), 'Khadija');
+  assert.equal(initials('Khadija Neji', 'k@x.io'), 'KN');
+  assert.equal(courseMark('Algorithms [demo]', 'CS 301'), 'A');
+  assert.equal(chipTone(0).bg, chipTone(5).bg);
+});
+
+test('activity ring uses real deadline counts', () => {
+  const slices = activitySlices({ done: 1, dueSoon: 1, overdue: 0, later: 2 });
+  assert.equal(slices.length, 3);
+  assert.equal(slices.reduce((sum, slice) => sum + slice.pct, 0), 100);
+  assert.match(conicGradient(slices), /^conic-gradient\(#7dce6a 0% 25%/);
+  assert.deepEqual(activitySlices({ done: 0, dueSoon: 0, overdue: 0, later: 0 }), [{ color: '#e6e2da', pct: 100 }]);
 });
 
 test('displayName falls back to email; memberError maps known codes', () => {

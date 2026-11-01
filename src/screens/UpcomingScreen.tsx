@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import CourseChip from '../components/CourseChip';
 import { daysLeft, formatDue, parseDueDate } from '../lib/dates';
+import { card, cardShadow, CHIP_TONES, chipTone, coral, courseMark, ink, muted } from '../lib/design';
 import { supabase } from '../lib/supabase';
 import { Course, ITEM_COLUMNS, Item } from '../lib/types';
 
@@ -141,19 +143,20 @@ export default function UpcomingScreen() {
     <View style={styles.container}>
       <View style={styles.form}>
         <View style={styles.chips}>
-          {liveCourses.map((c) => (
-            <Pressable key={c.id} onPress={() => setCourseId(c.id)}
-              style={[styles.chip, courseId === c.id && styles.chipOn]}>
-              <Text style={courseId === c.id && styles.chipOnText}>{c.code}</Text>
-            </Pressable>
+          {liveCourses.map((c, index) => (
+            <CourseChip key={c.id} code={c.code} name={c.name} index={index} selected={courseId === c.id} onPress={() => setCourseId(c.id)} />
           ))}
         </View>
         <View style={styles.chips}>
-          {(['exam', 'assignment'] as const).map((t) => (
-            <Pressable key={t} onPress={() => setType(t)} style={[styles.chip, type === t && styles.chipOn]}>
-              <Text style={type === t && styles.chipOnText}>{t}</Text>
-            </Pressable>
-          ))}
+          {(['exam', 'assignment'] as const).map((t) => {
+            const tone = t === 'exam' ? CHIP_TONES[0] : CHIP_TONES[2];
+            const on = type === t;
+            return (
+              <Pressable key={t} onPress={() => setType(t)} style={[styles.choice, { backgroundColor: on ? tone.fg : tone.bg }]}>
+                <Text style={{ color: on ? '#fff' : tone.fg, fontWeight: '700' }}>{t}</Text>
+              </Pressable>
+            );
+          })}
         </View>
         <TextInput style={styles.input} placeholder="Title" value={title} onChangeText={setTitle} />
         <TextInput style={styles.input} placeholder="Due date (YYYY-MM-DD)" value={due} onChangeText={setDue} />
@@ -185,10 +188,15 @@ export default function UpcomingScreen() {
         renderItem={({ item }) => {
           const left = daysLeft(item.due_at);
           const overdue = !item.done && left < 0;
+          const course = courses.find((c) => c.id === item.course_id);
+          const tone = chipTone(Math.max(0, liveCourses.findIndex((c) => c.id === item.course_id)));
+          const percent = item.type === 'assignment' && item.est_hours
+            ? Math.min(100, Math.round((item.hours_logged / item.est_hours) * 100))
+            : null;
           return (
             <View style={styles.row}>
-              <Pressable onPress={() => toggle(item)}>
-                <Text style={styles.check}>{item.done ? '☑' : '☐'}</Text>
+              <Pressable onPress={() => toggle(item)} style={[styles.badge, { backgroundColor: tone.bg }]}>
+                <Text style={{ color: tone.fg, fontWeight: '800' }}>{item.done ? '✓' : courseMark(course?.name ?? '', course?.code ?? '')}</Text>
               </Pressable>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[styles.itemTitle, item.done && styles.done]}>
@@ -210,6 +218,7 @@ export default function UpcomingScreen() {
                     {item.duration_min != null && item.topics ? ' · ' : ''}{item.topics ?? ''}
                   </Text>
                 )}
+                {percent != null && <Text style={styles.percent}>{percent}%</Text>}
                 <View style={styles.actions}>
                   <Pressable onPress={() => edit(item)}><Text style={styles.link}>Edit</Text></Pressable>
                   {item.type === 'assignment' && (
@@ -245,23 +254,25 @@ export default function UpcomingScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  form: { gap: 8, marginBottom: 16 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { borderWidth: 1, borderColor: '#ccc', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
-  chipOn: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
-  chipOnText: { color: '#fff' },
-  input: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 10, fontSize: 16 },
+  container: { flex: 1 },
+  form: { gap: 10, marginBottom: 16, backgroundColor: card, borderRadius: 24, padding: 16, boxShadow: cardShadow },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  choice: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10 },
+  input: { backgroundColor: '#f4f1ea', borderRadius: 16, padding: 14, fontSize: 16, color: ink },
   half: { flex: 1, minWidth: 120 },
-  button: { backgroundColor: '#2563eb', borderRadius: 8, padding: 12, alignItems: 'center' },
-  buttonText: { color: '#fff', fontWeight: '600' },
-  link: { color: '#2563eb' },
+  button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
+  buttonText: { color: '#fff', fontWeight: '700' },
+  link: { color: coral, fontWeight: '700' },
   error: { color: '#b00020' },
-  empty: { color: '#666', textAlign: 'center', marginTop: 24 },
-  row: { flexDirection: 'row', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#eee' },
+  empty: { color: muted, textAlign: 'center', marginTop: 24 },
+  row: {
+    flexDirection: 'row', gap: 12, alignItems: 'flex-start',
+    backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow,
+  },
+  badge: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   actions: { flexDirection: 'row', gap: 14, alignItems: 'center', marginTop: 4 },
-  check: { fontSize: 20 },
-  itemTitle: { fontWeight: '600' },
-  done: { textDecorationLine: 'line-through', color: '#888' },
-  meta: { color: '#666' },
+  itemTitle: { fontWeight: '800', color: ink },
+  done: { textDecorationLine: 'line-through', color: muted },
+  meta: { color: muted },
+  percent: { color: '#3d8f2f', fontWeight: '800' },
 });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { accent, card, coral, cream, initials, ink, muted } from '../lib/design';
 import { supabase } from '../lib/supabase';
 import CoursesScreen from './CoursesScreen';
 import DashboardScreen from './DashboardScreen';
@@ -12,12 +13,19 @@ import UpcomingScreen from './UpcomingScreen';
 
 type Tab = 'dashboard' | 'upcoming' | 'courses' | 'plan' | 'documents' | 'groups' | 'notifications' | 'profile';
 
-const LABELS: Record<Tab, string> = {
-  dashboard: 'Dashboard', upcoming: 'Upcoming', courses: 'Courses', plan: 'Plan', documents: 'Lectures', groups: 'Groups', notifications: 'Alerts', profile: 'Profile',
-};
+const NAV: { id: Tab; label: string }[] = [
+  { id: 'dashboard', label: 'Dashboard' },
+  { id: 'upcoming', label: 'Upcoming' },
+  { id: 'courses', label: 'Courses' },
+  { id: 'plan', label: 'Plan' },
+  { id: 'documents', label: 'Lectures' },
+  { id: 'groups', label: 'Groups' },
+  { id: 'notifications', label: 'Alerts' },
+];
 
 export default function HomeScreen({ email }: { email: string }) {
   const [tab, setTab] = useState<Tab>('dashboard');
+  const [name, setName] = useState('');
   const [unread, setUnread] = useState(0);
 
   const refreshUnread = useCallback(async () => {
@@ -28,39 +36,230 @@ export default function HomeScreen({ email }: { email: string }) {
     setUnread(count ?? 0);
   }, []);
 
-  // Polling keeps the badge fresh without a websocket; 30 s is plenty for reminders.
+  const refreshName = useCallback(async () => {
+    const { data } = await supabase.auth.getUser();
+    setName(data.user?.user_metadata?.name ?? '');
+  }, []);
+
   useEffect(() => {
     refreshUnread();
+    refreshName();
     const t = setInterval(refreshUnread, 30_000);
     return () => clearInterval(t);
-  }, [refreshUnread]);
+  }, [refreshUnread, refreshName]);
+
+  useEffect(() => {
+    if (tab === 'dashboard' || tab === 'profile') refreshName();
+  }, [tab, refreshName]);
+
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.tabs}>
-        {(Object.keys(LABELS) as Tab[]).map((t) => (
-          <Pressable key={t} style={[styles.tab, tab === t && styles.tabOn]} onPress={() => setTab(t)}>
-            <Text style={tab === t && styles.tabOnText}>
-              {LABELS[t]}{t === 'notifications' && unread > 0 ? ` (${unread})` : ''}
-            </Text>
-          </Pressable>
-        ))}
+      <View style={styles.rail}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Dashboard" onPress={() => setTab('dashboard')} style={styles.logo}>
+          <Flower />
+        </Pressable>
+        <View style={styles.nav}>
+          {NAV.map((item) => {
+            const on = tab === item.id;
+            return (
+              <Pressable
+                key={item.id}
+                accessibilityRole="button"
+                accessibilityLabel={item.id === 'notifications' && unread > 0 ? `${item.label}, ${unread} unread` : item.label}
+                onPress={() => setTab(item.id)}
+                style={[styles.navBtn, on && styles.navOn]}
+              >
+                <NavIcon id={item.id} on={on} />
+                {item.id === 'notifications' && unread > 0 && <View style={styles.badge} />}
+              </Pressable>
+            );
+          })}
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Profile" onPress={() => setTab('profile')} style={styles.avatar}>
+          <Text style={styles.avatarText}>{initials(name, email)}</Text>
+        </Pressable>
       </View>
-      {tab === 'dashboard' && <DashboardScreen />}
-      {tab === 'upcoming' && <UpcomingScreen />}
-      {tab === 'courses' && <CoursesScreen />}
-      {tab === 'plan' && <PlanScreen />}
-      {tab === 'documents' && <DocumentsScreen />}
-      {tab === 'groups' && <GroupsScreen />}
-      {tab === 'notifications' && <NotificationsScreen onChanged={refreshUnread} />}
-      {tab === 'profile' && <ProfileScreen email={email} />}
+      <View style={styles.main}>
+        {tab === 'dashboard' ? (
+          <DashboardScreen name={name} email={email} onOpen={setTab} />
+        ) : (
+          <View style={styles.page}>
+            <Text style={styles.pageTitle}>
+              {NAV.find((item) => item.id === tab)?.label ?? 'Profile'}
+            </Text>
+            <View style={styles.pageBody}>
+              {tab === 'upcoming' && <UpcomingScreen />}
+              {tab === 'courses' && <CoursesScreen />}
+              {tab === 'plan' && <PlanScreen />}
+              {tab === 'documents' && <DocumentsScreen />}
+              {tab === 'groups' && <GroupsScreen />}
+              {tab === 'notifications' && <NotificationsScreen onChanged={refreshUnread} />}
+              {tab === 'profile' && <ProfileScreen email={email} />}
+            </View>
+          </View>
+        )}
+      </View>
     </SafeAreaView>
   );
 }
 
+function NavIcon({ id, on }: { id: Tab; on: boolean }) {
+  const color = on ? '#fff' : muted;
+  if (id === 'dashboard') return <HomeIcon color={color} cut={on ? accent : card} />;
+  if (id === 'upcoming') return <CalendarIcon color={color} />;
+  if (id === 'courses') return <BookIcon color={color} />;
+  if (id === 'plan') return <PlanIcon color={color} />;
+  if (id === 'documents') return <DocIcon color={color} />;
+  if (id === 'groups') return <PeopleIcon color={color} />;
+  return <BellIcon color={color} />;
+}
+
+function HomeIcon({ color, cut }: { color: string; cut: string }) {
+  return (
+    <View style={{ alignItems: 'center' }}>
+      <View style={{
+        width: 0, height: 0,
+        borderLeftWidth: 8, borderRightWidth: 8, borderBottomWidth: 6,
+        borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomColor: color,
+      }} />
+      <View style={{ width: 14, height: 9, backgroundColor: color, alignItems: 'center', justifyContent: 'flex-end' }}>
+        <View style={{ width: 5, height: 6, backgroundColor: cut }} />
+      </View>
+    </View>
+  );
+}
+
+function CalendarIcon({ color }: { color: string }) {
+  return (
+    <View style={{ width: 16, height: 16 }}>
+      <View style={{ position: 'absolute', top: 0, left: 3, width: 2, height: 4, borderRadius: 1, backgroundColor: color }} />
+      <View style={{ position: 'absolute', top: 0, right: 3, width: 2, height: 4, borderRadius: 1, backgroundColor: color }} />
+      <View style={{ marginTop: 2, flex: 1, borderWidth: 1.5, borderColor: color, borderRadius: 3, overflow: 'hidden' }}>
+        <View style={{ height: 4, backgroundColor: color }} />
+      </View>
+    </View>
+  );
+}
+
+function BookIcon({ color }: { color: string }) {
+  return (
+    <View style={{ width: 18, height: 14, flexDirection: 'row' }}>
+      <View style={{ flex: 1, borderWidth: 1.5, borderColor: color, borderRightWidth: 0, borderTopLeftRadius: 2, borderBottomLeftRadius: 2 }} />
+      <View style={{ width: 2, backgroundColor: color }} />
+      <View style={{ flex: 1, borderWidth: 1.5, borderColor: color, borderLeftWidth: 0, borderTopRightRadius: 2, borderBottomRightRadius: 2 }} />
+    </View>
+  );
+}
+
+function PlanIcon({ color }: { color: string }) {
+  return (
+    <View style={{ width: 16, gap: 3 }}>
+      {[0, 1, 2].map((row) => (
+        <View key={row} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+          <View style={{ width: 4, height: 4, borderRadius: 1, borderWidth: 1.5, borderColor: color }} />
+          <View style={{ width: row === 2 ? 6 : 9, height: 2, borderRadius: 1, backgroundColor: color }} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function DocIcon({ color }: { color: string }) {
+  return (
+    <View style={{ width: 13, height: 16, borderWidth: 1.5, borderColor: color, borderRadius: 2, paddingHorizontal: 2, paddingTop: 3, gap: 2 }}>
+      <View style={{ height: 1.5, backgroundColor: color }} />
+      <View style={{ height: 1.5, width: '70%', backgroundColor: color }} />
+      <View style={{ height: 1.5, backgroundColor: color }} />
+    </View>
+  );
+}
+
+function PeopleIcon({ color }: { color: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+      <Person color={color} />
+      <Person color={color} />
+    </View>
+  );
+}
+
+function Person({ color }: { color: string }) {
+  return (
+    <View style={{ alignItems: 'center', width: 9 }}>
+      <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: color }} />
+      <View style={{ width: 8, height: 5, marginTop: 1, borderTopLeftRadius: 4, borderTopRightRadius: 4, backgroundColor: color }} />
+    </View>
+  );
+}
+
+function BellIcon({ color }: { color: string }) {
+  return (
+    <View style={{ alignItems: 'center' }}>
+      <View style={{ width: 2, height: 2, borderRadius: 1, backgroundColor: color }} />
+      <View style={{ width: 12, height: 8, marginTop: 1, borderTopLeftRadius: 6, borderTopRightRadius: 6, backgroundColor: color }} />
+      <View style={{ width: 16, height: 2, borderRadius: 1, backgroundColor: color }} />
+      <View style={{ width: 4, height: 2, borderBottomLeftRadius: 2, borderBottomRightRadius: 2, backgroundColor: color }} />
+    </View>
+  );
+}
+
+function Flower() {
+  return (
+    <View style={{ width: 22, height: 22, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={[styles.petal, { top: 0 }]} />
+      <View style={[styles.petal, { bottom: 0 }]} />
+      <View style={[styles.petal, { left: 0 }]} />
+      <View style={[styles.petal, { right: 0 }]} />
+      <View style={styles.petalCore} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff' },
-  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 16, paddingBottom: 0 },
-  tab: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
-  tabOn: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
-  tabOnText: { color: '#fff' },
+  container: { flex: 1, flexDirection: 'row', backgroundColor: cream },
+  rail: {
+    width: 84,
+    margin: 12,
+    marginRight: 0,
+    backgroundColor: card,
+    borderRadius: 28,
+    alignItems: 'center',
+    paddingVertical: 16,
+    boxShadow: '0 8px 24px rgba(28, 25, 21, 0.05)',
+  },
+  logo: {
+    width: 44,
+    height: 44,
+    borderRadius: 16,
+    backgroundColor: coral,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  petal: { position: 'absolute', width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' },
+  petalCore: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#ffd3c4' },
+  nav: { flex: 1, justifyContent: 'center', gap: 8 },
+  navBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  navOn: { backgroundColor: accent },
+  badge: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#ff5d3a',
+  },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#f3d7c4',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { color: ink, fontWeight: '700', fontSize: 13 },
+  main: { flex: 1 },
+  page: { flex: 1, padding: 22, gap: 12 },
+  pageTitle: { fontSize: 28, fontWeight: '800', color: ink },
+  pageBody: { flex: 1 },
 });

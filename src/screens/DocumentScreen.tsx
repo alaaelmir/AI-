@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { card, cardShadow, coral, ink, muted } from '../lib/design';
 import { scoreQuiz } from '../lib/quiz';
 import { supabase } from '../lib/supabase';
 import { Doc } from '../lib/types';
@@ -83,20 +84,20 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
 }
 
 const styles = StyleSheet.create({
-  pad: { padding: 16, gap: 8 },
-  title: { fontSize: 20, fontWeight: '700' },
-  heading: { fontWeight: '700', fontSize: 16, marginTop: 12 },
-  meta: { color: '#666' },
-  link: { color: '#2563eb' },
-  question: { gap: 6, marginTop: 8 },
-  q: { fontWeight: '600' },
-  option: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 10 },
-  optionOn: { borderColor: '#2563eb', backgroundColor: '#eaf1ff' },
-  correct: { borderColor: '#15803d', backgroundColor: '#e7f6ec' },
-  wrong: { borderColor: '#b00020', backgroundColor: '#fdecee' },
-  score: { fontSize: 18, fontWeight: '700', marginTop: 12 },
-  button: { backgroundColor: '#2563eb', borderRadius: 8, padding: 12, alignItems: 'center', marginTop: 8 },
+  pad: { gap: 10, paddingBottom: 24 },
+  title: { fontSize: 24, fontWeight: '800', color: ink },
+  heading: { fontWeight: '800', fontSize: 18, color: ink, marginTop: 12 },
+  meta: { color: muted },
+  link: { color: coral, fontWeight: '700' },
+  question: { gap: 8, marginTop: 8, backgroundColor: card, borderRadius: 18, padding: 14, boxShadow: cardShadow },
+  q: { fontWeight: '800', color: ink },
+  option: { backgroundColor: '#f4f1ea', borderRadius: 14, padding: 12 },
+  optionOn: { backgroundColor: '#efe4ff' },
+  correct: { backgroundColor: '#e5f6d8' },
+  wrong: { backgroundColor: '#ffe8df' },
+  score: { fontSize: 18, fontWeight: '800', marginTop: 12, color: '#3d8f2f' },
+  button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center', marginTop: 8 },
   disabled: { opacity: 0.5 },
-  buttonText: { color: '#fff', fontWeight: '600' },
+  buttonText: { color: '#fff', fontWeight: '700' },
   error: { color: '#b00020' },
 });
