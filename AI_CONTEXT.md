@@ -30,9 +30,8 @@ Main features:
 
 Docs:
 - Requirements (SRS of record): [`docs/requirements.md`](docs/requirements.md)
-- Architecture + REST list: [`docs/architecture.md`](docs/architecture.md)
-- Original Lab 5: `Lab5_Design_StudentCompanion (1).docx`
-- Diagrams in `docs/` (Lab 5 PNGs; markdown wins on conflict)
+- Architecture as built, data model, Edge Function interface, and Lab 5 differences: [`docs/architecture.md`](docs/architecture.md)
+- Original Lab 5: `Lab5_Design_StudentCompanion (5).docx` (post-MVP design; the Lab 5 PNGs were removed from `docs/`)
 - Decisions: [`docs/decisions/`](docs/decisions/)
 
 ## 2. Tech stack
@@ -47,8 +46,8 @@ Locked for MVP. Changing one of these requires an ADR.
 | Database    | Supabase Postgres with row-level security                              |
 | Auth        | Supabase Auth (email + password)                                       |
 | AI          | Groq (gpt-oss-120b) via OpenAI-compatible API (`LLM_BASE_URL`), study plans in the Edge Function |
-| Async work  | PostgreSQL job table + Node worker                                     |
-| Storage     | Local disk (`UPLOAD_DIR`) behind a storage interface                   |
+| Async work  | Edge Function `waitUntil` for PDFs (ADR 0008); `pg_cron` for deadline reminders |
+| Storage     | Supabase Storage, private `lectures` bucket (ADR 0008)                 |
 | Notifications | In-app `Notification` rows; no email/push in v1                      |
 | Package mgr | npm                                                                    |
 | Testing     | `node --test` (TypeScript) + SQL tests on PGlite (`npm test` in `src/`)  |
@@ -56,27 +55,27 @@ Locked for MVP. Changing one of these requires an ADR.
 
 ## 3. Project structure
 
-Layered modular monolith: web client → REST API → feature modules → repository layer → DB.
+MVP as built: Expo client → Supabase (Postgres with RLS, Auth, Storage) + three Edge Functions. See
+[`docs/architecture.md`](docs/architecture.md). The layered modular monolith (Next.js + Express + worker,
+ADRs 0002–0006) is the post-MVP design, not what is in the repo.
 
 Current repo:
-- `docs/` — requirements, architecture, ADRs, changelog, setup, diagrams
-- `scripts/` — `setup.sh`, `update-structure.sh`, `check-docs.sh`
+- `src/` — Expo app (`screens/`, `components/`, `lib/`) and its tests
+- `supabase/` — `migrations/`, `functions/` (`generate-plan`, `reschedule-session`, `process-document`, `_shared/` validators), `tests/` (SQL)
+- `docs/` — requirements, architecture, ADRs, changelog, setup
+- `scripts/` — `setup.sh`, `update-structure.sh`, `check-docs.sh`, `check-deploy.sh`
 - `stack-appendices/` — Node appendix still useful; ignore python/other
 - `.github/`, `.githooks/` — CI and git hooks
 
-Planned (create when code starts):
-- `apps/web` — Next.js client
-- `apps/api` — Express API, worker, scheduler, repositories
-- `packages/shared` — optional shared types
-- `tests/` or colocated `*.test.ts`
+Not built (post-MVP design only): `apps/web`, `apps/api`, Express API, repository layer, Node worker,
+job queue, AI adapter module, `SchedulingStrategy`, email/push.
 
-Architecture rules:
-- The API layer is the single entry point: routing, input validation, authN/authZ, error handling.
-- Feature modules hold business logic and reach the DB only through the repository layer.
-- Dashboard/notifications read through repositories; do not import other modules' internals.
-- PDF and LLM work goes through the job worker; uploads return `202 Accepted`.
-- LLM access only through the AI service adapter; validate structured output before saving.
-- MVP study plans: only the `generate-plan` Edge Function calls the LLM; validate its output before saving (ADR 0007).
+Architecture rules (MVP):
+- Authorization is Postgres RLS: one owner per row, membership for group projects. Every Edge Function checks the JWT and resource ownership.
+- The client reads and writes tables through `supabase-js`; anything privileged (LLM, PDF work, validated session move, forced status) goes through an Edge Function or a security-definer SQL function.
+- PDF and LLM work never runs in the client or inside a request path: `process-document` answers `202`, then works via `EdgeRuntime.waitUntil` (ADR 0008).
+- Only the `generate-plan` and `process-document` Edge Functions call the LLM (ADR 0007, 0008); validate its output (`_shared/validate.ts`, `_shared/validate-doc.ts`) before saving.
+- Post-MVP target (ADR 0002): API layer as single entry point, feature modules behind a repository layer, job worker for PDF/LLM, AI service adapter.
 
 ## 4. Conventions the assistant MUST follow
 
@@ -100,24 +99,24 @@ Architecture rules:
 - Don't present proposed design as implemented, in docs or code comments.
 - Don't delete or rewrite large sections you weren't asked to touch.
 - Don't commit generated files, build output, `node_modules/`, or `.env`.
-- Don't run LLM or PDF processing inside a request handler.
+- Don't run LLM or PDF processing inside a request handler's response path (`process-document` answers `202` first).
 - Don't call the LLM from the client or expose the LLM key to the app.
 - Don't paste private user data, credentials, or students' lecture material into AI chats.
 
 ## 6. Glossary / domain terms
 
-- **Study plan** — set of scheduled study sessions generated from upcoming exams, topics, and student availability by a scheduling strategy; can be rebalanced in v1.
+- **Study plan** — a student's scheduled study sessions for upcoming exams, generated by the LLM in `generate-plan` and accepted only if the validator passes; can be rebalanced. Not a table. A `SchedulingStrategy` is the post-MVP replacement.
 - **Study session** — one scheduled block of study within a plan.
 - **Deadline** — dated item (assignment due date, exam date) tracked per course.
 - **Lecture document** — a PDF the student uploads; yields extracted text, a summary, and a quiz.
-- **Processing job** — queued background task (extraction + LLM call) with a tracked status and retries.
-- **AI service adapter** — provider-neutral interface that builds prompts, calls the LLM, and validates structured output.
+- **Processing job** — one extraction + LLM run, tracked by `documents.status` and a `document_jobs` row (used for the rate limit). MVP: runs inside `process-document`; post-MVP: a worker.
+- **AI service adapter** — provider-neutral interface that builds prompts, calls the LLM, and validates structured output. MVP: an OpenAI-compatible `fetch` in each Edge Function; a shared adapter is post-MVP.
 - **Group project** — shared project with members and assignable tasks; progress is derived from task status (v1).
-- **Repository layer** — data-access code that is the only path from modules to PostgreSQL.
+- **Repository layer** — post-MVP: data-access code that is the only path from modules to PostgreSQL. Not built; MVP uses RLS.
 - **Notification** — in-app record for deadline, task assignment, or document-ready events.
 - **ADR** — Architecture Decision Record, stored in `docs/decisions/`.
 - **MVP** — first coding increment: auth, academic items, study plans, PDF AI, dashboard. See `docs/requirements.md` §11.
 
 ---
 
-_Last updated: 2026-10-29. Review this file at the start of every work session._
+_Last updated: 2026-11-01. Review this file at the start of every work session._

@@ -89,16 +89,13 @@ AI_CONTEXT.md
 CLAUDE.md
 CONTRIBUTING.md
 LICENSE
-Lab5_Design_StudentCompanion (5).docx
+Lab5.docx
+Project
+Project/project-starter-template
 README.md
 docs
-docs/Architecture Diagram.png
 docs/CHANGELOG.md
-docs/Class Diagram view A.png
-docs/Class diagram, view B.png
 docs/README.md
-docs/Sequence diagram Generate study plan .png
-docs/Sequence diagram Upload lecture PDF and generate summary + quiz.png
 docs/architecture.md
 docs/decisions
 docs/requirements.md
@@ -109,12 +106,11 @@ scripts/check-docs.sh
 scripts/setup.sh
 scripts/update-structure.sh
 src
-src/.env
-src/.expo
 src/.gitignore
 src/App.tsx
 src/app.json
 src/assets
+src/components
 src/index.ts
 src/lib
 src/node_modules
@@ -129,8 +125,6 @@ stack-appendices/node.md
 stack-appendices/other.md
 stack-appendices/python.md
 supabase
-supabase/.env
-supabase/.temp
 supabase/functions
 supabase/migrations
 supabase/seed.sql

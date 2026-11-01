@@ -29,13 +29,16 @@ is post-MVP.
 
 ## Architecture guardrails
 
-- API layer: routing, validation, JWT auth, errors. No business logic.
-- Feature modules reach the DB only through the repository layer.
-- PDF extraction and LLM calls run in the background worker, never in a request handler. MVP exception (ADR 0008): the `process-document` Edge Function answers 202 and does the work after the response.
-- LLM calls go through the AI service adapter; validate structured output against a schema.
-- MVP study plans call the LLM only from the `generate-plan` Edge Function (ADR 0007). Never call the LLM from the client, and never expose the LLM key to the app.
-- Validate LLM output with `supabase/functions/_shared/validate.ts` before saving.
-- Every protected endpoint checks the token and resource ownership.
+MVP (what is built, see `docs/architecture.md`):
+
+- Authorization is Postgres RLS. Every new table gets RLS and an owner or membership policy. Clients get only the writes they need (column-level grants, no update policy where the server owns the field).
+- Anything privileged goes through an Edge Function or a security-definer SQL function, never the client.
+- PDF extraction and LLM calls never run in the client. `process-document` answers 202 and does the work after the response (ADR 0008).
+- Only `generate-plan` and `process-document` call the LLM (ADR 0007, 0008). Never call the LLM from the client, and never expose the LLM key to the app.
+- Validate LLM output with `supabase/functions/_shared/validate.ts` (plans) or `validate-doc.ts` (summary + quiz) before saving. Reject, never repair.
+- Every Edge Function checks the JWT and resource ownership.
+
+Post-MVP target (ADR 0002 to 0006, not built): API layer without business logic, feature modules reaching the DB only through a repository layer, a job worker for PDF/LLM, an AI service adapter, and a `SchedulingStrategy`. Do not describe these as existing.
 
 ## Useful commands
 
@@ -57,6 +60,6 @@ is post-MVP.
 
 - Never claim proposed features (queue, Node scheduler, email/push) exist until code lands.
 - Lecture PDFs and LLM prompts may contain student data. Don't log full contents.
-- `Lab5_Design_StudentCompanion (1).docx` is the original design source; `docs/*.png`
-  are Lab 5 figures. If a PNG disagrees with `docs/architecture.md`, follow the markdown.
+- `Lab5_Design_StudentCompanion (5).docx` is the original design source (post-MVP design). The
+  Lab 5 PNGs were removed from `docs/`. If Lab 5 disagrees with `docs/architecture.md`, follow the markdown.
 - Add recurring mistakes here as they appear.
