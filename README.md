@@ -28,6 +28,11 @@ processed into summaries and quizzes, group-project tasks, and in-app reminders.
 
 MVP vs v1 is defined in [docs/requirements.md](docs/requirements.md) §11.
 
+**Diagrams.** The Lab 5 figures in `docs/` (`figure-1-architecture.png` to
+`figure-4-sequence-lecture-pdf.png`) show the post-MVP design (Next.js, Express,
+worker). The MVP as built, and every difference, is in
+[docs/architecture.md](docs/architecture.md); that file wins on conflict.
+
 ## Tech stack
 
 | Layer | Choice |
@@ -98,6 +103,11 @@ docs/CHANGELOG.md
 docs/README.md
 docs/architecture.md
 docs/decisions
+docs/figure-1-architecture.png
+docs/figure-2a-class-academic.png
+docs/figure-2b-class-lectures-groups.png
+docs/figure-3-sequence-study-plan.png
+docs/figure-4-sequence-lecture-pdf.png
 docs/requirements.md
 docs/setup.md
 scripts

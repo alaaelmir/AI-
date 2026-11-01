@@ -8,6 +8,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ## [Unreleased]
 
 ### Added
+- Lab 5 figures added to `docs/` as `figure-*.png`, linked from `docs/architecture.md` with the MVP differences for each; docs now say they show the post-MVP design.
 - `docs/architecture.md` rewritten for the built MVP (it had been deleted): component diagram, responsibilities, tables, UC-2 and UC-5 flows as built, Edge Function interface, and a table of every difference from the Lab 5 design.
 - `docs/requirements.md` rewritten to match the built app: Supabase/Expo stack and LLM study plans (ADR 0007, 0008), all FR-1 to FR-6 built except FR-3.10 and FR-2.8, new FR-7 (notifications), the Edge Function error codes, and a §12 status table per requirement. Removed Express, Node worker, local-disk storage and bcrypt/JWT-lifetime claims the code does not have.
 - Backend review fixes (migration `0008`): plan replacement is one transaction (`replace_study_sessions`; `generate-plan` returns `PlanChanged` on a parallel change), reschedule enforces the weekly hours and refuses to move a session that was just finished, lecture prompt-injection guard strips tags repeatedly and case-insensitively, the document rate limit records the run before counting, clients can no longer seed `claimed_at`, quiz attempts must match the quiz, and profile email follows the auth email. 16 new SQL assertions and 4 unit tests.
