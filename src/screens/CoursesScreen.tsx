@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { card, cardShadow, chipTone, coral, courseMark, ink, muted } from '../lib/design';
 import { supabase } from '../lib/supabase';
 import { Course } from '../lib/types';
 
@@ -77,33 +78,45 @@ export default function CoursesScreen() {
         data={shown}
         keyExtractor={(c) => c.id}
         ListEmptyComponent={<Text style={styles.empty}>No courses yet.</Text>}
-        renderItem={({ item }) => (
-          <View style={styles.row}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.code, item.archived && styles.archived]}>{item.code}</Text>
-              <Text style={item.archived && styles.archived}>{item.name}{item.archived ? ' (archived)' : ''}</Text>
+        renderItem={({ item }) => {
+          const tone = chipTone(courses.findIndex((c) => c.id === item.id));
+          return (
+            <View style={styles.row}>
+              <View style={[styles.badge, { backgroundColor: item.archived ? '#ece7de' : tone.bg }]}>
+                <Text style={[styles.badgeText, { color: item.archived ? muted : tone.fg }]}>{courseMark(item.name, item.code)}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.code, { color: tone.fg }, item.archived && styles.archived]}>{item.code}</Text>
+                <Text style={[styles.name, item.archived && styles.archived]}>{item.name}{item.archived ? ' (archived)' : ''}</Text>
+              </View>
+              <Pressable onPress={() => edit(item)}><Text style={styles.link}>Edit</Text></Pressable>
+              <Pressable onPress={() => setArchived(item, !item.archived)}>
+                <Text style={styles.link}>{item.archived ? 'Restore' : 'Archive'}</Text>
+              </Pressable>
             </View>
-            <Pressable onPress={() => edit(item)}><Text style={styles.link}>Edit</Text></Pressable>
-            <Pressable onPress={() => setArchived(item, !item.archived)}>
-              <Text style={styles.link}>{item.archived ? 'Restore' : 'Archive'}</Text>
-            </Pressable>
-          </View>
-        )}
+          );
+        }}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  form: { gap: 8, marginBottom: 16 },
-  input: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 10, fontSize: 16 },
-  button: { backgroundColor: '#2563eb', borderRadius: 8, padding: 12, alignItems: 'center' },
-  buttonText: { color: '#fff', fontWeight: '600' },
-  link: { color: '#2563eb' },
+  container: { flex: 1 },
+  form: { gap: 10, marginBottom: 16, backgroundColor: card, borderRadius: 24, padding: 16, boxShadow: cardShadow },
+  input: { backgroundColor: '#f4f1ea', borderRadius: 16, padding: 14, fontSize: 16, color: ink },
+  button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
+  buttonText: { color: '#fff', fontWeight: '700' },
+  link: { color: coral, fontWeight: '700' },
   error: { color: '#b00020' },
-  empty: { color: '#666', textAlign: 'center', marginTop: 24 },
-  row: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#eee' },
-  code: { fontWeight: '700' },
-  archived: { color: '#888' },
+  empty: { color: muted, textAlign: 'center', marginTop: 24 },
+  row: {
+    flexDirection: 'row', gap: 12, alignItems: 'center',
+    backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow,
+  },
+  badge: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontWeight: '800' },
+  code: { fontWeight: '800' },
+  name: { color: ink, fontWeight: '600' },
+  archived: { color: muted },
 });

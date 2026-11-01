@@ -24,6 +24,9 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Initial project scaffold from the CS 488 starter template.
 
 ### Changed
+- Home screen uses a side rail, course chips, upcoming cards, and a profile panel. The numbers are the student's own hours, open deadlines, and completion.
+- Upcoming, Courses, Plan, Lectures, Groups, Alerts, and Profile use the same cream page, pastel chips, and coral buttons as the home screen.
+- Side-rail icons match each page: home, calendar, book, checklist, lecture, people, and bell.
 - MVP study plans are LLM-generated (ADR 0007), superseding ADR 0004 for the MVP. `CLAUDE.md` and `AI_CONTEXT.md` updated to match.
 - README, `AI_CONTEXT.md`, setup, and `.env.example` now match the locked MVP design.
 - Study plans are documented as algorithmic; the LLM is lecture summaries/quizzes only.

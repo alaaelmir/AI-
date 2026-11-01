@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { accent, card, coral, cream, ink } from '../lib/design';
 import { supabase } from '../lib/supabase';
 
 type Mode = 'login' | 'register';
@@ -38,6 +39,8 @@ export default function AuthScreen() {
 
   return (
     <View style={styles.container}>
+      <View style={styles.card}>
+      <View style={styles.logo}><Text style={styles.logoMark}>✿</Text></View>
       <Text style={styles.title}>Student Companion</Text>
       {mode === 'register' && (
         <TextInput style={styles.input} placeholder="Name" value={name} onChangeText={setName} />
@@ -72,17 +75,21 @@ export default function AuthScreen() {
           {mode === 'login' ? 'No account? Register' : 'Have an account? Log in'}
         </Text>
       </Pressable>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', padding: 24, gap: 12, backgroundColor: '#fff' },
-  title: { fontSize: 26, fontWeight: '700', textAlign: 'center', marginBottom: 12 },
-  input: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 12, fontSize: 16 },
+  container: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: cream },
+  card: { width: '100%', maxWidth: 420, backgroundColor: card, borderRadius: 28, padding: 28, gap: 12, boxShadow: '0 8px 24px rgba(28, 25, 21, 0.06)' },
+  logo: { alignSelf: 'center', width: 52, height: 52, borderRadius: 18, backgroundColor: coral, alignItems: 'center', justifyContent: 'center' },
+  logoMark: { color: '#fff', fontSize: 26 },
+  title: { fontSize: 26, fontWeight: '800', textAlign: 'center', color: ink, marginBottom: 8 },
+  input: { borderWidth: 1, borderColor: '#ece7de', borderRadius: 14, padding: 12, fontSize: 16, backgroundColor: cream },
   message: { color: '#b00020' },
-  button: { backgroundColor: '#2563eb', borderRadius: 8, padding: 14, alignItems: 'center' },
+  button: { backgroundColor: accent, borderRadius: 999, padding: 14, alignItems: 'center' },
   disabled: { opacity: 0.6 },
-  buttonText: { color: '#fff', fontWeight: '600', fontSize: 16 },
-  link: { color: '#2563eb', textAlign: 'center', marginTop: 8 },
+  buttonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  link: { color: accent, textAlign: 'center', marginTop: 8 },
 });

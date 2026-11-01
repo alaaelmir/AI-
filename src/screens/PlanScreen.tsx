@@ -2,6 +2,7 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { validateReschedule } from '../lib/reschedule';
+import { card, cardShadow, chipTone, coral, ink, muted } from '../lib/design';
 import { supabase } from '../lib/supabase';
 import { ITEM_COLUMNS, Item, StudySession as Session } from '../lib/types';
 
@@ -139,14 +140,18 @@ export default function PlanScreen() {
         <Text style={styles.label}>Exams to plan for</Text>
         <View style={styles.chips}>
           {exams.length === 0 && <Text style={styles.meta}>No upcoming exams. Add one in Upcoming.</Text>}
-          {exams.map((e) => (
-            <Pressable key={e.id} onPress={() => toggleExam(e.id)}
-              style={[styles.chip, selected.includes(e.id) && styles.chipOn]}>
-              <Text style={selected.includes(e.id) && styles.chipOnText}>
-                {e.title} · {new Date(e.due_at).toLocaleDateString()}
-              </Text>
-            </Pressable>
-          ))}
+          {exams.map((e, index) => {
+            const tone = chipTone(index);
+            const on = selected.includes(e.id);
+            return (
+              <Pressable key={e.id} onPress={() => toggleExam(e.id)}
+                style={[styles.chip, { backgroundColor: on ? tone.fg : tone.bg }]}>
+                <Text style={{ color: on ? '#fff' : ink, fontWeight: '700' }}>
+                  {e.title} · {new Date(e.due_at).toLocaleDateString()}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
         <TextInput style={styles.input} placeholder="Study hours per week" keyboardType="numeric"
           value={hours} onChangeText={setHours} />
@@ -173,10 +178,12 @@ export default function PlanScreen() {
         keyExtractor={(s) => s.id}
         ListEmptyComponent={<Text style={styles.empty}>No study sessions yet.</Text>}
         renderSectionHeader={({ section }) => <Text style={styles.day}>{section.title}</Text>}
-        renderItem={({ item }) => (
+        renderItem={({ item }) => {
+          const tone = chipTone(exams.findIndex((e) => e.id === item.exam_id));
+          return (
           <View style={styles.row}>
-            <Pressable onPress={() => toggleSession(item)}>
-              <Text style={styles.check}>{item.done ? '☑' : '☐'}</Text>
+            <Pressable onPress={() => toggleSession(item)} style={[styles.badge, { backgroundColor: item.done ? '#e5f6d8' : tone.bg }]}>
+              <Text style={{ color: item.done ? '#3d8f2f' : tone.fg, fontWeight: '800' }}>{item.done ? '✓' : '✦'}</Text>
             </Pressable>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[styles.itemTitle, item.done && styles.done]}>{item.topic}</Text>
@@ -199,35 +206,37 @@ export default function PlanScreen() {
               )}
             </View>
           </View>
-        )}
+          );
+        }}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  form: { gap: 8, marginBottom: 16 },
-  day: { fontWeight: '700', paddingTop: 12, paddingBottom: 4, backgroundColor: '#fff' },
-  link: { color: '#2563eb' },
-  moveButton: { backgroundColor: '#2563eb', borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10 },
-  label: { fontWeight: '600' },
+  container: { flex: 1 },
+  form: { gap: 10, marginBottom: 16, backgroundColor: card, borderRadius: 24, padding: 16, boxShadow: cardShadow },
+  day: { fontWeight: '800', fontSize: 16, color: ink, paddingTop: 8, paddingBottom: 8 },
+  link: { color: coral, fontWeight: '700' },
+  moveButton: { backgroundColor: coral, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12 },
+  label: { fontWeight: '800', color: ink },
   window: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  hour: { width: 60, textAlign: 'center' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { borderWidth: 1, borderColor: '#ccc', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
-  chipOn: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
-  chipOnText: { color: '#fff' },
-  input: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 10, fontSize: 16 },
-  button: { backgroundColor: '#2563eb', borderRadius: 8, padding: 12, alignItems: 'center' },
+  hour: { width: 64, textAlign: 'center' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10 },
+  input: { backgroundColor: '#f4f1ea', borderRadius: 16, padding: 14, fontSize: 16, color: ink },
+  button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
   disabled: { opacity: 0.6 },
-  secondary: { borderWidth: 1, borderColor: '#2563eb', borderRadius: 8, padding: 12, alignItems: 'center' },
-  buttonText: { color: '#fff', fontWeight: '600' },
+  secondary: { backgroundColor: '#fff4f0', borderRadius: 999, padding: 14, alignItems: 'center' },
+  buttonText: { color: '#fff', fontWeight: '700' },
   error: { color: '#b00020' },
-  empty: { color: '#666', textAlign: 'center', marginTop: 24 },
-  row: { flexDirection: 'row', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#eee' },
-  check: { fontSize: 20 },
-  itemTitle: { fontWeight: '600' },
-  done: { textDecorationLine: 'line-through', color: '#888' },
-  meta: { color: '#666' },
+  empty: { color: muted, textAlign: 'center', marginTop: 24 },
+  row: {
+    flexDirection: 'row', gap: 12, alignItems: 'flex-start',
+    backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow,
+  },
+  badge: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  itemTitle: { fontWeight: '800', color: ink },
+  done: { textDecorationLine: 'line-through', color: muted },
+  meta: { color: muted },
 });

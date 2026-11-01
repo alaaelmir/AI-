@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { card, cardShadow, coral, ink, muted } from '../lib/design';
 import { supabase } from '../lib/supabase';
 import { AppNotification } from '../lib/types';
 
-const ICON: Record<AppNotification['type'], string> = { DEADLINE: '⏰', TASK_ASSIGNED: '📌', DOCUMENT_READY: '📄' };
+const TONE: Record<AppNotification['type'], { bg: string; fg: string; mark: string }> = {
+  DEADLINE: { bg: '#ffe8df', fg: '#e25b2a', mark: '!' },
+  TASK_ASSIGNED: { bg: '#efe4ff', fg: '#7a4dff', mark: 'T' },
+  DOCUMENT_READY: { bg: '#e5f6d8', fg: '#3d8f2f', mark: 'L' },
+};
 
 export default function NotificationsScreen({ onChanged }: { onChanged: () => void }) {
   const [items, setItems] = useState<AppNotification[]>([]);
@@ -51,29 +56,38 @@ export default function NotificationsScreen({ onChanged }: { onChanged: () => vo
         data={items}
         keyExtractor={(n) => n.id}
         ListEmptyComponent={<Text style={styles.empty}>No notifications yet.</Text>}
-        renderItem={({ item }) => (
-          <Pressable style={[styles.row, item.state === 'UNREAD' && styles.unread]} onPress={() => markRead(item)}>
-            <Text style={styles.icon}>{ICON[item.type]}</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={item.state === 'UNREAD' && styles.bold}>{item.message}</Text>
-              <Text style={styles.meta}>{new Date(item.created_at).toLocaleString()}</Text>
-            </View>
-          </Pressable>
-        )}
+        renderItem={({ item }) => {
+          const tone = TONE[item.type];
+          return (
+            <Pressable style={[styles.row, item.state === 'UNREAD' && { backgroundColor: tone.bg }]} onPress={() => markRead(item)}>
+              <View style={[styles.badge, { backgroundColor: item.state === 'UNREAD' ? card : tone.bg }]}>
+                <Text style={[styles.badgeText, { color: tone.fg }]}>{tone.mark}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.message, item.state === 'UNREAD' && styles.bold]}>{item.message}</Text>
+                <Text style={styles.meta}>{new Date(item.created_at).toLocaleString()}</Text>
+              </View>
+            </Pressable>
+          );
+        }}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
-  meta: { color: '#666' },
-  link: { color: '#2563eb' },
+  container: { flex: 1 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
+  meta: { color: muted },
+  link: { color: coral, fontWeight: '700' },
   error: { color: '#b00020' },
-  empty: { color: '#666', textAlign: 'center', marginTop: 24 },
-  row: { flexDirection: 'row', gap: 10, paddingVertical: 10, paddingHorizontal: 6, borderBottomWidth: 1, borderBottomColor: '#eee' },
-  unread: { backgroundColor: '#eaf1ff' },
-  bold: { fontWeight: '700' },
-  icon: { fontSize: 18 },
+  empty: { color: muted, textAlign: 'center', marginTop: 24, backgroundColor: card, borderRadius: 18, padding: 24 },
+  row: {
+    flexDirection: 'row', gap: 12, alignItems: 'center',
+    backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow,
+  },
+  badge: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontWeight: '800' },
+  message: { color: ink, fontWeight: '600' },
+  bold: { fontWeight: '800' },
 });
