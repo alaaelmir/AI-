@@ -9,7 +9,7 @@
 > Where the built MVP differs from Lab 5, the text says so and names the ADR
 > (0007 for the stack and study plans, 0008 for lecture PDFs). §12 lists, per
 > requirement, what the code in `src/` and `supabase/` does (checked against the
-> code on 2026-11-01; the app was not run for that check).
+> code on 2026-11-02; the app was not run for that check).
 
 ## 1. Purpose and scope
 
@@ -77,7 +77,7 @@ is not built and remains the intended later replacement (FR-2.8).
 
 | ID | Requirement |
 | --- | --- |
-| FR-2.1 | A student can select upcoming exams they own and enter their availability: weekly study hours (1 to 80) and one daily study window of whole hours at least 2 hours long (default 8 to 22, local time). Optional topics (up to 500 characters). The client sends its time-zone offset. |
+| FR-2.1 | A student can select upcoming exams they own and enter their availability: weekly study hours (the app asks for 1 to 80; the server accepts above 0 up to 80) and one daily study window of whole hours at least 2 hours long (default 8 to 22, local time). Optional topics (up to 500 characters). The client sends its time-zone offset. |
 | FR-2.2 | The system generates a study plan of dated sessions (topic, start, duration) covering the selected exams before their dates. |
 | FR-2.3 | If none of the selected exams exist, are owned by the student, or are still upcoming, the system returns `NoUpcomingExams` and creates no plan. |
 | FR-2.4 | Sessions never fall outside the daily window and never end after the exam's due date. |
@@ -265,11 +265,15 @@ There is no Express API, Node worker, job queue, local-disk storage or Redis.
    the algorithmic scheduling strategy (earliest-deadline-first, balanced load,
    spaced repetition) as a replacement for the LLM planner (FR-2.8).
 
-## 12. Implementation status (checked against the code on 2026-11-01)
+## 12. Implementation status (checked against the code on 2026-11-02)
 
 Read from `src/`, `supabase/functions/`, and `supabase/migrations/0001` to
-`0008`. The app was not run for this check. Update this section whenever a
-requirement is built.
+`0008`. The app was not run for this check. "Done" means the code exists and
+matches the requirement. Only some of it is covered by automated tests: the
+validators (`validate.ts`, `validate-doc.ts`, `reschedule.ts`), the RLS and
+trigger rules (SQL tests on PGlite), dashboard maths and quiz scoring. Screen
+behaviour and the Edge Functions end to end are not tested. Update this section
+whenever a requirement is built.
 
 Key: **Done** = implemented as written; **Partial** = built with the limits
 noted; **Not built** = no code.

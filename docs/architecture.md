@@ -16,7 +16,8 @@ Three Edge Functions hold the work that must not run in the client: LLM calls,
 PDF processing, and the validated session move. Database triggers and `pg_cron`
 produce in-app notifications.
 
-Methodology: Scrum with two-week sprints (ADR 0002).
+Methodology: Scrum with two-week sprints (set in ADR 0002, whose layered
+monolith design is the post-MVP target, not this build).
 
 ## 2. Component diagram
 
@@ -51,7 +52,7 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 
 | Component | Responsibility |
 | --- | --- |
-| Expo client (`src/`) | Screens (Home, Courses, Upcoming, Plan, Lectures, Groups, Alerts, Profile, Dashboard), forms, PDF picker, quiz, polling. Reads and writes simple data through `supabase-js`. Pure helpers in `src/lib/` (dashboard, reschedule preview, quiz scoring). Never calls the LLM. |
+| Expo client (`src/`) | Screens (Home, Courses, Upcoming, Plan, Lectures (tab id `documents`), Groups, Alerts, Profile, Dashboard), forms, PDF picker, quiz, polling. Reads and writes simple data through `supabase-js`. Pure helpers in `src/lib/` (dashboard, reschedule preview, quiz scoring). Never calls the LLM. |
 | Supabase Auth | Registration, login, sessions, password hashing. No auth code in the app. |
 | Postgres + RLS | Persistence and authorization: one owner per row, membership checks for group projects. Security-definer functions for membership, `add_project_member`, notifications. |
 | `generate-plan` | Checks the caller, reads their upcoming exams and sessions, asks the LLM for sessions, validates with `_shared/validate.ts`, then swaps the plan in one transaction (`replace_study_sessions`). Also handles rebalance. |
