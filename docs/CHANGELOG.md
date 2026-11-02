@@ -10,6 +10,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ### Changed
 - README getting-started now lists prerequisites, the Supabase backend step, and the PowerShell note; `setup.sh` points at `src/.env`.
 - `Lab5.docx` references updated to `assignments/Lab5.docx`; README structure tree refreshed.
+- `assignments/Lab5.docx` annotated with 7 tracked changes marking where the built MVP differs from the Lab 5 design (BaaS decision, Scrum justification, figure captions, Strategy pattern, section 2.4).
 
 ### Fixed
 - `scripts/update-structure.sh` lists tracked files only, so local `.env`, `.expo` and `.temp` no longer leak into the README tree.
