@@ -82,7 +82,7 @@ is not built and remains the intended later replacement (FR-2.8).
 | FR-2.3 | If none of the selected exams exist, are owned by the student, or are still upcoming, the system returns `NoUpcomingExams` and creates no plan. |
 | FR-2.4 | Sessions never fall outside the daily window and never end after the exam's due date. |
 | FR-2.5 | A student can view the plan by day. |
-| FR-2.6 | A student can mark a session done, or move an unfinished session to a new time. The move is checked on the server: in the future, ends before the exam, inside the daily window, no overlap with other sessions, at most 3 hours of study that day and no more than the weekly hours that week. |
+| FR-2.6 | A student can mark a session done, or move an unfinished session to a new time. The move is checked on the server: in the future, ends before the exam, inside the daily window, no overlap with other sessions, at most 3 hours of study that day and, when the client sends its weekly hours (the Plan screen does), no more than those hours that week. |
 | FR-2.7 | A student can trigger a rebalance: the selected exams' unfinished sessions are regenerated over the time left. With nothing unfinished the system returns `NothingToRebalance`. (Should) |
 | FR-2.8 | Scheduling strategy is replaceable without changing the client or API (Could; not built, see §11). |
 | FR-2.9 | Plans are generated server-side by the `generate-plan` Edge Function through an OpenAI-compatible LLM API (Groq, `openai/gpt-oss-120b`). The client never calls the LLM and the LLM key is never in the app. |
@@ -114,11 +114,12 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | ID | Requirement |
 | --- | --- |
 | FR-4.1 | A student can create a group project (title, deadline), optionally linked to one of their courses. The creator becomes owner and first member. |
-| FR-4.2 | The owner can add members by registered email and remove them. Tasks cannot be created until the project has at least two members. Removing a member unassigns their tasks. |
+| FR-4.2 | The owner can add members by registered email and remove them. Tasks cannot be created until the project has at least two members. Removing a member unassigns their tasks. The owner cannot remove themselves. |
 | FR-4.3 | Members can create tasks (description, due date) and assign each to at most one member. |
 | FR-4.4 | The assignee or owner can update task status (`TODO`, `IN_PROGRESS`, `DONE`). |
 | FR-4.5 | The system computes project progress as `DONE` tasks / total tasks (0% if none). |
 | FR-4.6 | An assignee receives an in-app notification when another member assigns a task to them. |
+| FR-4.7 | The owner can delete a task or the whole project; deleting a project removes its members and tasks. |
 
 ### FR-5 Dashboard (Should) — MVP
 
@@ -305,7 +306,7 @@ noted; **Not built** = no code.
 | FR-3.10 | Not built | No export. |
 | FR-3.11 | Done | Deleting a document removes the row and its results. |
 | FR-3.12 | Done | Counted in `document_jobs`; `RateLimited` over 20 in 24 hours. |
-| FR-4.1 to FR-4.6 | Done | Groups and Project screens; membership RLS with 28 SQL assertions; assignment notifies the assignee. |
+| FR-4.1 to FR-4.7 | Done | Groups and Project screens (owner can delete tasks and the project); membership RLS with 28 SQL assertions; assignment notifies the assignee. |
 | FR-5.1 to FR-5.4 | Done | Dashboard: next 7 days, overdue, today's sessions, week hours, progress, assigned group tasks. |
 | FR-7.1 to FR-7.3 | Done | Alerts tab; triggers on tasks and documents; dedupe key per event. |
 

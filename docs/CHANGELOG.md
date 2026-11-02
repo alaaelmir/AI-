@@ -27,6 +27,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Initial project scaffold from the CS 488 starter template.
 
 ### Changed
+- Requirements and design re-checked against the code: FR-2.6 weekly-hours rule applies when the client sends them, FR-4.2 owner cannot remove themselves, new FR-4.7 (owner deletes tasks or the project); `architecture.md` notes `course_label` and owner-only deletes; `AI_CONTEXT.md` no longer calls group projects and notifications post-MVP.
 - `architecture.md` now has as-built mermaid diagrams for the data model (§4) and the UC-2 and UC-5 flows (§5); the Lab 5 figures stay as the post-MVP design.
 - Docs matched to the code again: `requirements.md` FR-2.1 weekly-hours wording and the §12 note on what tests cover; `architecture.md` ADR 0002 reference and the Lectures tab id.
 - `AI_CONTEXT.md`, `CLAUDE.md` and `docs/README.md` now describe the Supabase/Edge Function MVP (async work, storage, structure, guardrails, glossary) and mark the Express/worker/repository design as post-MVP.

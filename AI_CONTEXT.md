@@ -18,15 +18,15 @@
 **The AI-assisted component:** An LLM (OpenAI-compatible adapter) generates summaries and quizzes from uploaded lecture PDFs. Slow PDF extraction and LLM calls run after the request returns `202`, not in the request path (MVP: Edge Function `process-document`, ADR 0008; post-MVP: a worker). **MVP study plans are LLM-generated (ADR 0007)** by a Supabase Edge Function calling Groq; output is validated before saving. Post-MVP, a `SchedulingStrategy` may replace it (ADR 0004).
 
 **Team:** Alaa Elmir, Khadija Neji, Imen Nasr — CS 488, AI-First Software Engineering.
-**Status:** Design complete for MVP. Architecture and stack are accepted (ADRs 0002–0006). The MVP (auth, courses/exams/assignments, dashboard, study plan with rebalance, lecture PDF summary + quiz, group projects, in-app notifications) is in `src/` (Expo) and `supabase/`. Do not assume anything else is implemented.
+**Status:** Design complete for MVP. Architecture and stack are accepted (ADRs 0002–0008; 0007 and 0008 define the MVP stack). The MVP (auth, courses/exams/assignments, dashboard, study plan with rebalance, lecture PDF summary + quiz, group projects, in-app notifications) is in `src/` (Expo) and `supabase/`. Do not assume anything else is implemented.
 
 Main features:
 - Academic organization: courses, assignments, exams, deadlines.
 - Study planning from upcoming exams, topics, and weekly availability.
 - Lecture assistance: PDF upload → summary + quiz (LLM).
-- Group projects: task assignment and progress tracking (v1, after MVP).
+- Group projects: task assignment and progress tracking (built, FR-4).
 - Progress dashboard: workload, progress, upcoming deadlines.
-- In-app notifications for deadlines / task assignment / document ready (v1).
+- In-app notifications for deadlines / task assignment / document ready (built, FR-7).
 
 Docs:
 - Requirements (SRS of record): [`docs/requirements.md`](docs/requirements.md)
@@ -111,12 +111,12 @@ Architecture rules (MVP):
 - **Lecture document** — a PDF the student uploads; yields extracted text, a summary, and a quiz.
 - **Processing job** — one extraction + LLM run, tracked by `documents.status` and a `document_jobs` row (used for the rate limit). MVP: runs inside `process-document`; post-MVP: a worker.
 - **AI service adapter** — provider-neutral interface that builds prompts, calls the LLM, and validates structured output. MVP: an OpenAI-compatible `fetch` in each Edge Function; a shared adapter is post-MVP.
-- **Group project** — shared project with members and assignable tasks; progress is derived from task status (v1).
+- **Group project** — shared project with members and assignable tasks; progress is derived from task status.
 - **Repository layer** — post-MVP: data-access code that is the only path from modules to PostgreSQL. Not built; MVP uses RLS.
 - **Notification** — in-app record for deadline, task assignment, or document-ready events.
 - **ADR** — Architecture Decision Record, stored in `docs/decisions/`.
-- **MVP** — first coding increment: auth, academic items, study plans, PDF AI, dashboard. See `docs/requirements.md` §11.
+- **MVP** — what is built: auth, academic items, study plans, PDF AI, dashboard, group projects, in-app notifications. See `docs/requirements.md` §11.
 
 ---
 
-_Last updated: 2026-11-01. Review this file at the start of every work session._
+_Last updated: 2026-11-02. Review this file at the start of every work session._
