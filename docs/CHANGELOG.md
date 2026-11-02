@@ -7,6 +7,13 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 
 ## [Unreleased]
 
+### Changed
+- README getting-started now lists prerequisites, the Supabase backend step, and the PowerShell note; `setup.sh` points at `src/.env`.
+- `Lab5.docx` references updated to `assignments/Lab5.docx`; README structure tree refreshed.
+
+### Fixed
+- `scripts/update-structure.sh` lists tracked files only, so local `.env`, `.expo` and `.temp` no longer leak into the README tree.
+
 ### Added
 - `docs/architecture.md` restored (PR #18 had removed it), with the five Lab 5 `figure-*.png` images embedded in its "Lab 5 figures" section.
 - Lab 5 figures added to `docs/` as `figure-*.png`, linked from `docs/architecture.md` with the MVP differences for each; docs now say they show the post-MVP design.
