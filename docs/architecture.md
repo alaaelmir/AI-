@@ -85,7 +85,7 @@ defaulting to `auth.uid()`.
 | `quiz_attempts` | A submitted quiz | Answers, score, total. |
 | `document_jobs` | One row per processing run | Rate limit (20 per 24 h). Service role only. |
 | `profiles` | Name and email | Written by triggers on `auth.users`; visible to people sharing a project. |
-| `group_projects`, `project_members`, `tasks` | Group work | Access by membership. Members are added only through `add_project_member`. |
+| `group_projects`, `project_members`, `tasks` | Group work | Access by membership. Members are added only through `add_project_member`. `group_projects.course_label` copies the course code for display, because members cannot read the owner's courses. Only the owner can delete a task or the project. |
 | `notifications` | In-app notifications | Types `DEADLINE`, `TASK_ASSIGNED`, `DOCUMENT_READY`. Unique `dedupe_key` per user. |
 
 ```mermaid
