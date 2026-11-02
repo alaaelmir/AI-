@@ -27,6 +27,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Initial project scaffold from the CS 488 starter template.
 
 ### Changed
+- `architecture.md` now has as-built mermaid diagrams for the data model (§4) and the UC-2 and UC-5 flows (§5); the Lab 5 figures stay as the post-MVP design.
 - Docs matched to the code again: `requirements.md` FR-2.1 weekly-hours wording and the §12 note on what tests cover; `architecture.md` ADR 0002 reference and the Lectures tab id.
 - `AI_CONTEXT.md`, `CLAUDE.md` and `docs/README.md` now describe the Supabase/Edge Function MVP (async work, storage, structure, guardrails, glossary) and mark the Express/worker/repository design as post-MVP.
 - Home screen uses a side rail, course chips, upcoming cards, and a profile panel. The numbers are the student's own hours, open deadlines, and completion.
