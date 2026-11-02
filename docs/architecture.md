@@ -88,6 +88,24 @@ defaulting to `auth.uid()`.
 | `group_projects`, `project_members`, `tasks` | Group work | Access by membership. Members are added only through `add_project_member`. |
 | `notifications` | In-app notifications | Types `DEADLINE`, `TASK_ASSIGNED`, `DOCUMENT_READY`. Unique `dedupe_key` per user. |
 
+```mermaid
+erDiagram
+    AUTH_USERS ||--o| PROFILES : "has"
+    AUTH_USERS ||--o{ COURSES : "owns"
+    COURSES ||--o{ ITEMS : "has exams and assignments"
+    ITEMS ||--o{ STUDY_SESSIONS : "exam has sessions"
+    COURSES ||--o{ DOCUMENTS : "has lecture PDFs"
+    DOCUMENTS ||--o{ QUIZ_ATTEMPTS : "is taken as"
+    DOCUMENTS ||--o{ DOCUMENT_JOBS : "is processed by"
+    AUTH_USERS ||--o{ GROUP_PROJECTS : "owns"
+    COURSES |o--o{ GROUP_PROJECTS : "optional link"
+    GROUP_PROJECTS ||--o{ PROJECT_MEMBERS : "has"
+    GROUP_PROJECTS ||--o{ TASKS : "has"
+    AUTH_USERS ||--o{ PROJECT_MEMBERS : "is"
+    AUTH_USERS |o--o{ TASKS : "assigned to"
+    AUTH_USERS ||--o{ NOTIFICATIONS : "receives"
+```
+
 Differences from the Lab 5 class diagrams ([2a](figure-2a-class-academic.png), [2b](figure-2b-class-lectures-groups.png)): no `AcademicItem` hierarchy, no
 `StudyPlan`, `Summary`, `Quiz` or `Question` tables (summary and quiz are
 columns on `documents`), no `ProcessingJob` (state is on `documents` and
@@ -111,6 +129,34 @@ columns on `documents`), no `ProcessingJob` (state is on `documents` and
    `PlanChanged` (409) if they changed meanwhile.
 7. The function returns the sessions; the client shows them by day.
 
+```mermaid
+sequenceDiagram
+    actor S as Student
+    participant C as Expo client
+    participant G as generate-plan
+    participant DB as Postgres (RLS)
+    participant L as LLM API
+    S->>C: pick exams, weekly hours, window
+    C->>G: invoke (user JWT)
+    G->>DB: load upcoming exams and booked sessions
+    alt no upcoming exams
+        G-->>C: NoUpcomingExams (422)
+    else exams found
+        loop up to 2 attempts
+            G->>L: prompt with exams and limits
+            L-->>G: JSON sessions
+            G->>G: validate.ts (reject, never repair)
+        end
+        alt a plan passed
+            G->>DB: replace_study_sessions (one transaction)
+            G-->>C: 200 sessions (PlanChanged 409 if sessions changed)
+        else all attempts failed
+            G-->>C: PlanGenerationFailed (502)
+        end
+    end
+    C-->>S: plan shown by day
+```
+
 Rebalance is the same call with `rebalance: true`. Moving one session goes
 through `reschedule-session`.
 
@@ -133,6 +179,36 @@ through `reschedule-session`.
    and quiz. A `PROCESSING` row older than 5 minutes is shown as failed and can
    be retried.
 7. The student takes the quiz; the attempt is stored in `quiz_attempts`.
+
+```mermaid
+sequenceDiagram
+    actor S as Student
+    participant C as Expo client
+    participant St as Storage (lectures)
+    participant P as process-document
+    participant DB as Postgres
+    participant L as LLM API
+    S->>C: pick PDF and course
+    C->>St: upload file
+    C->>DB: insert document (PROCESSING)
+    C->>P: invoke (user JWT)
+    P->>DB: check owner, 20/day limit, claim row
+    P-->>C: 202 document_id
+    Note over P: background work after the response
+    P->>St: download, check %PDF-, 10 MB, 40 pages
+    P->>P: extract text (unpdf)
+    loop up to 3 attempts, back-off 1 s then 3 s
+        P->>L: summary and 5 questions
+        L-->>P: JSON
+        P->>P: validate-doc.ts
+    end
+    P->>DB: status READY or FAILED
+    Note over DB: trigger writes DOCUMENT_READY notification
+    C->>DB: poll until READY or FAILED
+    C-->>S: summary and quiz
+    S->>C: submit answers
+    C->>DB: insert quiz_attempts
+```
 
 ## 6. The AI-assisted components
 
@@ -191,7 +267,8 @@ notification scheduler. It remains the target if the MVP outgrows Supabase.
 
 The figures below are the Lab 5 exports (source: `Lab5.docx` at the repo root).
 They describe the post-MVP design, not this build. Where a figure disagrees
-with this document, this document wins. The as-built diagram is §2.
+with this document, this document wins. The as-built diagrams are the mermaid
+diagrams in §2 (components), §4 (data model) and §5 (the two flows).
 
 | Figure | Shows | Where the MVP differs |
 | --- | --- | --- |
