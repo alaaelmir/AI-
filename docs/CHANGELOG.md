@@ -16,6 +16,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - `scripts/update-structure.sh` lists tracked files only, so local `.env`, `.expo` and `.temp` no longer leak into the README tree.
 
 ### Added
+- `assignments/Lab3-Requirements.docx`: Lab 3 for this project (stakeholders, role-played elicitation log, 32 classified requirements, final "shall" statements, use case diagram with 2 detailed use cases, self-review log, draft SRS with Sections 4 and 5).
 - `docs/architecture.md` restored (PR #18 had removed it), with the five Lab 5 `figure-*.png` images embedded in its "Lab 5 figures" section.
 - Lab 5 figures added to `docs/` as `figure-*.png`, linked from `docs/architecture.md` with the MVP differences for each; docs now say they show the post-MVP design.
 - `docs/architecture.md` rewritten for the built MVP (it had been deleted): component diagram, responsibilities, tables, UC-2 and UC-5 flows as built, Edge Function interface, and a table of every difference from the Lab 5 design.
