@@ -48,25 +48,31 @@ See [docs/decisions/](docs/decisions/) for why.
 
 ## Getting started
 
+**You need:** Git, Node.js 24, and a Supabase project (free tier is fine). The app
+cannot log in or load data without one. A Groq API key is only needed for study
+plans and lecture summaries.
+
 ```bash
 # 1. Clone and enter the repo
 git clone <your-repo-url>
 cd <repo>
 
-# 2. One-time setup (installs git hooks, etc.)
-./scripts/setup.sh
+# 2. One-time setup (installs git hooks)
+./scripts/setup.sh           # Git Bash / WSL. PowerShell: bash ./scripts/setup.sh
 
 # 3. Install and run the app
 cd src && npm install
-cp ../.env.example .env      # fill in your Supabase URL and anon key
-npx expo start --web
+cp ../.env.example .env      # fill in EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY
+npx expo start --web         # http://localhost:8081
 
-# 4. Tests
+# 4. Tests (from src/)
 npm test
 ```
 
-Backend setup (migrations, secrets, Edge Functions) and a smoke-test checklist:
-[docs/setup.md](docs/setup.md).
+**Backend (once per Supabase project):** apply the migrations with `supabase db push`,
+set the `LLM_*` secrets, and deploy the three Edge Functions (`generate-plan`,
+`process-document`, `reschedule-session`). Exact commands, a smoke-test checklist,
+and troubleshooting: [docs/setup.md](docs/setup.md).
 
 ## Project structure
 
@@ -94,10 +100,9 @@ AI_CONTEXT.md
 CLAUDE.md
 CONTRIBUTING.md
 LICENSE
-Lab5.docx
-Project
-Project/project-starter-template
 README.md
+assignments
+assignments/Lab5.docx
 docs
 docs/CHANGELOG.md
 docs/README.md
@@ -123,7 +128,6 @@ src/assets
 src/components
 src/index.ts
 src/lib
-src/node_modules
 src/package-lock.json
 src/package.json
 src/screens

@@ -265,7 +265,7 @@ notification scheduler. It remains the target if the MVP outgrows Supabase.
 
 ### Lab 5 figures
 
-The figures below are the Lab 5 exports (source: `Lab5.docx` at the repo root).
+The figures below are the Lab 5 exports (source: `assignments/Lab5.docx`).
 They describe the post-MVP design, not this build. Where a figure disagrees
 with this document, this document wins. The as-built diagrams are the mermaid
 diagrams in §2 (components), §4 (data model) and §5 (the two flows).

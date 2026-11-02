@@ -20,13 +20,13 @@ fi
 chmod +x scripts/*.sh 2>/dev/null || true
 
 # 3. Remind about environment file.
-if [ ! -f .env ] && [ -f .env.example ]; then
-  echo "    (!) No .env found. Run: cp .env.example .env   then fill it in."
+if [ ! -f src/.env ] && [ -f .env.example ]; then
+  echo "    (!) No src/.env found. Run: cp .env.example src/.env   then fill it in."
 fi
 
 echo "==> Done."
 echo
 echo "Next steps:"
-echo "  1. cp .env.example .env   (and fill in values)"
-echo "  2. install dependencies   (see docs/setup.md)"
-echo "  3. fill in AI_CONTEXT.md   (so your AI tools understand the project)"
+echo "  1. cp .env.example src/.env   (and fill in values)"
+echo "  2. cd src && npm install && npx expo start --web"
+echo "  3. backend setup: see docs/setup.md"
