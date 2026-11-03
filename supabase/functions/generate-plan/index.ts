@@ -3,6 +3,7 @@
 // validates the output, then replaces the caller's unfinished sessions for those exams.
 // With rebalance, the same unfinished work is redistributed over the time left (FR-2.7).
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { parseModelPlan } from '../_shared/plan-json.ts';
 import { MIN_OWED_RATIO, validatePlan, type Exam } from '../_shared/validate.ts';
 
 const cors = {
@@ -110,7 +111,11 @@ Deno.serve(async (req) => {
   ].join('\n');
 
   let sessions = null;
+  let reason = 'response was not JSON';
   for (let attempt = 0; attempt < ATTEMPTS && !sessions; attempt++) {
+    const attemptPrompt = attempt === 0
+      ? prompt
+      : `${prompt}\nYour previous answer was rejected: ${reason}. Return a corrected JSON object.`;
     try {
       const res = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
         method: 'POST',
@@ -118,18 +123,29 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           model,
           temperature: 0.2,
+          max_completion_tokens: 4096,
+          // This model spends tokens on reasoning. Keep that short so the JSON fits.
+          reasoning_effort: 'low',
+          include_reasoning: false,
           response_format: { type: 'json_object' },
           messages: [
-            { role: 'system', content: 'You are a study planner. Output valid JSON only.' },
-            { role: 'user', content: prompt },
+            { role: 'user', content: `You are a study planner. Output valid JSON only.\n${attemptPrompt}` },
           ],
         }),
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(45_000),
       });
-      if (!res.ok) continue;
+      if (!res.ok) {
+        reason = `the AI service returned ${res.status}`;
+        continue;
+      }
       const content = (await res.json())?.choices?.[0]?.message?.content;
+      const parsed = parseModelPlan(content);
+      if (!parsed) {
+        reason = 'response was not JSON';
+        continue;
+      }
       const result = validatePlan(
-        JSON.parse(content),
+        parsed,
         exams as Exam[],
         { weeklyHours, tzOffsetMinutes: tz, dayStartHour: dayStart, dayEndHour: dayEnd, maxDayMinutes },
         new Date(),
@@ -137,11 +153,12 @@ Deno.serve(async (req) => {
         owedMinutes,
       );
       if (result.ok) sessions = result.sessions;
+      else reason = result.error;
     } catch {
-      // timeout, network error, or non-JSON output: retry, then fail below.
+      reason = 'the AI service did not respond';
     }
   }
-  if (!sessions) return json({ error: 'PlanGenerationFailed' }, 502);
+  if (!sessions) return json({ error: 'PlanGenerationFailed', reason }, 502);
 
   // Replace only unfinished sessions; finished ones stay as history. One transaction: it either
   // swaps the plan or changes nothing, and refuses ('PlanChanged') if the unfinished sessions are

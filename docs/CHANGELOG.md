@@ -35,6 +35,9 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - ADRs 0002–0006 (monolith, stack, algorithmic study plans, jobs/storage/notifications, LLM adapter).
 - Initial project scaffold from the CS 488 starter template.
 
+### Fixed
+- Study plan generation gives the model a longer reply and a second try that includes the validation error. The Plan screen shows that reason when generation still fails.
+
 ### Changed
 - Requirements and design re-checked against the code: FR-2.6 weekly-hours rule applies when the client sends them, FR-4.2 owner cannot remove themselves, new FR-4.7 (owner deletes tasks or the project); `architecture.md` notes `course_label` and owner-only deletes; `AI_CONTEXT.md` no longer calls group projects and notifications post-MVP.
 - `architecture.md` now has as-built mermaid diagrams for the data model (§4) and the UC-2 and UC-5 flows (§5); the Lab 5 figures stay as the post-MVP design.
