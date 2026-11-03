@@ -68,10 +68,14 @@ export default function PlanScreen() {
     });
     if (fnError) {
       let code = fnError.message;
+      let reason = '';
       if (fnError instanceof FunctionsHttpError) {
-        code = (await fnError.context.json().catch(() => null))?.error ?? code;
+        const body = await fnError.context.json().catch(() => null);
+        code = body?.error ?? code;
+        if (typeof body?.reason === 'string') reason = body.reason;
       }
-      setError(MESSAGES[code] ?? code);
+      const text = MESSAGES[code] ?? code;
+      setError(reason ? `${text} (${reason})` : text);
     } else {
       await load();
     }

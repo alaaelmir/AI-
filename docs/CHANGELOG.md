@@ -23,6 +23,9 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - ADRs 0002–0006 (monolith, stack, algorithmic study plans, jobs/storage/notifications, LLM adapter).
 - Initial project scaffold from the CS 488 starter template.
 
+### Fixed
+- Study plan generation gives the model a longer reply and a second try that includes the validation error. The Plan screen shows that reason when generation still fails.
+
 ### Changed
 - Home screen uses a side rail, course chips, upcoming cards, and a profile panel. The numbers are the student's own hours, open deadlines, and completion.
 - Upcoming, Courses, Plan, Lectures, Groups, Alerts, and Profile use the same cream page, pastel chips, and coral buttons as the home screen.
