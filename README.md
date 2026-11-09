@@ -102,7 +102,9 @@ CONTRIBUTING.md
 LICENSE
 README.md
 assignments
+assignments/Lab3-Requirements.docx
 assignments/Lab5.docx
+assignments/~$b3-Requirements.docx
 docs
 docs/CHANGELOG.md
 docs/README.md
