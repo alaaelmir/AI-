@@ -35,7 +35,9 @@ supabase functions deploy reschedule-session
 - `pg_cron` must be enabled (Dashboard > Database > Extensions) before migration `0007`.
 - If you ran older migrations by hand in the SQL editor, mark them applied first:
   `supabase migration repair --status applied 0001 0002` (list the ones you ran).
-- Optional demo data: paste `supabase/seed.sql` in the SQL editor after registering an account.
+- Optional demo data: set `v_email` (your account) and `v_email2` (a teammate's account) at the top of
+  `supabase/seed.sql`, then paste it in the SQL editor. Both accounts must be registered first. Re-run it
+  on the morning of a demo so the dates are fresh.
 - Check for drift any time: `./scripts/check-deploy.sh`. Redeploy a function whenever its code
   or the `_shared/` files it imports change; a stale function keeps running the old code.
 
