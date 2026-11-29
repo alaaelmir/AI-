@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { activitySlices, chipTone, conicGradient, courseMark, firstName, greetingFor, initials } from './design.ts';
+import { chipTone, courseMark, firstName, greetingFor, initials } from './design.ts';
 import { buildDashboard } from './dashboard.ts';
+import { dayKey, groupByDay, monthGrid, shiftMonth } from './calendar.ts';
 import { validateReschedule } from './reschedule.ts';
 import type { Item, StudySession } from './types.ts';
 
@@ -120,14 +121,6 @@ test('greeting and name follow the clock and the profile', () => {
   assert.equal(chipTone(0).bg, chipTone(5).bg);
 });
 
-test('activity ring uses real deadline counts', () => {
-  const slices = activitySlices({ done: 1, dueSoon: 1, overdue: 0, later: 2 });
-  assert.equal(slices.length, 3);
-  assert.equal(slices.reduce((sum, slice) => sum + slice.pct, 0), 100);
-  assert.match(conicGradient(slices), /^conic-gradient\(#7dce6a 0% 25%/);
-  assert.deepEqual(activitySlices({ done: 0, dueSoon: 0, overdue: 0, later: 0 }), [{ color: '#e6e2da', pct: 100 }]);
-});
-
 test('displayName falls back to email; memberError maps known codes', () => {
   assert.equal(displayName({ name: ' Sam ', email: 's@x.io' }), ' Sam '.trim());
   assert.equal(displayName({ name: '  ', email: 's@x.io' }), 's@x.io');
@@ -135,4 +128,29 @@ test('displayName falls back to email; memberError maps known codes', () => {
   assert.match(memberError('UserNotFound'), /No registered user/);
   assert.match(memberError('NotOwner'), /Only the project owner/);
   assert.equal(memberError('boom'), 'boom');
+});
+
+test('monthGrid starts Monday and holds the whole month', () => {
+  const nov = monthGrid(2026, 10); // Nov 2026 starts on a Sunday
+  assert.equal(nov.length, 42);
+  assert.equal(nov.slice(0, 6).every((c) => c === null), true);
+  assert.equal(nov[6]?.getDate(), 1);
+  assert.equal(nov.filter(Boolean).length, 30);
+  assert.equal(monthGrid(2028, 1).filter(Boolean).length, 29); // leap February
+});
+
+test('groupByDay buckets by local day and sorts by time', () => {
+  const late = new Date(2026, 10, 25, 23, 59).toISOString();
+  const early = new Date(2026, 10, 25, 8, 0).toISOString();
+  const next = new Date(2026, 10, 26, 0, 1).toISOString();
+  const e = (key: string, at: string) => ({ key, kind: 'exam' as const, title: key, detail: '', at, done: false });
+  const map = groupByDay([e('late', late), e('next', next), e('early', early)]);
+  assert.deepEqual(map.get('2026-11-25')?.map((x) => x.key), ['early', 'late']);
+  assert.deepEqual(map.get('2026-11-26')?.map((x) => x.key), ['next']);
+  assert.equal(dayKey(new Date(2026, 0, 5)), '2026-01-05');
+});
+
+test('shiftMonth wraps across years', () => {
+  assert.deepEqual(shiftMonth(2026, 11, 1), { year: 2027, month: 0 });
+  assert.deepEqual(shiftMonth(2026, 0, -1), { year: 2025, month: 11 });
 });

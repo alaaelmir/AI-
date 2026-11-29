@@ -16,8 +16,6 @@ export const CHIP_TONES = [
   { bg: '#e5f0ff', fg: '#3a6fd8' },
 ];
 
-export const COURSE_WASHES = ['#e7f6c8', '#d7f3ea', '#efe4ff', '#ffe8df', '#e5f0ff'];
-
 export function greetingFor(date: Date): string {
   const hour = date.getHours();
   if (hour < 12) return 'Good Morning';
@@ -50,37 +48,4 @@ export function chipTone(index: number): { bg: string; fg: string } {
 export function courseMark(name: string, code = ''): string {
   const cleaned = name.replace(/\s*\[demo\]\s*$/i, '').trim();
   return (cleaned[0] ?? code[0] ?? '?').toUpperCase();
-}
-
-export function courseWash(index: number): string {
-  const i = ((index % COURSE_WASHES.length) + COURSE_WASHES.length) % COURSE_WASHES.length;
-  return COURSE_WASHES[i];
-}
-
-export type Slice = { color: string; pct: number };
-
-const SLICE_COLORS = {
-  done: '#7dce6a',
-  dueSoon: '#f0b429',
-  overdue: '#f08a4b',
-  later: '#5b8def',
-} as const;
-
-export function activitySlices(counts: { done: number; dueSoon: number; overdue: number; later: number }): Slice[] {
-  const entries = (Object.keys(SLICE_COLORS) as (keyof typeof SLICE_COLORS)[])
-    .map((key) => ({ color: SLICE_COLORS[key], n: Math.max(0, counts[key]) }))
-    .filter((part) => part.n > 0);
-  const total = entries.reduce((sum, part) => sum + part.n, 0);
-  if (total === 0) return [{ color: '#e6e2da', pct: 100 }];
-  return entries.map((part) => ({ color: part.color, pct: (part.n / total) * 100 }));
-}
-
-export function conicGradient(slices: Slice[]): string {
-  let cursor = 0;
-  const stops = slices.map((slice) => {
-    const start = cursor;
-    cursor += slice.pct;
-    return `${slice.color} ${start}% ${cursor}%`;
-  });
-  return `conic-gradient(${stops.join(', ')})`;
 }

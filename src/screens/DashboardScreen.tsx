@@ -1,14 +1,21 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { CalendarEntry, dayKey, groupByDay, monthGrid, shiftMonth } from '../lib/calendar';
 import { buildDashboard } from '../lib/dashboard';
-import {
-  CHIP_TONES, activitySlices, card, conicGradient, coral, courseWash, cream, firstName, greetingFor, initials, ink, muted,
-} from '../lib/design';
+import { accent, card, cardShadow, CHIP_TONES, coral, cream, firstName, greetingFor, ink, line, muted } from '../lib/design';
 import { daysLeft } from '../lib/dates';
 import { supabase } from '../lib/supabase';
-import { Course, ITEM_COLUMNS, Item, StudySession, TASK_COLUMNS, Task } from '../lib/types';
+import { COURSE_COLUMNS, Course, ITEM_COLUMNS, Item, StudySession, TASK_COLUMNS, Task } from '../lib/types';
 
 type OpenTab = 'upcoming' | 'plan' | 'profile' | 'groups';
+
+const KIND: Record<CalendarEntry['kind'], { color: string; label: string; dest: OpenTab }> = {
+  exam: { color: coral, label: 'Exam', dest: 'upcoming' },
+  assignment: { color: '#3d8f2f', label: 'Assignment', dest: 'upcoming' },
+  session: { color: accent, label: 'Study', dest: 'plan' },
+  task: { color: '#1f8f86', label: 'Group task', dest: 'groups' },
+};
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export default function DashboardScreen({ name, email, onOpen }: {
   name: string;
@@ -16,21 +23,24 @@ export default function DashboardScreen({ name, email, onOpen }: {
   onOpen: (tab: OpenTab) => void;
 }) {
   const { width } = useWindowDimensions();
-  const wide = width >= 1280;
+  const wide = width >= 1100;
   const [items, setItems] = useState<Item[]>([]);
   const [sessions, setSessions] = useState<StudySession[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [myTasks, setMyTasks] = useState<(Task & { project_title: string })[]>([]);
-  const [courseId, setCourseId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const today = new Date();
+  const [view, setView] = useState({ year: today.getFullYear(), month: today.getMonth() });
+  const [hoverDay, setHoverDay] = useState<string | null>(null);
+  const [pickedDay, setPickedDay] = useState(dayKey(today));
 
   const load = useCallback(async () => {
     const { data: auth } = await supabase.auth.getUser();
     const [i, s, c, g] = await Promise.all([
       supabase.from('items').select(ITEM_COLUMNS),
       supabase.from('study_sessions').select('id, exam_id, topic, starts_at, duration_minutes, done'),
-      supabase.from('courses').select('id, code, name, archived'),
+      supabase.from('courses').select(COURSE_COLUMNS),
       supabase.from('tasks').select(`${TASK_COLUMNS}, group_projects(title)`)
         .eq('assignee_id', auth.user?.id ?? '').neq('status', 'DONE').order('due_at'),
     ]);
@@ -50,342 +60,257 @@ export default function DashboardScreen({ name, email, onOpen }: {
 
   useEffect(() => { load(); }, [load]);
 
-  const liveCourses = courses.filter((c) => !c.archived);
-  const visibleItems = courseId ? items.filter((item) => item.course_id === courseId) : items;
-  const visibleSessions = courseId
-    ? sessions.filter((session) => visibleItems.some((item) => item.id === session.exam_id))
-    : sessions;
-  const dash = buildDashboard(visibleItems, visibleSessions);
-  const codeOf = (id: string) => courses.find((c) => c.id === id)?.code ?? '';
-  const washOf = (id: string) => courseWash(liveCourses.findIndex((c) => c.id === id));
+  const byDay = useMemo(() => {
+    const codeOf = (id: string) => courses.find((c) => c.id === id)?.code ?? '';
+    const examOf = new Map(items.map((i) => [i.id, i]));
+    const entries: CalendarEntry[] = [
+      ...items.map((i) => ({
+        key: i.id, kind: i.type, title: i.title, detail: codeOf(i.course_id), at: i.due_at, done: i.done,
+      })),
+      ...sessions.map((s) => ({
+        key: s.id, kind: 'session' as const, title: s.topic,
+        detail: `${examOf.get(s.exam_id)?.title ?? 'Exam'} · ${s.duration_minutes} min`, at: s.starts_at, done: s.done,
+      })),
+      ...myTasks.map((t) => ({
+        key: t.id, kind: 'task' as const, title: t.description, detail: t.project_title, at: t.due_at, done: false,
+      })),
+    ];
+    return groupByDay(entries);
+  }, [items, sessions, myTasks, courses]);
 
   if (error) return <Text style={styles.error}>{error}</Text>;
   if (!ready) return <Text style={styles.loading}>Loading your week…</Text>;
 
-  const upcoming = upcomingCards(visibleItems, visibleSessions);
-  const progress = visibleItems
-    .filter((item) => !item.done)
+  const dash = buildDashboard(items, sessions);
+  const shownDay = hoverDay ?? pickedDay;
+  const shownEntries = byDay.get(shownDay) ?? [];
+  const next = items
+    .filter((i) => !i.done)
     .sort((a, b) => a.due_at.localeCompare(b.due_at))
     .slice(0, 5);
-  const total = dash.doneCount + dash.openCount;
-  const pct = total === 0 ? 0 : Math.round((dash.doneCount / total) * 100);
-  const later = Math.max(0, dash.openCount - dash.overdue.length - dash.dueSoon.length);
-  const slices = activitySlices({
-    done: dash.doneCount,
-    dueSoon: dash.dueSoon.length,
-    overdue: dash.overdue.length,
-    later,
-  });
-  const openSessions = visibleSessions.filter((session) => !session.done).length;
+  const cells = monthGrid(view.year, view.month);
+  const monthTitle = new Date(view.year, view.month, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  const todayKey = dayKey(today);
+  const studyHours = Math.round(dash.weekSessionHours * 10) / 10;
+  const totalItems = dash.doneCount + dash.openCount;
+  const progressPct = totalItems === 0 ? 0 : Math.round((dash.doneCount / totalItems) * 100);
 
   return (
-    <ScrollView style={styles.body} contentContainerStyle={[styles.page, wide && styles.bodyRow]}>
-      <View style={styles.mainCol}>
-        <View style={styles.header}>
-          <Text style={styles.greeting}>{greetingFor(new Date())}, {firstName(name, email)}{'\u00A0'}👋</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Ask AI" style={styles.ask} onPress={() => onOpen('plan')}>
-            <Text style={styles.askText}>✦  Ask AI</Text>
-          </Pressable>
-        </View>
+    <ScrollView style={styles.body} contentContainerStyle={styles.page}>
+      <View>
+        <Text style={styles.greeting}>{greetingFor(today)}, {firstName(name, email)}</Text>
+        <Text style={styles.meta}>{today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
+      </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          <Pressable accessibilityRole="button" accessibilityLabel="All courses" onPress={() => setCourseId(null)}
-            style={[styles.chip, !courseId && styles.chipOn]}>
-            <Text style={[styles.chipText, !courseId && styles.chipTextOn]}>All courses</Text>
-          </Pressable>
-          {liveCourses.map((course, index) => {
-            const tone = CHIP_TONES[index % CHIP_TONES.length];
-            const on = courseId === course.id;
-            return (
-              <Pressable key={course.id} accessibilityRole="button" accessibilityLabel={course.code}
-                onPress={() => setCourseId(course.id)}
-                style={[styles.chip, { backgroundColor: on ? tone.fg : tone.bg }]}>
-                <Text style={[styles.chipMark, { color: on ? '#fff' : tone.fg }]}>{courseMark(course)}</Text>
-                <Text style={[styles.chipText, { color: on ? '#fff' : ink }]}>{course.code}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+      <View style={styles.statRow}>
+        <StatCard tone={CHIP_TONES[2]} icon="due" value={String(dash.dueSoon.length)} label="Due this week" onPress={() => onOpen('upcoming')} />
+        <StatCard tone={CHIP_TONES[0]} icon="late" value={String(dash.overdue.length)} label="Overdue" onPress={() => onOpen('upcoming')} />
+        <StatCard tone={CHIP_TONES[1]} icon="clock" value={`${studyHours}h`} label="Study planned this week" onPress={() => onOpen('plan')} />
+        <StatCard tone={CHIP_TONES[4]} icon="bars" value={`${progressPct}%`} label="Overall progress" onPress={() => onOpen('upcoming')} />
+      </View>
 
-        <View style={styles.sectionHead}>
-          <Text style={styles.section}>Your upcoming work</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="View all upcoming" onPress={() => onOpen('upcoming')}>
-            <Text style={styles.viewAll}>View all</Text>
-          </Pressable>
-        </View>
-        {upcoming.length === 0 ? (
-          <View style={styles.emptyCard}><Text style={styles.meta}>Nothing coming up. Add a deadline to see it here.</Text></View>
-        ) : (
-          <View style={styles.cards}>
-            {upcoming.map((entry) => (
-              <View key={entry.key} style={styles.classCard}>
-                <View style={[styles.wash, { backgroundColor: washOf(entry.courseId) }]}>
-                  <Text style={styles.washTime}>{entry.when}</Text>
-                </View>
-                <Text style={styles.courseLabel}>{codeOf(entry.courseId)}</Text>
-                <Text style={styles.classTitle}>{entry.title}</Text>
-                <View style={styles.cardFoot}>
-                  <Text style={styles.meta}>{entry.detail}</Text>
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Open ${entry.title}`} style={styles.start} onPress={() => onOpen(entry.dest)}>
-                    <Text style={styles.startText}>Start</Text>
-                  </Pressable>
-                </View>
+      <View style={[styles.split, wide && styles.splitRow]}>
+        <View style={[styles.panel, wide && { flex: 3 }]}>
+          <View style={styles.calHead}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Previous month" style={styles.arrow}
+              onPress={() => setView(shiftMonth(view.year, view.month, -1))}>
+              <Text style={styles.arrowText}>‹</Text>
+            </Pressable>
+            <Text style={styles.calTitle}>{monthTitle}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Next month" style={styles.arrow}
+              onPress={() => setView(shiftMonth(view.year, view.month, 1))}>
+              <Text style={styles.arrowText}>›</Text>
+            </Pressable>
+          </View>
+          <View style={styles.grid}>
+            {WEEKDAYS.map((d) => <Text key={d} style={styles.weekday}>{d}</Text>)}
+            {cells.map((date, index) => {
+              if (!date) return <View key={`blank-${index}`} style={styles.cell} />;
+              const k = dayKey(date);
+              const entries = byDay.get(k) ?? [];
+              const kinds = [...new Set(entries.filter((e) => !e.done).map((e) => e.kind))];
+              const isToday = k === todayKey;
+              const isShown = k === shownDay;
+              return (
+                <Pressable
+                  key={k}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${date.toDateString()}, ${entries.length} item(s)`}
+                  onHoverIn={() => setHoverDay(k)}
+                  onHoverOut={() => setHoverDay(null)}
+                  onPress={() => setPickedDay(k)}
+                  style={[styles.cell, isShown && styles.cellShown]}
+                >
+                  <View style={[styles.dayNum, isToday && styles.today]}>
+                    <Text style={[styles.dayText, isToday && styles.todayText]}>{date.getDate()}</Text>
+                  </View>
+                  <View style={styles.dots}>
+                    {kinds.map((kind) => <View key={kind} style={[styles.dot, { backgroundColor: KIND[kind].color }]} />)}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+          <View style={styles.legend}>
+            {(Object.keys(KIND) as CalendarEntry['kind'][]).map((kind) => (
+              <View key={kind} style={styles.legendItem}>
+                <View style={[styles.dot, { backgroundColor: KIND[kind].color }]} />
+                <Text style={styles.small}>{KIND[kind].label}</Text>
               </View>
             ))}
           </View>
-        )}
+        </View>
 
+        <View style={[styles.side, wide && { flex: 2 }]}>
+        <View style={styles.panel}>
+          <Text style={styles.section}>
+            {new Date(`${shownDay}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
+          </Text>
+          {shownEntries.length === 0 ? (
+            <Text style={styles.meta}>Nothing planned. Hover or tap a day with dots to see its work.</Text>
+          ) : (
+            shownEntries.map((e) => (
+              <Pressable key={e.key} accessibilityRole="button" onPress={() => onOpen(KIND[e.kind].dest)} style={styles.entry}>
+                <View style={[styles.bar, { backgroundColor: KIND[e.kind].color }]} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.entryTitle, e.done && styles.done]} numberOfLines={1}>{e.title}</Text>
+                  <Text style={styles.small} numberOfLines={1}>
+                    {KIND[e.kind].label}
+                    {e.kind === 'session' ? ` · ${new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
+                    {e.detail ? ` · ${e.detail}` : ''}
+                  </Text>
+                </View>
+              </Pressable>
+            ))
+          )}
+        </View>
+
+        <View style={styles.panel}>
         <View style={styles.sectionHead}>
-          <Text style={styles.section}>In progress</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="View all deadlines" onPress={() => onOpen('upcoming')}>
-            <Text style={styles.viewAll}>View all</Text>
+          <Text style={styles.section}>Next up</Text>
+          <Pressable accessibilityRole="button" onPress={() => onOpen('upcoming')}>
+            <Text style={styles.link}>View all</Text>
           </Pressable>
         </View>
-        {progress.length === 0 && <Text style={styles.meta}>No open deadlines.</Text>}
-        {progress.map((item) => {
-          const tone = CHIP_TONES[Math.max(0, liveCourses.findIndex((c) => c.id === item.course_id)) % CHIP_TONES.length];
-          const percent = itemProgress(item);
+        {next.length === 0 && <Text style={styles.meta}>No open deadlines.</Text>}
+        {next.map((item) => {
           const left = daysLeft(item.due_at);
           return (
-            <View key={item.id} style={styles.row}>
-              <View style={[styles.rowIcon, { backgroundColor: tone.bg }]}>
-                <Text style={{ color: tone.fg, fontWeight: '700' }}>{courseMark(courses.find((c) => c.id === item.course_id))}</Text>
+            <View key={item.id} style={styles.nextRow}>
+              <View style={[styles.dot, { backgroundColor: KIND[item.type].color }]} />
+              <Text style={styles.entryTitle} numberOfLines={1}>{item.title}</Text>
+              <View style={[styles.pill, { backgroundColor: (left < 0 ? CHIP_TONES[0] : CHIP_TONES[1]).bg }]}>
+                <Text style={[styles.pillText, { color: (left < 0 ? CHIP_TONES[0] : CHIP_TONES[1]).fg }]}>
+                  {left < 0 ? 'Overdue' : left === 0 ? 'Today' : left === 1 ? 'Tomorrow' : `in ${left} days`}
+                </Text>
               </View>
-              <View style={styles.rowMain}>
-                <Text style={[styles.rowTag, { color: tone.fg }]} numberOfLines={1}>{codeOf(item.course_id)}</Text>
-                <Text style={styles.rowTitle} numberOfLines={1}>{item.title}</Text>
-              </View>
-              <Text style={styles.percent}>{percent}%</Text>
-              <Text style={[styles.meta, left < 0 && styles.error]}>{left < 0 ? 'Overdue' : left === 0 ? 'Today' : `${left}d`}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel={percent > 0 ? 'Continue' : 'Start'} style={styles.start} onPress={() => onOpen('upcoming')}>
-                <Text style={styles.startText}>{percent > 0 ? 'Continue' : 'Start'}</Text>
-              </Pressable>
             </View>
           );
         })}
-
-        {myTasks.length > 0 && (
-          <>
-            <Text style={styles.section}>Group tasks</Text>
-            {myTasks.map((task) => (
-              <Pressable key={task.id} accessibilityRole="button" accessibilityLabel={task.description} onPress={() => onOpen('groups')} style={styles.row}>
-                <View style={[styles.rowIcon, { backgroundColor: '#efe4ff' }]}><Text>☺</Text></View>
-                <View style={styles.rowMain}>
-                  <Text style={styles.rowTag}>{task.project_title}</Text>
-                  <Text style={styles.rowTitle}>{task.description}</Text>
-                </View>
-              </Pressable>
-            ))}
-          </>
-        )}
-      </View>
-
-      <View style={[styles.side, wide && styles.sideCol]}>
-        <View style={styles.profileCard}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Open profile" onPress={() => onOpen('profile')} style={styles.gear}>
-            <Text style={styles.meta}>⚙</Text>
-          </Pressable>
-          <View style={styles.photo}><Text style={styles.photoText}>{initials(name, email)}</Text></View>
-          <Text style={styles.profileName}>{name.trim() ? name.trim().replace(/\b\w/g, (ch) => ch.toUpperCase()) : firstName(name, email)}</Text>
-          <Text style={styles.meta}>{email}</Text>
-          <View style={styles.stats}>
-            <Stat value={hoursLabel(dash.weekSessionHours)} label="Hours" />
-            <Stat value={String(dash.openCount)} label="Open" />
-            <Stat value={`${pct}%`} label="Done" />
-          </View>
         </View>
-
-        <View style={styles.profileCard}>
-          <View style={styles.activityHead}>
-            <Text style={styles.section}>Activity</Text>
-            <Text style={styles.meta}>{hoursLabel(dash.weekSessionHours)} this week</Text>
-          </View>
-          <Text style={styles.cheer}>{pct >= 50 ? 'Great result!' : 'Keep going'}</Text>
-          <View style={styles.ringWrap}>
-            <View style={[styles.ring, { backgroundImage: conicGradient(slices) }]}>
-              <View style={styles.ringHole}>
-                <Text style={styles.ringLabel}>Items</Text>
-                <Text style={styles.ringValue}>{total}</Text>
-              </View>
-            </View>
-          </View>
-          <View style={styles.legend}>
-            <Legend color="#7dce6a" label="Done" value={dash.doneCount} />
-            <Legend color="#f0b429" label="Due soon" value={dash.dueSoon.length} />
-            <Legend color="#f08a4b" label="Overdue" value={dash.overdue.length} />
-            <Legend color="#5b8def" label="Later" value={later} />
-          </View>
-        </View>
-
-        <View style={styles.miniRow}>
-          <Mini value={hoursLabel(dash.remainingAssignmentHours)} label="Work left" action="View all" onPress={() => onOpen('upcoming')} />
-          <Mini value={String(openSessions)} label="Sessions" action="View all" onPress={() => onOpen('plan')} />
         </View>
       </View>
     </ScrollView>
   );
 }
 
-function Stat({ value, label }: { value: string; label: string }) {
+type Tone = { bg: string; fg: string };
+
+function StatCard({ tone, icon, value, label, onPress }: {
+  tone: Tone;
+  icon: 'due' | 'late' | 'clock' | 'bars';
+  value: string;
+  label: string;
+  onPress: () => void;
+}) {
   return (
-    <View style={styles.stat}>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.meta}>{label}</Text>
-    </View>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${value} ${label}`} onPress={onPress}
+      style={[styles.statCard, { backgroundColor: tone.bg }]}>
+      <View style={styles.statIcon}><StatIcon kind={icon} color={tone.fg} /></View>
+      <View>
+        <Text style={styles.statValue}>{value}</Text>
+        <Text style={[styles.statLabel, { color: tone.fg }]}>{label}</Text>
+      </View>
+    </Pressable>
   );
 }
 
-function Legend({ color, label, value }: { color: string; label: string; value: number }) {
-  return (
-    <View style={styles.legendItem}>
-      <View style={[styles.dot, { backgroundColor: color }]} />
-      <Text style={styles.meta}>{label} {value}</Text>
-    </View>
-  );
-}
-
-function Mini({ value, label, action, onPress }: { value: string; label: string; action: string; onPress: () => void }) {
-  return (
-    <View style={styles.mini}>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.rowTitle}>{label}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${action} ${label}`} onPress={onPress}>
-        <Text style={styles.viewAll}>{action}</Text>
-      </Pressable>
-    </View>
-  );
-}
-
-function courseMark(course: Course | undefined): string {
-  const cleaned = course?.name.replace(/\s*\[demo\]\s*$/i, '').trim() ?? '';
-  return (cleaned[0] ?? course?.code[0] ?? '?').toUpperCase();
-}
-
-function hoursLabel(hours: number): string {
-  const rounded = Math.round(hours * 10) / 10;
-  return Number.isInteger(rounded) ? `${rounded}h` : `${rounded}h`;
-}
-
-function itemProgress(item: Item): number {
-  if (item.done) return 100;
-  if (item.type === 'assignment' && item.est_hours && item.est_hours > 0) {
-    return Math.min(100, Math.round((item.hours_logged / item.est_hours) * 100));
+// Small line icons drawn with Views (no icon library in the app).
+function StatIcon({ kind, color }: { kind: 'due' | 'late' | 'clock' | 'bars'; color: string }) {
+  if (kind === 'due') {
+    return (
+      <View style={{ width: 22, height: 22 }}>
+        <View style={{ position: 'absolute', top: 0, left: 5, width: 2, height: 5, borderRadius: 1, backgroundColor: color }} />
+        <View style={{ position: 'absolute', top: 0, right: 5, width: 2, height: 5, borderRadius: 1, backgroundColor: color }} />
+        <View style={{ marginTop: 3, flex: 1, borderWidth: 2, borderColor: color, borderRadius: 4, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 8, height: 4, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: color, transform: [{ rotate: '-45deg' }], marginTop: -1 }} />
+        </View>
+      </View>
+    );
   }
-  return 0;
+  if (kind === 'late') {
+    return (
+      <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: color, alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+        <View style={{ width: 2, height: 7, borderRadius: 1, backgroundColor: color }} />
+        <View style={{ width: 2, height: 2, borderRadius: 1, backgroundColor: color }} />
+      </View>
+    );
+  }
+  if (kind === 'clock') {
+    return (
+      <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: color }}>
+        <View style={{ position: 'absolute', left: 8, top: 3, width: 2, height: 7, borderRadius: 1, backgroundColor: color }} />
+        <View style={{ position: 'absolute', left: 8, top: 8, width: 6, height: 2, borderRadius: 1, backgroundColor: color }} />
+      </View>
+    );
+  }
+  return (
+    <View style={{ width: 22, height: 22, flexDirection: 'row', alignItems: 'flex-end', gap: 3 }}>
+      {[8, 13, 18].map((h) => <View key={h} style={{ width: 4, height: h, borderRadius: 2, backgroundColor: color }} />)}
+    </View>
+  );
 }
-
-type Card = { key: string; courseId: string; title: string; when: string; detail: string; dest: OpenTab };
-
-function upcomingCards(items: Item[], sessions: StudySession[]): Card[] {
-  const now = Date.now();
-  const examOf = new Map(items.map((item) => [item.id, item]));
-  const fromSessions: Card[] = sessions
-    .filter((session) => !session.done && Date.parse(session.starts_at) >= startOfLocalDay(now))
-    .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
-    .slice(0, 2)
-    .map((session) => {
-      const exam = examOf.get(session.exam_id);
-      return {
-        key: session.id,
-        courseId: exam?.course_id ?? '',
-        title: session.topic,
-        when: `Start: ${new Date(session.starts_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`,
-        detail: `${session.duration_minutes} min`,
-        dest: 'plan' as const,
-      };
-    });
-  if (fromSessions.length >= 2) return fromSessions;
-  const fromItems: Card[] = items
-    .filter((item) => !item.done)
-    .sort((a, b) => a.due_at.localeCompare(b.due_at))
-    .slice(0, 2 - fromSessions.length)
-    .map((item) => ({
-      key: item.id,
-      courseId: item.course_id,
-      title: item.title,
-      when: daysLeft(item.due_at) < 0 ? 'Overdue' : `Due ${new Date(item.due_at).toLocaleDateString()}`,
-      detail: item.type,
-      dest: 'upcoming' as const,
-    }));
-  return [...fromSessions, ...fromItems];
-}
-
-function startOfLocalDay(ms: number): number {
-  const date = new Date(ms);
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-}
-
-const shadow = '0 8px 24px rgba(28, 25, 21, 0.06)';
 
 const styles = StyleSheet.create({
+  statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
+  statCard: { flex: 1, minWidth: 180, flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 20, padding: 16 },
+  statIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center' },
+  statValue: { fontSize: 24, fontWeight: '800', color: ink },
+  statLabel: { fontWeight: '600', fontSize: 13 },
   body: { flex: 1 },
-  page: { padding: 22, gap: 16, paddingBottom: 32 },
-  bodyRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  mainCol: { flexGrow: 1, flexShrink: 1, minWidth: 280, gap: 12 },
-  side: { gap: 14 },
-  sideCol: { width: 300, flexShrink: 0 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  greeting: { flex: 1, flexShrink: 1, fontSize: 28, fontWeight: '800', color: ink },
-  ask: { backgroundColor: coral, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10 },
-  askText: { color: '#fff', fontWeight: '700' },
-  chips: { gap: 8, paddingVertical: 4 },
-  chip: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: card, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10,
-    boxShadow: shadow,
-  },
-  chipOn: { backgroundColor: '#1c1b19' },
-  chipMark: { fontWeight: '800', fontSize: 12 },
-  chipText: { color: ink, fontWeight: '600' },
-  chipTextOn: { color: '#fff' },
-  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
-  section: { fontSize: 18, fontWeight: '700', color: ink },
-  viewAll: { color: coral, fontWeight: '700' },
-  cards: { flexDirection: 'row', gap: 14 },
-  classCard: { flex: 1, backgroundColor: card, borderRadius: 22, padding: 14, gap: 6, boxShadow: shadow },
-  wash: { height: 84, borderRadius: 16, justifyContent: 'flex-start', padding: 12 },
-  washTime: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.72)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, fontWeight: '700', color: ink },
-  courseLabel: { color: muted, fontSize: 13 },
-  classTitle: { fontSize: 16, fontWeight: '800', color: ink },
-  cardFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
-  start: { backgroundColor: '#f4f1ea', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  startText: { fontWeight: '700', color: ink },
-  emptyCard: { backgroundColor: card, borderRadius: 22, padding: 18 },
-  row: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    backgroundColor: card, borderRadius: 18, padding: 12, boxShadow: shadow,
-  },
-  rowIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  rowMain: { flex: 1, minWidth: 140, gap: 2 },
-  rowTag: { fontSize: 12, fontWeight: '700' },
-  rowTitle: { fontWeight: '700', color: ink },
-  percent: { fontWeight: '800', color: '#3d8f2f' },
-  profileCard: { backgroundColor: card, borderRadius: 24, padding: 16, gap: 8, boxShadow: shadow },
-  gear: { position: 'absolute', top: 14, right: 14 },
-  photo: {
-    alignSelf: 'center', width: 84, height: 84, borderRadius: 42,
-    backgroundColor: '#f3d7c4', alignItems: 'center', justifyContent: 'center', marginTop: 8,
-  },
-  photoText: { fontSize: 28, fontWeight: '800', color: ink },
-  profileName: { textAlign: 'center', fontSize: 18, fontWeight: '800', color: ink },
-  stats: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  stat: { flex: 1, backgroundColor: cream, borderRadius: 16, padding: 10, alignItems: 'center' },
-  statValue: { fontSize: 18, fontWeight: '800', color: ink },
-  activityHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cheer: { color: '#3d8f2f', fontWeight: '700' },
-  ringWrap: { alignItems: 'center', paddingVertical: 8 },
-  ring: { width: 168, height: 168, borderRadius: 84, alignItems: 'center', justifyContent: 'center' },
-  ringHole: {
-    width: 108, height: 108, borderRadius: 54, backgroundColor: card,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  ringLabel: { color: muted, fontSize: 12 },
-  ringValue: { fontSize: 28, fontWeight: '800', color: ink },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  miniRow: { flexDirection: 'row', gap: 12 },
-  mini: { flex: 1, backgroundColor: card, borderRadius: 20, padding: 14, gap: 4, boxShadow: shadow },
+  page: { padding: 22, gap: 18, paddingBottom: 32 },
+  greeting: { fontSize: 28, fontWeight: '800', color: ink },
+  split: { gap: 18 },
+  splitRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  side: { gap: 18 },
+  panel: { backgroundColor: card, borderRadius: 22, padding: 18, gap: 10, boxShadow: cardShadow },
+  calHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  calTitle: { fontSize: 18, fontWeight: '800', color: ink },
+  arrow: { width: 32, height: 32, borderRadius: 16, backgroundColor: cream, alignItems: 'center', justifyContent: 'center' },
+  arrowText: { fontSize: 18, fontWeight: '700', color: ink },
+  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  weekday: { width: `${100 / 7}%`, textAlign: 'center', color: muted, fontSize: 12, paddingBottom: 6 },
+  cell: { width: `${100 / 7}%`, height: 52, alignItems: 'center', paddingTop: 4, gap: 4, borderRadius: 12 },
+  cellShown: { backgroundColor: cream },
+  dayNum: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  dayText: { color: ink, fontWeight: '600' },
+  today: { backgroundColor: ink },
+  todayText: { color: '#fff' },
+  dots: { flexDirection: 'row', gap: 3 },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, borderTopWidth: 1, borderTopColor: line, paddingTop: 10 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  section: { fontSize: 17, fontWeight: '800', color: ink },
+  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  entry: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 6 },
+  bar: { width: 4, alignSelf: 'stretch', borderRadius: 2 },
+  entryTitle: { flex: 1, fontWeight: '700', color: ink },
+  done: { textDecorationLine: 'line-through', color: muted },
+  nextRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: line },
+  link: { color: coral, fontWeight: '700' },
+  small: { color: muted, fontSize: 12 },
+  pill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  pillText: { fontSize: 12, fontWeight: '700' },
   meta: { color: muted },
   error: { color: '#b00020', padding: 22 },
   loading: { color: muted, padding: 22 },
