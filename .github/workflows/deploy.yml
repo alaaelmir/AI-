@@ -1,11 +1,13 @@
-# Continuous Deployment — deploys the backend after CI passes on main.
+# Continuous Deployment — deploys backend, then web app, after CI passes on main.
 #
-# Supabase: applies new migrations, then deploys the Edge Functions.
+# 1. supabase: applies new migrations, then deploys the Edge Functions.
+# 2. web: builds the Expo web app and publishes it to GitHub Pages.
 # Runs only when the CI workflow finished green for a push to main, or by hand
 # (Actions tab > Deploy > Run workflow).
 #
 # Needs repo secrets: SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF, SUPABASE_DB_PASSWORD.
-# Without them the job skips (stays green) instead of failing every merge.
+# Without them the supabase steps skip (stay green) instead of failing every merge.
+# Needs repo variables: EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY.
 # The LLM key is NOT here: it stays a Supabase Edge Function secret.
 
 name: Deploy
@@ -83,3 +85,50 @@ jobs:
       - name: Check for drift
         if: steps.secrets.outputs.ready == 'true'
         run: bash scripts/check-deploy.sh
+
+  # Web app on GitHub Pages: https://alaaelmir.github.io/AI-/
+  # Runs after the backend so the site never calls functions older than itself.
+  web:
+    needs: supabase
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write      # publish to Pages
+      id-token: write   # Pages verifies the deploy with an OIDC token
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: Check out tested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: src/package-lock.json
+
+      - name: Install app deps
+        run: npm ci
+        working-directory: src
+
+      # EXPO_PUBLIC_* end up in the public bundle: URL and anon key only (repo variables, not secrets).
+      - name: Build web app
+        run: npx expo export --platform web --output-dir dist
+        working-directory: src
+        env:
+          EXPO_BASE_URL: /AI-
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: src/dist
+
+      - name: Deploy to GitHub Pages
+        id: pages
+        uses: actions/deploy-pages@v4
