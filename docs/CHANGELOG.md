@@ -23,6 +23,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - `scripts/update-structure.sh` lists tracked files only, so local `.env`, `.expo` and `.temp` no longer leak into the README tree.
 
 ### Added
+- Deploy publishes the web app to GitHub Pages (https://alaaelmir.github.io/AI-/) after the Supabase deploy; `src/app.config.js` sets the `/AI-` base URL only when `EXPO_BASE_URL` is set, so local `expo start` is unchanged (#34).
 - `.github/workflows/deploy.yml`: after CI passes on main, applies new migrations and deploys every Edge Function, then runs `check-deploy.sh`. Skips until the Supabase secrets are set (#31). Also restored 4 Changed entries lost in the #39 merge (#33).
 - Courses have an optional professor and description (migration `0009`); the Lectures screen shows them.
 - Course detail view: tap a course to see its full description, professor, deadlines, lectures and counts.
