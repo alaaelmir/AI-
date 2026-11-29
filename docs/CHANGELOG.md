@@ -9,6 +9,10 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 
 ### Changed
 - CI runs only the real checks (app typecheck, unit tests, SQL tests, docs reminder); the unused template Node 20 and Python steps are removed (#32).
+- Sidebar shows icons only and expands on hover to show section names; it floats over the page so nothing shifts.
+- Dashboard simplified: greeting, month calendar (hover or tap a day to see its exams, assignments, study sessions and group tasks) and a short "Next up" list. Course chips, activity ring and profile card removed.
+- Courses, Upcoming, Plan, Lectures and Groups forms fold behind one button and close on save or when the list is scrolled, so the list gets the screen.
+- Form inputs (courses, upcoming, plan, group projects, project tasks and invites) have visible labels, examples and format hints; project task dates show an inline error.
 - `supabase/seed.sql` now seeds a full demo: behind-schedule plan, a READY lecture with quiz, a group project with a teammate and tasks, and alerts. Set `v_email` and `v_email2` first.
 - README getting-started now lists prerequisites, the Supabase backend step, and the PowerShell note; `setup.sh` points at `src/.env`.
 - `Lab5.docx` references updated to `assignments/Lab5.docx`; README structure tree refreshed.
@@ -18,6 +22,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - `scripts/update-structure.sh` lists tracked files only, so local `.env`, `.expo` and `.temp` no longer leak into the README tree.
 
 ### Added
+- `.github/workflows/deploy.yml`: after CI passes on main, applies new migrations and deploys every Edge Function, then runs `check-deploy.sh`. Skips until the Supabase secrets are set (#31). Also restored 4 Changed entries lost in the #39 merge (#33).
 - Courses have an optional professor and description (migration `0009`); the Lectures screen shows them.
 - Course detail view: tap a course to see its full description, professor, deadlines, lectures and counts.
 - `docs/process.md`: the Agile (Scrum-inspired) process, the project iterations, and a before/after table of how the requirements changed and why.
