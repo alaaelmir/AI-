@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Field } from '../components/Form';
 import { formatDue, parseDueDate } from '../lib/dates';
 import { card, cardShadow, CHIP_TONES, coral, ink, muted } from '../lib/design';
 import { canCreateTasks, displayName, memberError, progress } from '../lib/projects';
@@ -119,9 +120,10 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
         </View>
       ))}
       {isOwner && (
-        <View style={styles.line}>
-          <TextInput style={[styles.input, { flex: 1 }]} placeholder="Member email" autoCapitalize="none"
-            keyboardType="email-address" value={email} onChangeText={setEmail} />
+        <View style={[styles.box, styles.inviteRow]}>
+          <Field style={{ flex: 1 }} label="Invite a member" placeholder="classmate@university.edu" autoCapitalize="none"
+            keyboardType="email-address" value={email} onChangeText={setEmail}
+            hint="They need an account in the app first." />
           <Pressable style={styles.smallButton} onPress={addMember}><Text style={styles.buttonText}>Add</Text></Pressable>
         </View>
       )}
@@ -153,12 +155,16 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
         );
       })}
 
+      <View style={styles.box}>
       <Text style={styles.heading}>New task</Text>
       {!canCreateTasks(members.length) && (
         <Text style={styles.meta}>Tasks unlock once the project has at least two members.</Text>
       )}
-      <TextInput style={styles.input} placeholder="Description" value={description} onChangeText={setDescription} maxLength={500} />
-      <TextInput style={styles.input} placeholder="Due date (YYYY-MM-DD)" value={due} onChangeText={setDue} />
+      <Field label="What needs doing?" placeholder="e.g. Write the introduction section" value={description}
+        onChangeText={setDescription} maxLength={500} />
+      <Field label="Due date" placeholder="2026-12-01" value={due} onChangeText={setDue}
+        hint="Format: YYYY-MM-DD" error={due.trim().length >= 10 && !parseDueDate(due) ? 'Use a real date, like 2026-12-01.' : null} />
+      <Text style={styles.label}>Assign to</Text>
       <View style={styles.line}>
         <Pressable onPress={() => setAssignee(null)} style={[styles.chip, assignee === null && styles.chipOn]}>
           <Text style={assignee === null && styles.chipOnText}>Unassigned</Text>
@@ -172,6 +178,7 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
       <Pressable style={[styles.button, !canCreateTasks(members.length) && styles.disabled]} onPress={addTask}>
         <Text style={styles.buttonText}>Add task</Text>
       </Pressable>
+      </View>
 
       {isOwner && (
         <View style={{ marginTop: 24 }}>
@@ -194,9 +201,11 @@ const styles = StyleSheet.create({
   link: { color: coral, fontWeight: '700' },
   error: { color: '#b00020' },
   line: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
-  input: { backgroundColor: '#f4f1ea', borderRadius: 16, padding: 14, fontSize: 16, color: ink },
+  label: { color: ink, fontWeight: '700', fontSize: 13 },
+  box: { gap: 10, backgroundColor: card, borderRadius: 18, padding: 16, boxShadow: cardShadow, marginTop: 8 },
+  inviteRow: { flexDirection: 'row', alignItems: 'flex-start' },
   button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
-  smallButton: { backgroundColor: coral, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12 },
+  smallButton: { backgroundColor: coral, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12, marginTop: 20 },
   buttonText: { color: '#fff', fontWeight: '700' },
   disabled: { opacity: 0.5 },
   chip: { backgroundColor: CHIP_TONES[1].bg, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },

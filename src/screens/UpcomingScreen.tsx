@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import CourseChip from '../components/CourseChip';
+import { Field, FoldingForm } from '../components/Form';
 import { daysLeft, formatDue, parseDueDate } from '../lib/dates';
 import { card, cardShadow, CHIP_TONES, chipTone, coral, courseMark, ink, muted } from '../lib/design';
 import { supabase } from '../lib/supabase';
-import { Course, ITEM_COLUMNS, Item } from '../lib/types';
+import { COURSE_COLUMNS, Course, ITEM_COLUMNS, Item } from '../lib/types';
 
 // Empty string -> null; otherwise a number in [min, max], else undefined (invalid).
 function optionalNumber(text: string, min: number, max: number): number | null | undefined {
@@ -35,11 +36,12 @@ export default function UpcomingScreen() {
   const [logId, setLogId] = useState<string | null>(null);
   const [logText, setLogText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
 
   const load = useCallback(async () => {
     const [i, c] = await Promise.all([
       supabase.from('items').select(ITEM_COLUMNS).order('due_at'),
-      supabase.from('courses').select('id, code, name, archived').order('code'),
+      supabase.from('courses').select(COURSE_COLUMNS).order('code'),
     ]);
     if (i.error || c.error) { setError((i.error ?? c.error)!.message); return; }
     setItems((i.data ?? []) as Item[]);
@@ -56,6 +58,7 @@ export default function UpcomingScreen() {
     setWeight('');
     setDuration('');
     setTopics('');
+    setFormOpen(false);
   }
 
   async function save() {
@@ -101,6 +104,7 @@ export default function UpcomingScreen() {
     setWeight(item.weight?.toString() ?? '');
     setDuration(item.duration_min?.toString() ?? '');
     setTopics(item.topics ?? '');
+    setFormOpen(true);
   }
 
   async function toggle(item: Item) {
@@ -141,7 +145,13 @@ export default function UpcomingScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.form}>
+      <FoldingForm
+        open={formOpen || items.length === 0}
+        onToggle={(next) => (next ? setFormOpen(true) : reset())}
+        openLabel="New exam or assignment"
+        title={editingId ? 'Edit item' : 'New exam or assignment'}
+      >
+        <Text style={styles.label}>Course</Text>
         <View style={styles.chips}>
           {liveCourses.map((c, index) => (
             <CourseChip key={c.id} code={c.code} name={c.name} index={index} selected={courseId === c.id} onPress={() => setCourseId(c.id)} />
@@ -158,20 +168,20 @@ export default function UpcomingScreen() {
             );
           })}
         </View>
-        <TextInput style={styles.input} placeholder="Title" value={title} onChangeText={setTitle} />
-        <TextInput style={styles.input} placeholder="Due date (YYYY-MM-DD)" value={due} onChangeText={setDue} />
+        <Field label="Title" placeholder={type === 'exam' ? 'Algorithms midterm' : 'Lab 3 report'} value={title} onChangeText={setTitle} />
+        <Field label="Due date" placeholder="2026-12-15" hint="Format: YYYY-MM-DD" value={due} onChangeText={setDue} />
         {type === 'assignment' ? (
           <View style={styles.chips}>
-            <TextInput style={[styles.input, styles.half]} placeholder="Est. hours" keyboardType="numeric"
+            <Field style={styles.half} label="Estimated hours" placeholder="6" keyboardType="numeric"
               value={estHours} onChangeText={setEstHours} />
-            <TextInput style={[styles.input, styles.half]} placeholder="Weight %" keyboardType="numeric"
+            <Field style={styles.half} label="Weight (%)" placeholder="20" keyboardType="numeric"
               value={weight} onChangeText={setWeight} />
           </View>
         ) : (
           <View style={styles.chips}>
-            <TextInput style={[styles.input, styles.half]} placeholder="Duration (min)" keyboardType="numeric"
+            <Field style={styles.half} label="Duration (minutes)" placeholder="90" keyboardType="numeric"
               value={duration} onChangeText={setDuration} />
-            <TextInput style={[styles.input, styles.half]} placeholder="Topics (optional)" maxLength={500}
+            <Field style={styles.half} label="Topics (optional)" placeholder="graphs, sorting" maxLength={500}
               value={topics} onChangeText={setTopics} />
           </View>
         )}
@@ -180,9 +190,14 @@ export default function UpcomingScreen() {
         </Pressable>
         {editingId && <Pressable onPress={reset}><Text style={styles.link}>Cancel edit</Text></Pressable>}
         {error && <Text style={styles.error}>{error}</Text>}
-      </View>
+      </FoldingForm>
       <FlatList
         data={sorted}
+        scrollEventThrottle={100}
+        onScroll={(e) => {
+          // Fold a fresh form away once the user scrolls the list; an edit in progress stays open.
+          if (formOpen && !editingId && e.nativeEvent.contentOffset.y > 24) setFormOpen(false);
+        }}
         keyExtractor={(i) => i.id}
         ListEmptyComponent={<Text style={styles.empty}>Nothing upcoming.</Text>}
         renderItem={({ item }) => {
@@ -255,7 +270,7 @@ export default function UpcomingScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  form: { gap: 10, marginBottom: 16, backgroundColor: card, borderRadius: 24, padding: 16, boxShadow: cardShadow },
+  label: { color: ink, fontWeight: '700', fontSize: 13 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choice: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10 },
   input: { backgroundColor: '#f4f1ea', borderRadius: 16, padding: 14, fontSize: 16, color: ink },
