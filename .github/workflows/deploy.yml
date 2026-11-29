@@ -59,7 +59,7 @@ jobs:
         if: steps.secrets.outputs.ready == 'true'
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 2.84.2   # pinned: "latest" calls the GitHub API and hit its rate limit; matches local CLI
 
       - name: Link project
         if: steps.secrets.outputs.ready == 'true'
