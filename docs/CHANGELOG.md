@@ -19,6 +19,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - `assignments/Lab5.docx` annotated with 7 tracked changes marking where the built MVP differs from the Lab 5 design (BaaS decision, Scrum justification, figure captions, Strategy pattern, section 2.4).
 
 ### Fixed
+- Deploy drift check no longer flags unchanged functions as stale: the Supabase job checks out full git history, so `check-deploy.sh` sees when each function really changed (#37).
 - Deploy pins Supabase CLI 2.84.2; `version: latest` failed with a GitHub API rate limit on the first run (#33).
 - `scripts/update-structure.sh` lists tracked files only, so local `.env`, `.expo` and `.temp` no longer leak into the README tree.
 
