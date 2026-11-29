@@ -260,8 +260,8 @@ There is no Express API, Node worker, job queue, local-disk storage or Redis.
 
 1. **MVP (built):** everything in §3 except FR-3.10, FR-2.8 and the gaps in §12.
 2. **Next:** semester on courses, limiting the Upcoming list to open items,
-   rate limit on `generate-plan` (NFR-12), a test script for the screens, a
-   deployment.
+   rate limit on `generate-plan` (NFR-12), a test script for the screens. (The
+   deployment is done: CI/CD to Supabase and GitHub Pages, see `docs/setup.md`.)
 3. **Could / later:** summary export (FR-3.10), WCAG 2.1 AA, email/push, OCR,
    the algorithmic scheduling strategy (earliest-deadline-first, balanced load,
    spaced repetition) as a replacement for the LLM planner (FR-2.8).
@@ -322,7 +322,7 @@ Groups (and a project view), Alerts, Profile, plus sign in / register.
 | NFR-1 | Not measured. |
 | NFR-2 | Upload is a storage put plus an insert; the function answers 202 before processing. Not measured. |
 | NFR-3 | Not measured. Worst case is bounded by the function time limit (ADR 0008). |
-| NFR-4 | Supabase Auth. HTTPS applies to the hosted Supabase project; no deployment exists yet. |
+| NFR-4 | Supabase Auth. HTTPS for the hosted Supabase project and the web app on GitHub Pages (https://alaaelmir.github.io/AI-/), deployed by `deploy.yml` after CI passes on `main`. |
 | NFR-5 | RLS on every table; functions check the caller's token and validate input and LLM output. |
 | NFR-6 | LLM key is only an Edge Function secret (`.env.example` holds only the Supabase URL and anon key). |
 | NFR-7 | Exam titles, due dates and topics, and lecture text, go to the LLM provider. Provider retention terms have not been reviewed. |

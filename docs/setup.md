@@ -40,6 +40,8 @@ supabase functions deploy reschedule-session
   on the morning of a demo so the dates are fresh.
 - Check for drift any time: `./scripts/check-deploy.sh`. Redeploy a function whenever its code
   or the `_shared/` files it imports change; a stale function keeps running the old code.
+- For the shared project these commands now run automatically on every merge to `main`
+  (see [CI/CD](#cicd)). Run them by hand only for a new project or to debug a deploy.
 
 ## Tests
 
@@ -54,6 +56,52 @@ npm test             # all of the above except typecheck
 `test:sql` uses PGlite with small stubs of Supabase's `auth` and `storage`, and skips the
 `pg_cron` migration. After changing a policy, also paste the matching file from
 `supabase/tests/` into the Supabase SQL editor; it rolls back and ends with "ALL ... PASSED".
+
+## CI/CD
+
+Live app: https://alaaelmir.github.io/AI-/
+
+```
+PR opened/updated ──> CI ──(green)──> merge allowed
+merge to main ──> CI ──(green)──> Deploy: supabase job ──> web job
+```
+
+**CI** (`.github/workflows/ci.yml`) runs on every PR and every push to `main`: typecheck,
+unit tests, SQL tests (PGlite), docs reminder. `main` is protected by the `protect-main`
+ruleset: changes only through a PR, the `checks` job must pass, no force-push, no bypass.
+
+**Deploy** (`.github/workflows/deploy.yml`) starts only after CI passes for a push to `main`,
+and deploys exactly the commit CI tested. One deploy runs at a time.
+
+1. `supabase` job: `supabase link`, `supabase db push --yes`, deploys every folder in
+   `supabase/functions/` except `_shared`, then `scripts/check-deploy.sh` (fails on drift).
+2. `web` job (after 1): `expo export --platform web` with base URL `/AI-` (set by
+   `src/app.config.js` only when `EXPO_BASE_URL` is set), published to GitHub Pages.
+
+**Configuration** (repo Settings > Secrets and variables > Actions; owner only):
+
+| Name | Kind | Value |
+| --- | --- | --- |
+| `SUPABASE_ACCESS_TOKEN` | secret | Personal access token of a project Owner/Developer. If scoped, it needs read on Project Settings, API Keys and API Key Secrets, write on Database and Edge Functions. |
+| `SUPABASE_PROJECT_REF` | secret | Project ID (`https://<ref>.supabase.co`) |
+| `SUPABASE_DB_PASSWORD` | secret | Database password (reset in Project Settings > Database if lost) |
+| `EXPO_PUBLIC_SUPABASE_URL` | variable | Project URL; public, it ships in the web bundle |
+| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | variable | Anon/publishable key; public, it ships in the web bundle |
+
+Without the three secrets the Supabase steps skip with a warning instead of failing.
+The LLM key is never in GitHub: it stays a Supabase Edge Function secret (see above).
+Pages source must be "GitHub Actions" (Settings > Pages). In Supabase, Authentication >
+URL Configuration: Site URL and a Redirect URL of `https://alaaelmir.github.io/AI-/`
+(keep `http://localhost:8081` for local dev), or sign-up emails link to localhost.
+
+**Run a deploy by hand:** Actions > Deploy > Run workflow (deploys the current `main`), or
+re-run a failed run from its page once the cause is fixed. Read the failed step's log first:
+an authorization error means the access token or its permissions, not the code.
+
+**Roll back:** revert the bad PR on GitHub (PR page > Revert), merge the revert PR, and the
+normal pipeline redeploys the previous functions and web app. Migrations do **not** roll back:
+`db push` only applies new files. To undo a migration, add a new migration that reverses it;
+never edit or delete one that is already applied.
 
 ## Smoke test (two accounts)
 
