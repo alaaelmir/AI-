@@ -8,6 +8,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ## [Unreleased]
 
 ### Changed
+- CI runs only the real checks (app typecheck, unit tests, SQL tests, docs reminder); the unused template Node 20 and Python steps are removed (#32).
 - `supabase/seed.sql` now seeds a full demo: behind-schedule plan, a READY lecture with quiz, a group project with a teammate and tasks, and alerts. Set `v_email` and `v_email2` first.
 - README getting-started now lists prerequisites, the Supabase backend step, and the PowerShell note; `setup.sh` points at `src/.env`.
 - `Lab5.docx` references updated to `assignments/Lab5.docx`; README structure tree refreshed.
