@@ -1,21 +1,27 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Field, FoldingForm } from '../components/Form';
 import { card, cardShadow, chipTone, coral, courseMark, ink, muted } from '../lib/design';
 import { supabase } from '../lib/supabase';
-import { Course } from '../lib/types';
+import { COURSE_COLUMNS, Course } from '../lib/types';
+import CourseScreen from './CourseScreen';
 
 export default function CoursesScreen() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
+  const [professor, setProfessor] = useState('');
+  const [description, setDescription] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const { data, error } = await supabase
       .from('courses')
-      .select('id, code, name, archived')
+      .select(COURSE_COLUMNS)
       .order('code');
     if (error) setError(error.message);
     else setCourses(data ?? []);
@@ -27,6 +33,9 @@ export default function CoursesScreen() {
     setEditingId(null);
     setCode('');
     setName('');
+    setProfessor('');
+    setDescription('');
+    setFormOpen(false);
   }
 
   async function save() {
@@ -35,7 +44,12 @@ export default function CoursesScreen() {
       setError('Enter a course code and name.');
       return;
     }
-    const fields = { code: code.trim(), name: name.trim() };
+    const fields = {
+      code: code.trim(),
+      name: name.trim(),
+      professor: professor.trim() || null,
+      description: description.trim() || null,
+    };
     const { error } = editingId
       ? await supabase.from('courses').update(fields).eq('id', editingId)
       : await supabase.from('courses').insert(fields);
@@ -54,46 +68,77 @@ export default function CoursesScreen() {
     setEditingId(c.id);
     setCode(c.code);
     setName(c.name);
+    setProfessor(c.professor ?? '');
+    setDescription(c.description ?? '');
+    setFormOpen(true);
   }
 
   const shown = courses.filter((c) => showArchived || !c.archived);
+  const opened = courses.find((c) => c.id === openId);
+  if (opened) {
+    return (
+      <CourseScreen
+        course={opened}
+        index={courses.findIndex((c) => c.id === opened.id)}
+        onBack={() => setOpenId(null)}
+        onEdit={() => { setOpenId(null); edit(opened); }}
+      />
+    );
+  }
 
   return (
     <View style={styles.container}>
-      <View style={styles.form}>
-        <TextInput style={styles.input} placeholder="Code (CS 488)" value={code} onChangeText={setCode} />
-        <TextInput style={styles.input} placeholder="Course name" value={name} onChangeText={setName} />
+      <FoldingForm
+        open={formOpen || courses.length === 0}
+        onToggle={(next) => (next ? setFormOpen(true) : reset())}
+        openLabel="New course"
+        title={editingId ? 'Edit course' : 'New course'}
+      >
+        <View style={styles.pair}>
+          <Field style={styles.half} label="Course code" placeholder="CS 488" value={code} onChangeText={setCode} />
+          <Field style={styles.half} label="Course name" placeholder="Algorithms" value={name} onChangeText={setName} />
+        </View>
+        <Field label="Professor" placeholder="Dr. Jane Smith" value={professor} onChangeText={setProfessor} maxLength={120} />
+        <Field label="Description" placeholder="What the course covers, room, office hours..." value={description}
+          onChangeText={setDescription} maxLength={1000} multiline hint="Optional" />
         <Pressable style={styles.button} onPress={save}>
           <Text style={styles.buttonText}>{editingId ? 'Save course' : 'Add course'}</Text>
         </Pressable>
         {editingId && (
           <Pressable onPress={reset}><Text style={styles.link}>Cancel edit</Text></Pressable>
         )}
-        {error && <Text style={styles.error}>{error}</Text>}
-        <Pressable onPress={() => setShowArchived(!showArchived)}>
-          <Text style={styles.link}>{showArchived ? 'Hide archived' : 'Show archived'}</Text>
-        </Pressable>
-      </View>
+      </FoldingForm>
+      {error && <Text style={styles.error}>{error}</Text>}
+      <Pressable onPress={() => setShowArchived(!showArchived)} style={styles.toggle}>
+        <Text style={styles.link}>{showArchived ? 'Hide archived' : 'Show archived'}</Text>
+      </Pressable>
       <FlatList
         data={shown}
+        scrollEventThrottle={100}
+        onScroll={(e) => {
+          if (formOpen && !editingId && e.nativeEvent.contentOffset.y > 24) setFormOpen(false);
+        }}
         keyExtractor={(c) => c.id}
         ListEmptyComponent={<Text style={styles.empty}>No courses yet.</Text>}
         renderItem={({ item }) => {
           const tone = chipTone(courses.findIndex((c) => c.id === item.id));
           return (
-            <View style={styles.row}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Open ${item.name}`}
+              onPress={() => setOpenId(item.id)} style={styles.row}>
               <View style={[styles.badge, { backgroundColor: item.archived ? '#ece7de' : tone.bg }]}>
                 <Text style={[styles.badgeText, { color: item.archived ? muted : tone.fg }]}>{courseMark(item.name, item.code)}</Text>
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.code, { color: tone.fg }, item.archived && styles.archived]}>{item.code}</Text>
                 <Text style={[styles.name, item.archived && styles.archived]}>{item.name}{item.archived ? ' (archived)' : ''}</Text>
+                {item.professor ? <Text style={styles.meta}>{item.professor}</Text> : null}
+                {item.description ? <Text style={styles.meta} numberOfLines={2}>{item.description}</Text> : null}
               </View>
               <Pressable onPress={() => edit(item)}><Text style={styles.link}>Edit</Text></Pressable>
               <Pressable onPress={() => setArchived(item, !item.archived)}>
                 <Text style={styles.link}>{item.archived ? 'Restore' : 'Archive'}</Text>
               </Pressable>
-            </View>
+            </Pressable>
           );
         }}
       />
@@ -103,8 +148,10 @@ export default function CoursesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  form: { gap: 10, marginBottom: 16, backgroundColor: card, borderRadius: 24, padding: 16, boxShadow: cardShadow },
-  input: { backgroundColor: '#f4f1ea', borderRadius: 16, padding: 14, fontSize: 16, color: ink },
+  toggle: { marginBottom: 10 },
+  pair: { flexDirection: 'row', gap: 10 },
+  half: { flex: 1 },
+  meta: { color: muted, fontSize: 13, marginTop: 2 },
   button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
   buttonText: { color: '#fff', fontWeight: '700' },
   link: { color: coral, fontWeight: '700' },

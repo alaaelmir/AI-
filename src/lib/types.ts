@@ -1,4 +1,13 @@
-export type Course = { id: string; code: string; name: string; archived: boolean };
+export type Course = {
+  id: string;
+  code: string;
+  name: string;
+  archived: boolean;
+  professor: string | null;
+  description: string | null;
+};
+
+export const COURSE_COLUMNS = 'id, code, name, archived, professor, description';
 
 export type Item = {
   id: string;

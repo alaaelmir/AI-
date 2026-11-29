@@ -27,6 +27,9 @@ export default function HomeScreen({ email }: { email: string }) {
   const [tab, setTab] = useState<Tab>('dashboard');
   const [name, setName] = useState('');
   const [unread, setUnread] = useState(0);
+  // Rail shows icons only; hovering (web/desktop) widens it to show the section names.
+  const [expanded, setExpanded] = useState(false);
+  const [hoverTab, setHoverTab] = useState<Tab | null>(null);
 
   const refreshUnread = useCallback(async () => {
     const { count } = await supabase
@@ -54,9 +57,17 @@ export default function HomeScreen({ email }: { email: string }) {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.rail}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Dashboard" onPress={() => setTab('dashboard')} style={styles.logo}>
-          <Flower />
+      <View style={styles.railSlot}>
+      {/* pointerenter/leave do not fire when moving between children, unlike Pressable hover,
+          which flickered open/closed over the nav buttons. Mouse only, so a tap never expands it. */}
+      <View
+        onPointerEnter={(e) => { if (e.nativeEvent.pointerType === 'mouse') setExpanded(true); }}
+        onPointerLeave={(e) => { if (e.nativeEvent.pointerType === 'mouse') { setExpanded(false); setHoverTab(null); } }}
+        style={[styles.rail, expanded && styles.railOpen]}
+      >
+        <Pressable accessibilityRole="button" accessibilityLabel="Dashboard" onPress={() => setTab('dashboard')} style={styles.brand}>
+          <View style={styles.logo}><Flower /></View>
+          {expanded && <Text style={styles.brandText}>Companion</Text>}
         </Pressable>
         <View style={styles.nav}>
           {NAV.map((item) => {
@@ -67,17 +78,29 @@ export default function HomeScreen({ email }: { email: string }) {
                 accessibilityRole="button"
                 accessibilityLabel={item.id === 'notifications' && unread > 0 ? `${item.label}, ${unread} unread` : item.label}
                 onPress={() => setTab(item.id)}
-                style={[styles.navBtn, on && styles.navOn]}
+                onPointerEnter={() => setHoverTab(item.id)}
+                onPointerLeave={() => setHoverTab((cur) => (cur === item.id ? null : cur))}
+                style={[styles.navBtn, expanded && styles.navBtnOpen, !on && hoverTab === item.id && styles.navHover, on && styles.navOn]}
               >
-                <NavIcon id={item.id} on={on} />
-                {item.id === 'notifications' && unread > 0 && <View style={styles.badge} />}
+                <View style={styles.navIcon}>
+                  <NavIcon id={item.id} on={on} />
+                  {item.id === 'notifications' && unread > 0 && <View style={styles.badge} />}
+                </View>
+                {expanded && (
+                  <Text numberOfLines={1} style={[styles.navLabel, on && styles.navLabelOn]}>
+                    {item.label}{item.id === 'notifications' && unread > 0 ? ` (${unread})` : ''}
+                  </Text>
+                )}
               </Pressable>
             );
           })}
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Profile" onPress={() => setTab('profile')} style={styles.avatar}>
-          <Text style={styles.avatarText}>{initials(name, email)}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Profile" onPress={() => setTab('profile')}
+          style={[styles.brand, expanded && styles.navBtnOpen]}>
+          <View style={styles.avatar}><Text style={styles.avatarText}>{initials(name, email)}</Text></View>
+          {expanded && <Text numberOfLines={1} style={styles.navLabel}>Profile</Text>}
         </Pressable>
+      </View>
       </View>
       <View style={styles.main}>
         {tab === 'dashboard' ? (
@@ -217,16 +240,23 @@ function Flower() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, flexDirection: 'row', backgroundColor: cream },
+  // Fixed-width slot keeps the page still; the rail floats over it when it widens.
+  railSlot: { width: 96, zIndex: 10 },
   rail: {
+    position: 'absolute',
+    top: 12,
+    bottom: 12,
+    left: 12,
     width: 84,
-    margin: 12,
-    marginRight: 0,
     backgroundColor: card,
     borderRadius: 28,
     alignItems: 'center',
     paddingVertical: 16,
     boxShadow: '0 8px 24px rgba(28, 25, 21, 0.05)',
   },
+  railOpen: { width: 216, alignItems: 'stretch', paddingHorizontal: 12, boxShadow: '0 12px 32px rgba(28, 25, 21, 0.14)' },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  brandText: { fontWeight: '800', fontSize: 16, color: ink },
   logo: {
     width: 44,
     height: 44,
@@ -238,8 +268,13 @@ const styles = StyleSheet.create({
   petal: { position: 'absolute', width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' },
   petalCore: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#ffd3c4' },
   nav: { flex: 1, justifyContent: 'center', gap: 8 },
-  navBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  navBtn: { width: 44, height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center' },
+  navBtnOpen: { width: '100%' },
+  navIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  navHover: { backgroundColor: '#f4f1ea' },
   navOn: { backgroundColor: accent },
+  navLabel: { color: ink, fontWeight: '600', fontSize: 15, paddingRight: 12, flexShrink: 1 },
+  navLabelOn: { color: '#fff', fontWeight: '700' },
   badge: {
     position: 'absolute',
     top: 8,

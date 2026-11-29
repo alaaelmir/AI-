@@ -3,10 +3,11 @@ import * as DocumentPicker from 'expo-document-picker';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import CourseChip from '../components/CourseChip';
+import { FoldingForm } from '../components/Form';
 import { card, cardShadow, chipTone, coral, courseMark, ink, muted } from '../lib/design';
 import { isStale, MAX_UPLOAD_BYTES, validateUpload } from '../lib/quiz';
 import { supabase } from '../lib/supabase';
-import { Course, DOC_COLUMNS, Doc } from '../lib/types';
+import { COURSE_COLUMNS, Course, DOC_COLUMNS, Doc } from '../lib/types';
 import DocumentScreen from './DocumentScreen';
 
 const MESSAGES: Record<string, string> = {
@@ -24,11 +25,12 @@ export default function DocumentsScreen() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
 
   const load = useCallback(async () => {
     const [d, c] = await Promise.all([
       supabase.from('documents').select(DOC_COLUMNS).order('created_at', { ascending: false }),
-      supabase.from('courses').select('id, code, name, archived').eq('archived', false).order('code'),
+      supabase.from('courses').select(COURSE_COLUMNS).eq('archived', false).order('code'),
     ]);
     if (d.error || c.error) { setError((d.error ?? c.error)!.message); return; }
     setDocs((d.data ?? []) as Doc[]);
@@ -87,6 +89,7 @@ export default function DocumentsScreen() {
         await supabase.from('documents').delete().eq('id', row.data.id);
         return setError(up.error.message);
       }
+      setFormOpen(false);
       await load();
       await process(row.data.id);
       await load();
@@ -118,20 +121,25 @@ export default function DocumentsScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.form}>
+      <FoldingForm open={formOpen || docs.length === 0} onToggle={setFormOpen} openLabel="Upload lecture" title="Upload a lecture">
         <Text style={styles.meta}>Upload a lecture PDF (max 10 MB, 40 pages, text-based) for a summary and quiz.</Text>
         <View style={styles.chips}>
           {courses.map((c, index) => (
             <CourseChip key={c.id} code={c.code} name={c.name} index={index} selected={courseId === c.id} onPress={() => setCourseId(c.id)} />
           ))}
         </View>
+        <CourseInfo course={courses.find((c) => c.id === courseId)} />
         <Pressable style={[styles.button, busy && styles.disabled]} onPress={upload} disabled={busy}>
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Choose PDF</Text>}
         </Pressable>
-        {error && <Text style={styles.error}>{error}</Text>}
-      </View>
+      </FoldingForm>
+      {error && <Text style={styles.error}>{error}</Text>}
       <FlatList
         data={docs}
+        scrollEventThrottle={100}
+        onScroll={(e) => {
+          if (formOpen && !busy && e.nativeEvent.contentOffset.y > 24) setFormOpen(false);
+        }}
         keyExtractor={(d) => d.id}
         ListEmptyComponent={<Text style={styles.empty}>No documents yet.</Text>}
         renderItem={({ item }) => {
@@ -147,7 +155,7 @@ export default function DocumentsScreen() {
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={styles.docTitle}>{item.title}</Text>
-                <Text style={[styles.meta, { color: tone.fg }]}>{codeOf(item.course_id)} · {new Date(item.created_at).toLocaleDateString()}</Text>
+                <Text style={[styles.meta, { color: tone.fg }]}>{codeOf(item.course_id)}{course?.professor ? ` · ${course.professor}` : ''} · {new Date(item.created_at).toLocaleDateString()}</Text>
                 {item.status === 'READY' && (
                   <Pressable onPress={() => setOpenId(item.id)}><Text style={styles.link}>Open summary and quiz</Text></Pressable>
                 )}
@@ -177,9 +185,20 @@ export default function DocumentsScreen() {
   );
 }
 
+function CourseInfo({ course }: { course: Course | undefined }) {
+  if (!course || (!course.professor && !course.description)) return null;
+  return (
+    <View style={styles.courseInfo}>
+      <Text style={styles.docTitle}>{course.name}</Text>
+      {course.professor ? <Text style={styles.meta}>Taught by {course.professor}</Text> : null}
+      {course.description ? <Text style={styles.meta}>{course.description}</Text> : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  courseInfo: { gap: 2, backgroundColor: '#f8f6f1', borderRadius: 14, padding: 12 },
   container: { flex: 1 },
-  form: { gap: 10, marginBottom: 16, backgroundColor: card, borderRadius: 24, padding: 16, boxShadow: cardShadow },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
   disabled: { opacity: 0.6 },

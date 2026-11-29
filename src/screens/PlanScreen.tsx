@@ -1,6 +1,7 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Field, FoldingForm } from '../components/Form';
 import { validateReschedule } from '../lib/reschedule';
 import { card, cardShadow, chipTone, coral, ink, muted } from '../lib/design';
 import { supabase } from '../lib/supabase';
@@ -26,6 +27,7 @@ export default function PlanScreen() {
   const [moveId, setMoveId] = useState<string | null>(null);
   const [moveText, setMoveText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
 
   const load = useCallback(async () => {
     const [e, s] = await Promise.all([
@@ -78,6 +80,7 @@ export default function PlanScreen() {
       setError(reason ? `${text} (${reason})` : text);
     } else {
       await load();
+      setFormOpen(false);
     }
     setBusy(false);
   }
@@ -140,7 +143,12 @@ export default function PlanScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.form}>
+      <FoldingForm
+        open={formOpen || sessions.length === 0}
+        onToggle={setFormOpen}
+        openLabel="Plan settings"
+        title="Plan settings"
+      >
         <Text style={styles.label}>Exams to plan for</Text>
         <View style={styles.chips}>
           {exams.length === 0 && <Text style={styles.meta}>No upcoming exams. Add one in Upcoming.</Text>}
@@ -157,16 +165,17 @@ export default function PlanScreen() {
             );
           })}
         </View>
-        <TextInput style={styles.input} placeholder="Study hours per week" keyboardType="numeric"
+        <Field label="Study hours per week" placeholder="10" hint="1 to 80" keyboardType="numeric"
           value={hours} onChangeText={setHours} />
+        <Text style={styles.label}>Daily study window</Text>
         <View style={styles.window}>
-          <Text>Study between</Text>
+          <Text>From</Text>
           <TextInput style={[styles.input, styles.hour]} keyboardType="numeric" value={startHour} onChangeText={setStartHour} />
           <Text>and</Text>
           <TextInput style={[styles.input, styles.hour]} keyboardType="numeric" value={endHour} onChangeText={setEndHour} />
           <Text>o'clock</Text>
         </View>
-        <TextInput style={styles.input} placeholder="Topics (optional, e.g. recursion, graphs, sorting)"
+        <Field label="Topics (optional)" placeholder="recursion, graphs, sorting"
           value={topics} onChangeText={setTopics} maxLength={500} />
         <Pressable style={[styles.button, busy && styles.disabled]} onPress={() => generate()} disabled={busy}>
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Generate plan</Text>}
@@ -174,11 +183,22 @@ export default function PlanScreen() {
         <Pressable style={[styles.secondary, busy && styles.disabled]} onPress={() => generate(true)} disabled={busy}>
           <Text style={styles.link}>Rebalance remaining sessions</Text>
         </Pressable>
-        {missed > 0 && <Text style={styles.meta}>{missed} unfinished session(s) are overdue. Rebalance moves them.</Text>}
-        {error && <Text style={styles.error}>{error}</Text>}
-      </View>
+      </FoldingForm>
+      {missed > 0 && (
+        <Pressable onPress={() => setFormOpen(true)} style={styles.notice}>
+          <Text style={styles.meta}>
+            {missed} unfinished session(s) are overdue. <Text style={styles.link}>Open settings to rebalance</Text>
+          </Text>
+        </Pressable>
+      )}
+      {error && <Text style={styles.error}>{error}</Text>}
       <SectionList
         sections={days}
+        scrollEventThrottle={100}
+        onScroll={(e) => {
+          // Fold the settings away once the user scrolls into the plan.
+          if (formOpen && !busy && e.nativeEvent.contentOffset.y > 24) setFormOpen(false);
+        }}
         keyExtractor={(s) => s.id}
         ListEmptyComponent={<Text style={styles.empty}>No study sessions yet.</Text>}
         renderSectionHeader={({ section }) => <Text style={styles.day}>{section.title}</Text>}
@@ -219,11 +239,11 @@ export default function PlanScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  form: { gap: 10, marginBottom: 16, backgroundColor: card, borderRadius: 24, padding: 16, boxShadow: cardShadow },
+  notice: { marginBottom: 10 },
   day: { fontWeight: '800', fontSize: 16, color: ink, paddingTop: 8, paddingBottom: 8 },
   link: { color: coral, fontWeight: '700' },
   moveButton: { backgroundColor: coral, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12 },
-  label: { fontWeight: '800', color: ink },
+  label: { fontWeight: '700', fontSize: 13, color: ink },
   window: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   hour: { width: 64, textAlign: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

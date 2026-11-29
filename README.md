@@ -115,6 +115,7 @@ docs/figure-2a-class-academic.png
 docs/figure-2b-class-lectures-groups.png
 docs/figure-3-sequence-study-plan.png
 docs/figure-4-sequence-lecture-pdf.png
+docs/process.md
 docs/requirements.md
 docs/setup.md
 scripts
