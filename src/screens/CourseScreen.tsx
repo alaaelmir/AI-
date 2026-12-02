@@ -1,0 +1,132 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { daysLeft, formatDue } from '../lib/dates';
+import { card, cardShadow, chipTone, coral, courseMark, ink, line, muted } from '../lib/design';
+import { supabase } from '../lib/supabase';
+import { Course, ITEM_COLUMNS, Item } from '../lib/types';
+
+type DocRow = { id: string; title: string; status: string; created_at: string };
+
+export default function CourseScreen({ course, index, onBack, onEdit }: {
+  course: Course;
+  index: number;
+  onBack: () => void;
+  onEdit: () => void;
+}) {
+  const [items, setItems] = useState<Item[]>([]);
+  const [docs, setDocs] = useState<DocRow[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const [i, d] = await Promise.all([
+      supabase.from('items').select(ITEM_COLUMNS).eq('course_id', course.id).order('due_at'),
+      supabase.from('documents').select('id, title, status, created_at').eq('course_id', course.id)
+        .order('created_at', { ascending: false }),
+    ]);
+    if (i.error || d.error) { setError((i.error ?? d.error)!.message); return; }
+    setItems((i.data ?? []) as Item[]);
+    setDocs(d.data ?? []);
+  }, [course.id]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const tone = chipTone(index);
+  const open = items.filter((i) => !i.done);
+  const done = items.length - open.length;
+  const exams = items.filter((i) => i.type === 'exam').length;
+
+  return (
+    <ScrollView contentContainerStyle={styles.pad}>
+      <Pressable accessibilityRole="button" onPress={onBack}><Text style={styles.link}>‹ All courses</Text></Pressable>
+
+      <View style={styles.card}>
+        <View style={styles.head}>
+          <View style={[styles.badge, { backgroundColor: tone.bg }]}>
+            <Text style={[styles.badgeText, { color: tone.fg }]}>{courseMark(course.name, course.code)}</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.code, { color: tone.fg }]}>{course.code}{course.archived ? ' · archived' : ''}</Text>
+            <Text style={styles.title}>{course.name}</Text>
+            <Text style={styles.meta}>{course.professor ? `Taught by ${course.professor}` : 'No professor added'}</Text>
+          </View>
+          <Pressable accessibilityRole="button" onPress={onEdit}><Text style={styles.link}>Edit</Text></Pressable>
+        </View>
+        <Text style={styles.label}>About this course</Text>
+        <Text style={course.description ? styles.body : styles.meta}>
+          {course.description ?? 'No description yet. Use Edit to add what the course covers.'}
+        </Text>
+      </View>
+
+      <View style={styles.stats}>
+        <Stat value={open.length} label="Open" />
+        <Stat value={done} label="Done" />
+        <Stat value={exams} label="Exams" />
+        <Stat value={docs.length} label="Lectures" />
+      </View>
+
+      {error && <Text style={styles.error}>{error}</Text>}
+
+      <View style={styles.card}>
+        <Text style={styles.section}>Deadlines</Text>
+        {items.length === 0 && <Text style={styles.meta}>No exams or assignments for this course.</Text>}
+        {items.map((item) => {
+          const left = daysLeft(item.due_at);
+          return (
+            <View key={item.id} style={styles.row}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.rowTitle, item.done && styles.done]}>{item.title}</Text>
+                <Text style={styles.meta}>{item.type} · due {formatDue(item.due_at)}</Text>
+              </View>
+              <Text style={[styles.meta, !item.done && left < 0 && styles.late]}>
+                {item.done ? 'Done' : left < 0 ? 'Overdue' : left === 0 ? 'Today' : `in ${left}d`}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.section}>Lectures</Text>
+        {docs.length === 0 && <Text style={styles.meta}>No lecture PDFs uploaded for this course.</Text>}
+        {docs.map((d) => (
+          <View key={d.id} style={styles.row}>
+            <Text style={[styles.rowTitle, { flex: 1 }]} numberOfLines={1}>{d.title}</Text>
+            <Text style={styles.meta}>{d.status === 'READY' ? new Date(d.created_at).toLocaleDateString() : d.status.toLowerCase()}</Text>
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
+function Stat({ value, label }: { value: number; label: string }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.meta}>{label}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  pad: { gap: 14, paddingBottom: 24 },
+  card: { backgroundColor: card, borderRadius: 20, padding: 18, gap: 10, boxShadow: cardShadow },
+  head: { flexDirection: 'row', gap: 14, alignItems: 'flex-start' },
+  badge: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontWeight: '800', fontSize: 20 },
+  code: { fontWeight: '800' },
+  title: { fontSize: 22, fontWeight: '800', color: ink },
+  label: { fontWeight: '700', fontSize: 13, color: ink, marginTop: 4 },
+  body: { color: ink, lineHeight: 22 },
+  section: { fontSize: 17, fontWeight: '800', color: ink },
+  stats: { flexDirection: 'row', gap: 10 },
+  stat: { flex: 1, backgroundColor: card, borderRadius: 16, padding: 12, alignItems: 'center', boxShadow: cardShadow },
+  statValue: { fontSize: 20, fontWeight: '800', color: ink },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: line },
+  rowTitle: { fontWeight: '700', color: ink },
+  done: { textDecorationLine: 'line-through', color: muted },
+  late: { color: '#b00020', fontWeight: '700' },
+  meta: { color: muted },
+  link: { color: coral, fontWeight: '700' },
+  error: { color: '#b00020' },
+});

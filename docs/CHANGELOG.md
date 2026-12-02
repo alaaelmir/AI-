@@ -8,16 +8,28 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ## [Unreleased]
 
 ### Changed
+- CI runs only the real checks (app typecheck, unit tests, SQL tests, docs reminder); the unused template Node 20 and Python steps are removed (#32).
+- Sidebar shows icons only and expands on hover to show section names; it floats over the page so nothing shifts.
+- Dashboard simplified: greeting, month calendar (hover or tap a day to see its exams, assignments, study sessions and group tasks) and a short "Next up" list. Course chips, activity ring and profile card removed.
+- Courses, Upcoming, Plan, Lectures and Groups forms fold behind one button and close on save or when the list is scrolled, so the list gets the screen.
+- Form inputs (courses, upcoming, plan, group projects, project tasks and invites) have visible labels, examples and format hints; project task dates show an inline error.
 - `supabase/seed.sql` now seeds a full demo: behind-schedule plan, a READY lecture with quiz, a group project with a teammate and tasks, and alerts. Set `v_email` and `v_email2` first.
 - README getting-started now lists prerequisites, the Supabase backend step, and the PowerShell note; `setup.sh` points at `src/.env`.
 - `Lab5.docx` references updated to `assignments/Lab5.docx`; README structure tree refreshed.
 - `assignments/Lab5.docx` annotated with 7 tracked changes marking where the built MVP differs from the Lab 5 design (BaaS decision, Scrum justification, figure captions, Strategy pattern, section 2.4).
 
 ### Fixed
+- Deploy drift check no longer flags unchanged functions as stale: the Supabase job checks out full git history, so `check-deploy.sh` sees when each function really changed (#37).
+- Deploy pins Supabase CLI 2.84.2; `version: latest` failed with a GitHub API rate limit on the first run (#33).
 - `scripts/update-structure.sh` lists tracked files only, so local `.env`, `.expo` and `.temp` no longer leak into the README tree.
 
 ### Added
 - End-to-end tests (`npm run test:e2e` in `src/`): a Playwright test for login and add course on the web build, and a script that signs in as a dedicated test account and checks every Edge Function (401/400/404, generate-plan, reschedule-session, PDF to READY to quiz). Documented in `docs/setup.md`.
+- CI/CD documented in `docs/setup.md` (pipeline, secrets and variables, manual deploy, rollback, Supabase URL settings); README links the live app; requirements NFR-4 status updated (#36).
+- Deploy publishes the web app to GitHub Pages (https://alaaelmir.github.io/AI-/) after the Supabase deploy; `src/app.config.js` sets the `/AI-` base URL only when `EXPO_BASE_URL` is set, so local `expo start` is unchanged (#34).
+- `.github/workflows/deploy.yml`: after CI passes on main, applies new migrations and deploys every Edge Function, then runs `check-deploy.sh`. Skips until the Supabase secrets are set (#31). Also restored 4 Changed entries lost in the #39 merge (#33).
+- Courses have an optional professor and description (migration `0009`); the Lectures screen shows them.
+- Course detail view: tap a course to see its full description, professor, deadlines, lectures and counts.
 - `docs/process.md`: the Agile (Scrum-inspired) process, the project iterations, and a before/after table of how the requirements changed and why.
 - `assignments/Lab3-Requirements.docx`: Lab 3 for this project (stakeholders, role-played elicitation log, 32 classified requirements, final "shall" statements, use case diagram with 2 detailed use cases, self-review log, draft SRS with Sections 4 and 5).
 - `docs/architecture.md` restored (PR #18 had removed it), with the five Lab 5 `figure-*.png` images embedded in its "Lab 5 figures" section.

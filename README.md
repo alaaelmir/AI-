@@ -6,6 +6,7 @@ into summaries and quizzes.
 
 **Team:** Alaa Elmir, Khadija Neji, Imen Nasr
 **Course:** CS 488 — AI-First Software Engineering
+**Live app:** https://alaaelmir.github.io/AI-/ (deployed automatically on merge to `main`, see [docs/setup.md](docs/setup.md#cicd))
 **Status:** MVP and v1 features are built: auth, courses/deadlines, dashboard, LLM study plans with rebalance, lecture PDF summaries and quizzes, group projects, in-app notifications. See `docs/CHANGELOG.md`.
 
 ---
@@ -115,6 +116,7 @@ docs/figure-2a-class-academic.png
 docs/figure-2b-class-lectures-groups.png
 docs/figure-3-sequence-study-plan.png
 docs/figure-4-sequence-lecture-pdf.png
+docs/process.md
 docs/requirements.md
 docs/setup.md
 scripts

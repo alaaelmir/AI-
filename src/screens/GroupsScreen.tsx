@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Field, FoldingForm } from '../components/Form';
 import CourseChip from '../components/CourseChip';
 import { formatDue, parseDueDate } from '../lib/dates';
 import { card, cardShadow, chipTone, coral, courseMark, ink, muted } from '../lib/design';
 import { progress } from '../lib/projects';
 import { supabase } from '../lib/supabase';
-import { Course, PROJECT_COLUMNS, Project, Task } from '../lib/types';
+import { COURSE_COLUMNS, Course, PROJECT_COLUMNS, Project, Task } from '../lib/types';
 import ProjectScreen from './ProjectScreen';
 
 export default function GroupsScreen() {
@@ -18,13 +19,14 @@ export default function GroupsScreen() {
   const [deadline, setDeadline] = useState('');
   const [courseId, setCourseId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
 
   const load = useCallback(async () => {
     const [u, p, t, c] = await Promise.all([
       supabase.auth.getUser(),
       supabase.from('group_projects').select(PROJECT_COLUMNS).order('deadline'),
       supabase.from('tasks').select('project_id, status'),
-      supabase.from('courses').select('id, code, name, archived').eq('archived', false).order('code'),
+      supabase.from('courses').select(COURSE_COLUMNS).eq('archived', false).order('code'),
     ]);
     const failed = p.error ?? t.error ?? c.error;
     if (failed) { setError(failed.message); return; }
@@ -52,6 +54,7 @@ export default function GroupsScreen() {
     setTitle('');
     setDeadline('');
     setCourseId(null);
+    setFormOpen(false);
     load();
   }
 
@@ -69,9 +72,10 @@ export default function GroupsScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.form}>
-        <TextInput style={styles.input} placeholder="Project title" value={title} onChangeText={setTitle} maxLength={200} />
-        <TextInput style={styles.input} placeholder="Deadline (YYYY-MM-DD)" value={deadline} onChangeText={setDeadline} />
+      <FoldingForm open={formOpen || projects.length === 0} onToggle={setFormOpen} openLabel="New project" title="New group project">
+        <Field label="Project title" placeholder="e.g. Database design report" value={title} onChangeText={setTitle} maxLength={200} />
+        <Field label="Deadline" placeholder="2026-12-15" value={deadline} onChangeText={setDeadline} hint="Format: YYYY-MM-DD" />
+        <Text style={styles.label}>Course (optional)</Text>
         <View style={styles.chips}>
           {courses.map((c, index) => (
             <CourseChip key={c.id} code={c.code} name={c.name} index={index} selected={courseId === c.id} onPress={() => setCourseId(courseId === c.id ? null : c.id)} />
@@ -81,7 +85,7 @@ export default function GroupsScreen() {
           <Text style={styles.buttonText}>Create project</Text>
         </Pressable>
         {error && <Text style={styles.error}>{error}</Text>}
-      </View>
+      </FoldingForm>
       <FlatList
         data={projects}
         keyExtractor={(p) => p.id}
@@ -114,9 +118,8 @@ export default function GroupsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  form: { gap: 10, marginBottom: 16, backgroundColor: card, borderRadius: 24, padding: 16, boxShadow: cardShadow },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  input: { backgroundColor: '#f4f1ea', borderRadius: 16, padding: 14, fontSize: 16, color: ink },
+  label: { color: ink, fontWeight: '700', fontSize: 13 },
   button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
   buttonText: { color: '#fff', fontWeight: '700' },
   error: { color: '#b00020' },
