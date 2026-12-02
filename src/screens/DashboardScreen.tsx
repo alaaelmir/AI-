@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ErrorNotice } from '../components/Form';
 import { CalendarEntry, dayKey, groupByDay, monthGrid, shiftMonth } from '../lib/calendar';
 import { buildDashboard } from '../lib/dashboard';
 import { accent, card, cardShadow, CHIP_TONES, coral, cream, firstName, green, greetingFor, ink, line, muted, teal } from '../lib/design';
@@ -15,6 +16,7 @@ const KIND: Record<CalendarEntry['kind'], { color: string; label: string; dest: 
   session: { color: accent, label: 'Study', dest: 'plan' },
   task: { color: teal, label: 'Group task', dest: 'groups' },
 };
+const LOAD_FAILED = 'Could not load your week. Check your connection and try again.';
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export default function DashboardScreen({ name, email, onOpen }: {
@@ -35,7 +37,7 @@ export default function DashboardScreen({ name, email, onOpen }: {
   const [hoverDay, setHoverDay] = useState<string | null>(null);
   const [pickedDay, setPickedDay] = useState(dayKey(today));
 
-  const load = useCallback(async () => {
+  const fetchAll = useCallback(async () => {
     const { data: auth } = await supabase.auth.getUser();
     const [i, s, c, g] = await Promise.all([
       supabase.from('items').select(ITEM_COLUMNS),
@@ -45,7 +47,7 @@ export default function DashboardScreen({ name, email, onOpen }: {
         .eq('assignee_id', auth.user?.id ?? '').neq('status', 'DONE').order('due_at'),
     ]);
     const failed = i.error ?? s.error ?? c.error ?? g.error;
-    if (failed) { setError(failed.message); setReady(true); return; }
+    if (failed) { setError(LOAD_FAILED); setReady(true); return; }
     const live = new Set((c.data ?? []).filter((x) => !x.archived).map((x) => x.id));
     const liveItems = ((i.data ?? []) as Item[]).filter((x) => live.has(x.course_id));
     const liveIds = new Set(liveItems.map((x) => x.id));
@@ -55,8 +57,15 @@ export default function DashboardScreen({ name, email, onOpen }: {
     setMyTasks(((g.data ?? []) as unknown as (Task & { group_projects: { title: string } | null })[]).map(
       ({ group_projects, ...t }) => ({ ...t, project_title: group_projects?.title ?? '' }),
     ));
+    setError(null);
     setReady(true);
   }, []);
+
+  const load = useCallback(async () => {
+    try { await fetchAll(); } catch { setError(LOAD_FAILED); setReady(true); }
+  }, [fetchAll]);
+
+  const retry = () => { setError(null); setReady(false); load(); };
 
   useEffect(() => { load(); }, [load]);
 
@@ -78,7 +87,7 @@ export default function DashboardScreen({ name, email, onOpen }: {
     return groupByDay(entries);
   }, [items, sessions, myTasks, courses]);
 
-  if (error) return <Text style={styles.error}>{error}</Text>;
+  if (error) return <View style={styles.errorBox}><ErrorNotice message={error} onRetry={retry} /></View>;
   if (!ready) return <Text style={styles.loading}>Loading your week…</Text>;
 
   const dash = buildDashboard(items, sessions);
@@ -312,6 +321,6 @@ const styles = StyleSheet.create({
   pill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   pillText: { fontSize: 12, fontWeight: '700' },
   meta: { color: muted },
-  error: { color: '#b00020', padding: 22 },
+  errorBox: { padding: 22 },
   loading: { color: muted, padding: 22 },
 });

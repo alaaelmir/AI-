@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import CourseChip from '../components/CourseChip';
-import { Field, FoldingForm } from '../components/Form';
+import { ErrorNotice, Field, FoldingForm } from '../components/Form';
 import { daysLeft, formatDue, parseDueDate } from '../lib/dates';
 import { card, cardShadow, CHIP_TONES, chipTone, coral, courseMark, green, ink, muted } from '../lib/design';
 import { supabase } from '../lib/supabase';
@@ -35,15 +35,17 @@ export default function UpcomingScreen() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [logId, setLogId] = useState<string | null>(null);
   const [logText, setLogText] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null); // form: validation and save failures
+  const [listError, setListError] = useState<string | null>(null); // list: load, done, delete, log hours
   const [formOpen, setFormOpen] = useState(false);
 
   const load = useCallback(async () => {
+    setListError(null);
     const [i, c] = await Promise.all([
       supabase.from('items').select(ITEM_COLUMNS).order('due_at'),
       supabase.from('courses').select(COURSE_COLUMNS).order('code'),
     ]);
-    if (i.error || c.error) { setError((i.error ?? c.error)!.message); return; }
+    if (i.error || c.error) { setListError('Could not load your items. Check your connection and try again.'); return; }
     setItems((i.data ?? []) as Item[]);
     setCourses(c.data ?? []);
   }, []);
@@ -109,7 +111,7 @@ export default function UpcomingScreen() {
 
   async function toggle(item: Item) {
     const { error } = await supabase.from('items').update({ done: !item.done }).eq('id', item.id);
-    if (error) setError(error.message);
+    if (error) setListError(error.message);
     else load();
   }
 
@@ -117,19 +119,19 @@ export default function UpcomingScreen() {
     setDeleteId(null);
     if (editingId === id) reset();
     const { error } = await supabase.from('items').delete().eq('id', id);
-    if (error) setError(error.message);
+    if (error) setListError(error.message);
     else load();
   }
 
   async function logHours(item: Item) {
     const h = Number(logText);
-    if (!(h > 0) || h > 24) return setError('Hours worked must be more than 0 and at most 24.');
+    if (!(h > 0) || h > 24) return setListError('Hours worked must be more than 0 and at most 24.');
     const { error } = await supabase
       .from('items')
       .update({ hours_logged: Math.round((item.hours_logged + h) * 10) / 10 })
       .eq('id', item.id);
-    if (error) return setError(error.message);
-    setError(null);
+    if (error) return setListError(error.message);
+    setListError(null);
     setLogId(null);
     setLogText('');
     load();
@@ -191,6 +193,7 @@ export default function UpcomingScreen() {
         {editingId && <Pressable onPress={reset}><Text style={styles.link}>Cancel edit</Text></Pressable>}
         {error && <Text style={styles.error}>{error}</Text>}
       </FoldingForm>
+      {listError && <ErrorNotice message={listError} onRetry={load} />}
       <FlatList
         data={sorted}
         scrollEventThrottle={100}
