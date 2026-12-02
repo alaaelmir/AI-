@@ -8,6 +8,7 @@ teammates (and your grader) will thank you.
 | [requirements.md](requirements.md) | SRS of record: FR/NFR, MVP vs v1, closed questions | scope or a requirement changes |
 | [architecture.md](architecture.md) | How the system is built (MVP), data model, Edge Function interface, flows, differences from Lab 5 | the structure, tables or functions change |
 | [process.md](process.md) | How we work (Scrum-inspired), iterations, and how requirements changed and why | the process or a requirement changes |
+| [groq-data-retention.md](groq-data-retention.md) | What Groq keeps, for how long, and whether it trains on our data (NFR-7), with source links | the LLM provider or its terms change |
 | [setup.md](setup.md) | Full steps to run the project locally | the setup steps change |
 | [decisions/](decisions/) | Architecture Decision Records (ADRs) — one file per real decision | you make a notable choice |
 | [CHANGELOG.md](CHANGELOG.md) | Human-readable history of what changed | behavior changes |
