@@ -23,6 +23,25 @@ export function Field({ label, hint, error, style, ...input }: TextInputProps & 
   );
 }
 
+// An error banner that screen readers announce. With onRetry it also offers a Retry
+// button, so a failed load is never a dead end.
+export function ErrorNotice({ message, onRetry, style }: {
+  message: string;
+  onRetry?: () => void;
+  style?: object;
+}) {
+  return (
+    <View accessibilityRole="alert" accessibilityLiveRegion="assertive" style={[styles.notice, style]}>
+      <Text style={styles.noticeText}>{message}</Text>
+      {onRetry && (
+        <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retry}>
+          <Text style={styles.retryText}>Retry</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
 // A form that folds away behind one button, so the list below gets the screen.
 export function FoldingForm({ open, onToggle, openLabel, title, children }: {
   open: boolean;
@@ -70,4 +89,11 @@ const styles = StyleSheet.create({
   panelHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   panelTitle: { color: ink, fontWeight: '800', fontSize: 16 },
   close: { color: coral, fontWeight: '700' },
+  notice: { gap: 8, backgroundColor: '#fff4f0', borderRadius: 14, padding: 14, marginBottom: 12 },
+  noticeText: { color: '#b00020', fontWeight: '600' },
+  retry: {
+    alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center',
+    backgroundColor: coral, borderRadius: 999, paddingHorizontal: 18,
+  },
+  retryText: { color: '#fff', fontWeight: '700' },
 });

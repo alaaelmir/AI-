@@ -32,15 +32,19 @@ export default function HomeScreen({ email }: { email: string }) {
   const [hoverTab, setHoverTab] = useState<Tab | null>(null);
 
   const refreshUnread = useCallback(async () => {
-    const { count } = await supabase
+    const { count, error } = await supabase
       .from('notifications')
       .select('id', { count: 'exact', head: true })
       .eq('state', 'UNREAD');
+    // Keep the last known count on failure; the 30 s poll retries.
+    if (error) { console.warn('Unread count failed:', error.message); return; }
     setUnread(count ?? 0);
   }, []);
 
   const refreshName = useCallback(async () => {
-    const { data } = await supabase.auth.getUser();
+    const { data, error } = await supabase.auth.getUser();
+    // Keep the shown name on failure instead of falling back to the email.
+    if (error) { console.warn('Name load failed:', error.message); return; }
     setName(data.user?.user_metadata?.name ?? '');
   }, []);
 
