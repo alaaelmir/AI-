@@ -329,5 +329,5 @@ Groups (and a project view), Alerts, Profile, plus sign in / register.
 | NFR-8 | Met by the 5-minute stale rule and retry. |
 | NFR-9 | Provider set by environment variables; the call is inline in each function, not a shared adapter. |
 | NFR-10 | The Expo app runs in a browser; not tested on phones. WCAG is not addressed. |
-| NFR-11 | `npm test` in `src/` runs unit tests (validators, dashboard maths, quiz scoring) and SQL RLS tests in PGlite. Screens and Edge Functions have no automated end-to-end test. |
+| NFR-11 | `npm test` in `src/` runs unit tests (validators, dashboard maths, quiz scoring) and SQL RLS tests in PGlite. `npm run test:e2e` runs an end-to-end check (Playwright login + add course in the web build, and a script that calls each Edge Function with a test account). It needs a Supabase project and a dedicated test account, so it is not part of `npm test` or CI. |
 | NFR-12 | Met for documents. Not met for plans: no per-user limit on `generate-plan`; only the 80 weekly-hour cap and 60-session limit bound each call. |
