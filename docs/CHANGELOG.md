@@ -24,6 +24,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - `scripts/update-structure.sh` lists tracked files only, so local `.env`, `.expo` and `.temp` no longer leak into the README tree.
 
 ### Added
+- `npm run perf` in `src/` (`src/e2e/perf.mjs`): measures reads (p95), upload request time and a 20-page PDF reaching READY against the deployed project, and prints a table for `docs/requirements.md` 12.2. Method in `docs/setup.md`; results still to be recorded (#51).
 - `docs/groq-data-retention.md`: review of Groq's data retention and training terms with source links; NFR-7 status updated. Outcome: acceptable for the MVP, enable Zero Data Retention before real use (#50).
 - End-to-end tests (`npm run test:e2e` in `src/`): a Playwright test for login and add course on the web build, and a script that signs in as a dedicated test account and checks every Edge Function (401/400/404, generate-plan, reschedule-session, PDF to READY to quiz). Documented in `docs/setup.md`.
 - CI/CD documented in `docs/setup.md` (pipeline, secrets and variables, manual deploy, rollback, Supabase URL settings); README links the live app; requirements NFR-4 status updated (#36).

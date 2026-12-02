@@ -30,6 +30,7 @@
     "test": "npm run test:unit && npm run test:sql",
     "test:e2e:functions": "node e2e/functions.e2e.mjs",
     "test:e2e:web": "playwright test",
+    "perf": "node e2e/perf.mjs",
     "test:e2e": "npm run test:e2e:functions && npm run test:e2e:web",
     "typecheck": "tsc --noEmit"
   },

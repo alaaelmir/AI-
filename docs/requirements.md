@@ -319,9 +319,9 @@ Groups (and a project view), Alerts, Profile, plus sign in / register.
 
 | ID | Status |
 | --- | --- |
-| NFR-1 | Not measured. |
-| NFR-2 | Upload is a storage put plus an insert; the function answers 202 before processing. Not measured. |
-| NFR-3 | Not measured. Worst case is bounded by the function time limit (ADR 0008). |
+| NFR-1 | Not measured yet. `npm run perf` in `src/` measures it (see `docs/setup.md`, Performance measurements). Results to be pasted here after a run. |
+| NFR-2 | Upload is a storage put plus an insert; the function answers 202 before processing. Not measured yet: `npm run perf` times the upload and the 202. Results to be pasted here after a run. |
+| NFR-3 | Not measured yet: `npm run perf` times a 20-page PDF to READY. Worst case is bounded by the function time limit (ADR 0008). |
 | NFR-4 | Supabase Auth. HTTPS for the hosted Supabase project and the web app on GitHub Pages (https://alaaelmir.github.io/AI-/), deployed by `deploy.yml` after CI passes on `main`. |
 | NFR-5 | RLS on every table; functions check the caller's token and validate input and LLM output. |
 | NFR-6 | LLM key is only an Edge Function secret (`.env.example` holds only the Supabase URL and anon key). |

@@ -7,6 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { ANON_KEY, E2E_EMAIL, E2E_PASSWORD, SUPABASE_URL } from './env.mjs';
+import { makePdf } from './pdf.mjs';
 
 const PREFIX = 'E2E ';
 let failures = 0;
@@ -24,31 +25,6 @@ async function call(fn, body, token) {
   const res = await fetch(`${SUPABASE_URL}/functions/v1/${fn}`, { method: 'POST', headers, body: JSON.stringify(body) });
   const json = await res.json().catch(() => null);
   return { status: res.status, json };
-}
-
-// A tiny valid single-page PDF with enough text to pass the "not scanned" check (200+ chars).
-function makePdf() {
-  const sentence = 'Photosynthesis converts light energy into chemical energy stored in glucose molecules. ';
-  const lines = Array.from({ length: 6 }, (_, i) => `(${sentence}Part ${i + 1}.) Tj 0 -16 Td`).join('\n');
-  const stream = `BT /F1 11 Tf 40 760 Td\n${lines}\nET`;
-  const objs = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
-    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-  ];
-  let out = '%PDF-1.4\n';
-  const offsets = [];
-  objs.forEach((o, i) => {
-    offsets.push(out.length);
-    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
-  });
-  const xref = out.length;
-  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
-  for (const off of offsets) out += `${String(off).padStart(10, '0')} 00000 n \n`;
-  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return Buffer.from(out, 'latin1');
 }
 
 let userId;
@@ -112,7 +88,7 @@ try {
   storagePath = `${userId}/e2e-${Date.now()}.pdf`;
   const doc = await db.from('documents').insert({ course_id: courseId, title: 'E2E lecture', storage_path: storagePath }).select('id').single();
   check('add document row', !doc.error, doc.error?.message);
-  const up = await db.storage.from('lectures').upload(storagePath, makePdf(), { contentType: 'application/pdf' });
+  const up = await db.storage.from('lectures').upload(storagePath, makePdf().bytes, { contentType: 'application/pdf' });
   check('upload PDF to storage', !up.error, up.error?.message);
   const proc = await call('process-document', { document_id: doc.data.id }, token);
   if (proc.status === 500 && proc.json?.error === 'LlmNotConfigured') {
