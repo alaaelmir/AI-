@@ -14,7 +14,7 @@ export function Field({ label, hint, error, style, ...input }: TextInputProps & 
       <Text style={styles.label}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
-        placeholderTextColor="#b3ada3"
+        placeholderTextColor={muted}
         {...input}
         style={[styles.input, error ? styles.inputError : null]}
       />

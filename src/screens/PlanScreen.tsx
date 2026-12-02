@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Field, FoldingForm } from '../components/Form';
 import { validateReschedule } from '../lib/reschedule';
-import { card, cardShadow, chipTone, coral, ink, muted } from '../lib/design';
+import { card, cardShadow, chipTone, coral, green, ink, muted, toneGreen } from '../lib/design';
 import { supabase } from '../lib/supabase';
 import { ITEM_COLUMNS, Item, StudySession as Session } from '../lib/types';
 
@@ -206,8 +206,8 @@ export default function PlanScreen() {
           const tone = chipTone(exams.findIndex((e) => e.id === item.exam_id));
           return (
           <View style={styles.row}>
-            <Pressable onPress={() => toggleSession(item)} style={[styles.badge, { backgroundColor: item.done ? '#e5f6d8' : tone.bg }]}>
-              <Text style={{ color: item.done ? '#3d8f2f' : tone.fg, fontWeight: '800' }}>{item.done ? '✓' : '✦'}</Text>
+            <Pressable onPress={() => toggleSession(item)} style={[styles.badge, { backgroundColor: item.done ? toneGreen.bg : tone.bg }]}>
+              <Text style={{ color: item.done ? green : tone.fg, fontWeight: '800' }}>{item.done ? '✓' : '✦'}</Text>
             </Pressable>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[styles.itemTitle, item.done && styles.done]}>{item.topic}</Text>

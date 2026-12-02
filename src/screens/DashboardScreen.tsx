@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { CalendarEntry, dayKey, groupByDay, monthGrid, shiftMonth } from '../lib/calendar';
 import { buildDashboard } from '../lib/dashboard';
-import { accent, card, cardShadow, CHIP_TONES, coral, cream, firstName, greetingFor, ink, line, muted } from '../lib/design';
+import { accent, card, cardShadow, CHIP_TONES, coral, cream, firstName, green, greetingFor, ink, line, muted, teal } from '../lib/design';
 import { daysLeft } from '../lib/dates';
 import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course, ITEM_COLUMNS, Item, StudySession, TASK_COLUMNS, Task } from '../lib/types';
@@ -11,9 +11,9 @@ type OpenTab = 'upcoming' | 'plan' | 'profile' | 'groups';
 
 const KIND: Record<CalendarEntry['kind'], { color: string; label: string; dest: OpenTab }> = {
   exam: { color: coral, label: 'Exam', dest: 'upcoming' },
-  assignment: { color: '#3d8f2f', label: 'Assignment', dest: 'upcoming' },
+  assignment: { color: green, label: 'Assignment', dest: 'upcoming' },
   session: { color: accent, label: 'Study', dest: 'plan' },
-  task: { color: '#1f8f86', label: 'Group task', dest: 'groups' },
+  task: { color: teal, label: 'Group task', dest: 'groups' },
 };
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 

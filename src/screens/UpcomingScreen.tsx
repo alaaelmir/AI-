@@ -3,7 +3,7 @@ import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 import CourseChip from '../components/CourseChip';
 import { Field, FoldingForm } from '../components/Form';
 import { daysLeft, formatDue, parseDueDate } from '../lib/dates';
-import { card, cardShadow, CHIP_TONES, chipTone, coral, courseMark, ink, muted } from '../lib/design';
+import { card, cardShadow, CHIP_TONES, chipTone, coral, courseMark, green, ink, muted } from '../lib/design';
 import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course, ITEM_COLUMNS, Item } from '../lib/types';
 
@@ -289,5 +289,5 @@ const styles = StyleSheet.create({
   itemTitle: { fontWeight: '800', color: ink },
   done: { textDecorationLine: 'line-through', color: muted },
   meta: { color: muted },
-  percent: { color: '#3d8f2f', fontWeight: '800' },
+  percent: { color: green, fontWeight: '800' },
 });
