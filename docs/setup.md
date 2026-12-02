@@ -57,6 +57,41 @@ npm test             # all of the above except typecheck
 `pg_cron` migration. After changing a policy, also paste the matching file from
 `supabase/tests/` into the Supabase SQL editor; it rolls back and ends with "ALL ... PASSED".
 
+## End-to-end tests
+
+Automated checks against the **real Supabase project**, using a **dedicated test account**. Never use a real
+student account: the tests create and delete data (everything they add has the course code prefix `E2E `).
+
+One-time setup:
+
+1. Register an account for tests (for example `e2e-test@example.com`) and confirm its email if your project requires it.
+2. Add its credentials to `src/.env` (git-ignored) next to the Supabase URL and anon key:
+   ```
+   E2E_EMAIL=e2e-test@example.com
+   E2E_PASSWORD=a-long-random-password
+   ```
+3. `cd src && npx playwright install chromium` (downloads the browser once).
+
+Run everything with one command:
+
+```bash
+cd src
+npm run test:e2e              # functions script, then the browser test
+npm run test:e2e:functions    # only the Edge Function script
+npm run test:e2e:web          # only the Playwright test (starts `expo start --web` for you)
+```
+
+What it checks:
+
+- **Browser (`src/e2e/web.spec.ts`):** log in, open Courses, add a course and see it listed; a wrong password stays on the login screen.
+  Register is not automated because it would leave a new auth user behind on every run.
+- **Edge Functions (`src/e2e/functions.e2e.mjs`):** login, then for `generate-plan`, `process-document` and `reschedule-session`
+  the response codes for no token (401), empty body (400) and unknown id (404). It then adds a course and an exam, generates a plan,
+  moves a session (200, or 422 if a rule rejects it), uploads a generated PDF, and waits for `process-document` (202) to reach READY with a 5-question quiz.
+- The plan and PDF steps call the real LLM, so a run uses a few Groq requests and takes about a minute. If the project has no `LLM_*`
+  secrets those steps are reported as SKIP.
+- These tests are not part of `npm test` or CI because they need real credentials.
+
 ## CI/CD
 
 Live app: https://alaaelmir.github.io/AI-/
@@ -105,7 +140,8 @@ never edit or delete one that is already applied.
 
 ## Smoke test (two accounts)
 
-Edge Functions and screens have no automated end-to-end test. Before a demo, with accounts A and B:
+The end-to-end tests above cover login, courses and the Edge Functions. Groups, notifications and the two-account
+checks are still manual. Before a demo, with accounts A and B:
 
 1. A: add a course, an exam, an assignment due tomorrow. Dashboard shows it; Alerts gets a
    deadline notification within 15 minutes.

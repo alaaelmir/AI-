@@ -24,6 +24,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - `scripts/update-structure.sh` lists tracked files only, so local `.env`, `.expo` and `.temp` no longer leak into the README tree.
 
 ### Added
+- End-to-end tests (`npm run test:e2e` in `src/`): a Playwright test for login and add course on the web build, and a script that signs in as a dedicated test account and checks every Edge Function (401/400/404, generate-plan, reschedule-session, PDF to READY to quiz). Documented in `docs/setup.md`.
 - CI/CD documented in `docs/setup.md` (pipeline, secrets and variables, manual deploy, rollback, Supabase URL settings); README links the live app; requirements NFR-4 status updated (#36).
 - Deploy publishes the web app to GitHub Pages (https://alaaelmir.github.io/AI-/) after the Supabase deploy; `src/app.config.js` sets the `/AI-` base URL only when `EXPO_BASE_URL` is set, so local `expo start` is unchanged (#34).
 - `.github/workflows/deploy.yml`: after CI passes on main, applies new migrations and deploys every Edge Function, then runs `check-deploy.sh`. Skips until the Supabase secrets are set (#31). Also restored 4 Changed entries lost in the #39 merge (#33).

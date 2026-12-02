@@ -16,6 +16,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.8",
+    "@playwright/test": "^1.65.2",
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3"
   },
@@ -27,6 +28,9 @@
     "test:unit": "node --test lib/*.test.ts ../supabase/functions/_shared/*.test.ts",
     "test:sql": "node test-sql.mjs",
     "test": "npm run test:unit && npm run test:sql",
+    "test:e2e:functions": "node e2e/functions.e2e.mjs",
+    "test:e2e:web": "playwright test",
+    "test:e2e": "npm run test:e2e:functions && npm run test:e2e:web",
     "typecheck": "tsc --noEmit"
   },
   "private": true
