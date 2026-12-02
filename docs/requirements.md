@@ -325,7 +325,7 @@ Groups (and a project view), Alerts, Profile, plus sign in / register.
 | NFR-4 | Supabase Auth. HTTPS for the hosted Supabase project and the web app on GitHub Pages (https://alaaelmir.github.io/AI-/), deployed by `deploy.yml` after CI passes on `main`. |
 | NFR-5 | RLS on every table; functions check the caller's token and validate input and LLM output. |
 | NFR-6 | LLM key is only an Edge Function secret (`.env.example` holds only the Supabase URL and anon key). |
-| NFR-7 | Exam titles, due dates and topics, and lecture text, go to the LLM provider. Provider retention terms have not been reviewed. |
+| NFR-7 | Exam titles, due dates and topics, and lecture text, go to the LLM provider. Groq's terms were reviewed (see [groq-data-retention.md](groq-data-retention.md)): no training on inputs or outputs, not retained by default, but logs may be kept up to 30 days for abuse and reliability checks, and data is stored in the US. Acceptable for the MVP. Open action: the owner enables Zero Data Retention in the Groq console before real students use the app. The Data Processing Addendum was not read in full. |
 | NFR-8 | Met by the 5-minute stale rule and retry. |
 | NFR-9 | Provider set by environment variables; the call is inline in each function, not a shared adapter. |
 | NFR-10 | The Expo app runs in a browser; not tested on phones. WCAG is not addressed. |
