@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chipTone, courseMark, firstName, greetingFor, initials } from './design.ts';
+import { card, CHIP_TONES, chipTone, coral, courseMark, cream, firstName, green, greetingFor, initials, muted, teal } from './design.ts';
 import { buildDashboard } from './dashboard.ts';
 import { dayKey, groupByDay, monthGrid, shiftMonth } from './calendar.ts';
 import { validateReschedule } from './reschedule.ts';
@@ -153,4 +153,28 @@ test('groupByDay buckets by local day and sorts by time', () => {
 test('shiftMonth wraps across years', () => {
   assert.deepEqual(shiftMonth(2026, 11, 1), { year: 2027, month: 0 });
   assert.deepEqual(shiftMonth(2026, 0, -1), { year: 2025, month: 11 });
+});
+
+// WCAG 2.1 contrast ratio between two #rrggbb colours.
+function contrast(a: string, b: string): number {
+  const lum = (hex: string) => {
+    const [r, g, bl] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+test('text colours reach WCAG AA 4.5:1 on the surfaces they sit on', () => {
+  const surfaces = [card, cream, '#fff4f0'];
+  for (const text of [muted, coral, green, teal]) {
+    for (const bg of surfaces) assert.ok(contrast(text, bg) >= 4.5, `${text} on ${bg}`);
+  }
+  assert.ok(contrast('#ffffff', coral) >= 4.5, 'white on coral button');
+  for (const { bg, fg } of CHIP_TONES) {
+    assert.ok(contrast(fg, bg) >= 4.5, `chip ${fg} on ${bg}`);
+    assert.ok(contrast(fg, card) >= 4.5, `chip ${fg} on white`);
+    assert.ok(contrast('#ffffff', fg) >= 4.5, `white on selected chip ${fg}`);
+  }
 });

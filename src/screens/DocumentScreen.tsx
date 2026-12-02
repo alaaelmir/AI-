@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { card, cardShadow, coral, ink, muted } from '../lib/design';
+import { card, cardShadow, coral, green, ink, muted } from '../lib/design';
 import { scoreQuiz } from '../lib/quiz';
 import { supabase } from '../lib/supabase';
 import { Doc } from '../lib/types';
@@ -49,6 +49,10 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
           {q.options.map((opt, oi) => {
             const chosen = answers[qi] === oi;
             const isCorrect = q.correct_index === oi;
+            // Text marker so right/wrong/chosen never rely on colour alone.
+            const mark = submitted
+              ? (isCorrect ? (chosen ? '✓ Your answer, correct' : '✓ Correct answer') : chosen ? '✗ Your answer, wrong' : null)
+              : (chosen ? '● Selected' : null);
             return (
               <Pressable
                 key={oi}
@@ -62,6 +66,7 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
                 ]}
               >
                 <Text>{opt}</Text>
+                {mark && <Text style={styles.mark}>{mark}</Text>}
               </Pressable>
             );
           })}
@@ -95,7 +100,8 @@ const styles = StyleSheet.create({
   optionOn: { backgroundColor: '#efe4ff' },
   correct: { backgroundColor: '#e5f6d8' },
   wrong: { backgroundColor: '#ffe8df' },
-  score: { fontSize: 18, fontWeight: '800', marginTop: 12, color: '#3d8f2f' },
+  score: { fontSize: 18, fontWeight: '800', marginTop: 12, color: green },
+  mark: { color: ink, fontWeight: '700', fontSize: 12, marginTop: 4 },
   button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center', marginTop: 8 },
   disabled: { opacity: 0.5 },
   buttonText: { color: '#fff', fontWeight: '700' },

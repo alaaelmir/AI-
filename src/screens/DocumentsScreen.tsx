@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import CourseChip from '../components/CourseChip';
 import { FoldingForm } from '../components/Form';
-import { card, cardShadow, chipTone, coral, courseMark, ink, muted } from '../lib/design';
+import { card, cardShadow, chipTone, coral, courseMark, ink, muted, toneGreen, toneOrange, tonePurple } from '../lib/design';
 import { isStale, MAX_UPLOAD_BYTES, validateUpload } from '../lib/quiz';
 import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course, DOC_COLUMNS, Doc } from '../lib/types';
@@ -147,7 +147,7 @@ export default function DocumentsScreen() {
           const failed = item.status === 'FAILED' || stale;
           const course = courses.find((c) => c.id === item.course_id);
           const tone = chipTone(Math.max(0, courses.findIndex((c) => c.id === item.course_id)));
-          const statusTone = failed ? { bg: '#ffe8df', fg: '#e25b2a' } : item.status === 'READY' ? { bg: '#e5f6d8', fg: '#3d8f2f' } : { bg: '#efe4ff', fg: '#7a4dff' };
+          const statusTone = failed ? toneOrange : item.status === 'READY' ? toneGreen : tonePurple;
           return (
             <View style={styles.row}>
               <View style={[styles.badge, { backgroundColor: statusTone.bg }]}>

@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { card, cardShadow, coral, ink, muted } from '../lib/design';
+import { card, cardShadow, coral, ink, muted, toneGreen, toneOrange, tonePurple } from '../lib/design';
 import { supabase } from '../lib/supabase';
 import { AppNotification } from '../lib/types';
 
 const TONE: Record<AppNotification['type'], { bg: string; fg: string; mark: string }> = {
-  DEADLINE: { bg: '#ffe8df', fg: '#e25b2a', mark: '!' },
-  TASK_ASSIGNED: { bg: '#efe4ff', fg: '#7a4dff', mark: 'T' },
-  DOCUMENT_READY: { bg: '#e5f6d8', fg: '#3d8f2f', mark: 'L' },
+  DEADLINE: { ...toneOrange, mark: '!' },
+  TASK_ASSIGNED: { ...tonePurple, mark: 'T' },
+  DOCUMENT_READY: { ...toneGreen, mark: 'L' },
 };
 
 export default function NotificationsScreen({ onChanged }: { onChanged: () => void }) {

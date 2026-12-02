@@ -1,20 +1,26 @@
 // Visual helpers for the home layout. Colors stay here so screens and tests share them.
 
 export const ink = '#1c1b19';
-export const muted = '#8a847a';
+export const muted = '#6b665d';
 export const cream = '#f4f1ea';
 export const card = '#ffffff';
 export const line = '#ece7de';
 export const accent = '#5c4dff';
-export const coral = '#ff5d3a';
+export const coral = '#c43418';
+export const green = '#2f7a22';
+export const teal = '#17766e';
 
+// Every fg/bg pair reaches WCAG AA 4.5:1 (checked in lib.test.ts).
 export const CHIP_TONES = [
-  { bg: '#ffe8df', fg: '#e25b2a' },
-  { bg: '#efe4ff', fg: '#7a4dff' },
-  { bg: '#e5f6d8', fg: '#3d8f2f' },
-  { bg: '#dff6f2', fg: '#1f8f86' },
-  { bg: '#e5f0ff', fg: '#3a6fd8' },
+  { bg: '#ffe8df', fg: '#b8431a' },
+  { bg: '#efe4ff', fg: '#6a3df0' },
+  { bg: '#e5f6d8', fg: green },
+  { bg: '#dff6f2', fg: teal },
+  { bg: '#e5f0ff', fg: '#2f5fc4' },
 ];
+export const toneOrange = CHIP_TONES[0];
+export const tonePurple = CHIP_TONES[1];
+export const toneGreen = CHIP_TONES[2];
 
 export function greetingFor(date: Date): string {
   const hour = date.getHours();
