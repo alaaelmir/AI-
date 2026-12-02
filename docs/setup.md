@@ -138,6 +138,24 @@ normal pipeline redeploys the previous functions and web app. Migrations do **no
 `db push` only applies new files. To undo a migration, add a new migration that reverses it;
 never edit or delete one that is already applied.
 
+## Performance measurements
+
+`npm run perf` (from `src/`) measures NFR-1, NFR-2 and NFR-3 against the deployed project, using the same dedicated
+test account as the end-to-end tests (`E2E_EMAIL`, `E2E_PASSWORD`; see above). It prints a markdown table to paste into
+`docs/requirements.md` section 12.2.
+
+| NFR | What it times | Target |
+| --- | --- | --- |
+| NFR-1 | 30 reads of courses, items, study sessions and documents, one after another, then 10 in parallel | p95 under 500 ms |
+| NFR-2 | A 20-page PDF: document row plus storage upload (6 times), then the `process-document` request until its 202 | under 2 s |
+| NFR-3 | From the 202 until the 20-page PDF is READY or FAILED (a real LLM call) | under 2 min, ends READY |
+
+- It exits with code 1 if a target is missed. **Open one issue per missed target.**
+- Limits: one account on one machine over the public internet, so the numbers include your network. The parallel run
+  is 10 clients from one account, not the 100 users in NFR-1. Run it from the same place each time and note it.
+- It uses one document job of the daily limit (20) and one Groq call, and deletes everything it created.
+- Options: `PERF_READS` (default 30), `PERF_PARALLEL` (default 10), `PERF_PAGES` (default 20).
+
 ## Smoke test (two accounts)
 
 The end-to-end tests above cover login, courses and the Edge Functions. Groups, notifications and the two-account
