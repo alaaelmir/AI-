@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Field } from '../components/Form';
 import { accent, card, coral, cream, ink } from '../lib/design';
 import { supabase } from '../lib/supabase';
 
@@ -43,34 +44,35 @@ export default function AuthScreen() {
       <View style={styles.logo}><Text style={styles.logoMark}>✿</Text></View>
       <Text style={styles.title}>Student Companion</Text>
       {mode === 'register' && (
-        <TextInput style={styles.input} placeholder="Name" value={name} onChangeText={setName} />
+        <Field label="Name" placeholder="Your name" autoComplete="name" value={name} onChangeText={setName} />
       )}
-      <TextInput
-        style={styles.input}
-        placeholder="Email"
+      <Field
+        label="Email"
+        placeholder="you@example.com"
         autoCapitalize="none"
         autoComplete="email"
         keyboardType="email-address"
         value={email}
         onChangeText={setEmail}
       />
-      <TextInput
-        style={styles.input}
-        placeholder="Password (8+ characters)"
+      <Field
+        label="Password"
+        hint="8+ characters"
+        placeholder="Password"
         secureTextEntry
         autoCapitalize="none"
         value={password}
         onChangeText={setPassword}
       />
       {message && <Text style={styles.message}>{message}</Text>}
-      <Pressable style={[styles.button, busy && styles.disabled]} onPress={submit} disabled={busy}>
+      <Pressable accessibilityRole="button" style={[styles.button, busy && styles.disabled]} onPress={submit} disabled={busy}>
         {busy ? (
           <ActivityIndicator color="#fff" />
         ) : (
           <Text style={styles.buttonText}>{mode === 'login' ? 'Log in' : 'Register'}</Text>
         )}
       </Pressable>
-      <Pressable onPress={() => { setMode(mode === 'login' ? 'register' : 'login'); setMessage(null); }}>
+      <Pressable accessibilityRole="button" onPress={() => { setMode(mode === 'login' ? 'register' : 'login'); setMessage(null); }}>
         <Text style={styles.link}>
           {mode === 'login' ? 'No account? Register' : 'Have an account? Log in'}
         </Text>

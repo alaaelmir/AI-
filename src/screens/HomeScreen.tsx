@@ -73,13 +73,14 @@ export default function HomeScreen({ email }: { email: string }) {
           <View style={styles.logo}><Flower /></View>
           {expanded && <Text style={styles.brandText}>Companion</Text>}
         </Pressable>
-        <View style={styles.nav}>
+        <View accessibilityRole="tablist" style={styles.nav}>
           {NAV.map((item) => {
             const on = tab === item.id;
             return (
               <Pressable
                 key={item.id}
-                accessibilityRole="button"
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
                 accessibilityLabel={item.id === 'notifications' && unread > 0 ? `${item.label}, ${unread} unread` : item.label}
                 onPress={() => setTab(item.id)}
                 onPointerEnter={() => setHoverTab(item.id)}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Field } from '../components/Form';
 import { card, cardShadow, coral, ink, initials, muted } from '../lib/design';
 import { supabase } from '../lib/supabase';
 
@@ -24,12 +25,12 @@ export default function ProfileScreen({ email }: { email: string }) {
         <View style={styles.photo}><Text style={styles.photoText}>{initials(name, email)}</Text></View>
         <Text style={styles.title}>{name.trim() || email}</Text>
         <Text style={styles.meta}>{email}</Text>
-        <TextInput style={styles.input} placeholder="Name" value={name} onChangeText={setName} />
-        <Pressable style={styles.button} onPress={save}>
+        <Field label="Name" placeholder="Your name" value={name} onChangeText={setName} />
+        <Pressable accessibilityRole="button" style={styles.button} onPress={save}>
           <Text style={styles.buttonText}>Save</Text>
         </Pressable>
         {message && <Text style={styles.meta}>{message}</Text>}
-        <Pressable onPress={() => supabase.auth.signOut()}>
+        <Pressable accessibilityRole="button" onPress={() => supabase.auth.signOut()}>
           <Text style={styles.link}>Log out</Text>
         </Pressable>
       </View>

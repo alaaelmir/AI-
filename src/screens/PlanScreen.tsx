@@ -156,7 +156,8 @@ export default function PlanScreen() {
             const tone = chipTone(index);
             const on = selected.includes(e.id);
             return (
-              <Pressable key={e.id} onPress={() => toggleExam(e.id)}
+              <Pressable key={e.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
+                onPress={() => toggleExam(e.id)}
                 style={[styles.chip, { backgroundColor: on ? tone.fg : tone.bg }]}>
                 <Text style={{ color: on ? '#fff' : ink, fontWeight: '700' }}>
                   {e.title} · {new Date(e.due_at).toLocaleDateString()}
@@ -170,22 +171,22 @@ export default function PlanScreen() {
         <Text style={styles.label}>Daily study window</Text>
         <View style={styles.window}>
           <Text>From</Text>
-          <TextInput style={[styles.input, styles.hour]} keyboardType="numeric" value={startHour} onChangeText={setStartHour} />
-          <Text>and</Text>
-          <TextInput style={[styles.input, styles.hour]} keyboardType="numeric" value={endHour} onChangeText={setEndHour} />
-          <Text>o'clock</Text>
+          <TextInput accessibilityLabel="Study window start hour" style={[styles.input, styles.hour]} keyboardType="numeric" value={startHour} onChangeText={setStartHour} />
+          <Text>to</Text>
+          <TextInput accessibilityLabel="Study window end hour" style={[styles.input, styles.hour]} keyboardType="numeric" value={endHour} onChangeText={setEndHour} />
+          <Text>o'clock (0 to 24)</Text>
         </View>
         <Field label="Topics (optional)" placeholder="recursion, graphs, sorting"
           value={topics} onChangeText={setTopics} maxLength={500} />
-        <Pressable style={[styles.button, busy && styles.disabled]} onPress={() => generate()} disabled={busy}>
+        <Pressable accessibilityRole="button" style={[styles.button, busy && styles.disabled]} onPress={() => generate()} disabled={busy}>
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Generate plan</Text>}
         </Pressable>
-        <Pressable style={[styles.secondary, busy && styles.disabled]} onPress={() => generate(true)} disabled={busy}>
+        <Pressable accessibilityRole="button" style={[styles.secondary, busy && styles.disabled]} onPress={() => generate(true)} disabled={busy}>
           <Text style={styles.link}>Rebalance remaining sessions</Text>
         </Pressable>
       </FoldingForm>
       {missed > 0 && (
-        <Pressable onPress={() => setFormOpen(true)} style={styles.notice}>
+        <Pressable accessibilityRole="button" onPress={() => setFormOpen(true)} style={styles.notice}>
           <Text style={styles.meta}>
             {missed} unfinished session(s) are overdue. <Text style={styles.link}>Open settings to rebalance</Text>
           </Text>
@@ -206,7 +207,9 @@ export default function PlanScreen() {
           const tone = chipTone(exams.findIndex((e) => e.id === item.exam_id));
           return (
           <View style={styles.row}>
-            <Pressable onPress={() => toggleSession(item)} style={[styles.badge, { backgroundColor: item.done ? toneGreen.bg : tone.bg }]}>
+            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: item.done }}
+              accessibilityLabel={`Done: ${item.topic}`}
+              onPress={() => toggleSession(item)} style={[styles.badge, { backgroundColor: item.done ? toneGreen.bg : tone.bg }]}>
               <Text style={{ color: item.done ? green : tone.fg, fontWeight: '800' }}>{item.done ? '✓' : '✦'}</Text>
             </Pressable>
             <View style={{ flex: 1, gap: 2 }}>
@@ -215,15 +218,15 @@ export default function PlanScreen() {
                 {titleOf(item.exam_id)} · {new Date(item.starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {item.duration_minutes} min
               </Text>
               {!item.done && (
-                <Pressable onPress={() => { setMoveId(moveId === item.id ? null : item.id); setMoveText(''); }}>
+                <Pressable accessibilityRole="button" onPress={() => { setMoveId(moveId === item.id ? null : item.id); setMoveText(''); }}>
                   <Text style={styles.link}>Reschedule</Text>
                 </Pressable>
               )}
               {moveId === item.id && (
                 <View style={styles.window}>
-                  <TextInput style={[styles.input, { flex: 1 }]} placeholder="YYYY-MM-DD HH:MM"
+                  <TextInput accessibilityLabel="New date and time" style={[styles.input, { flex: 1 }]} placeholder="YYYY-MM-DD HH:MM"
                     value={moveText} onChangeText={setMoveText} />
-                  <Pressable style={styles.moveButton} onPress={() => reschedule(item)}>
+                  <Pressable accessibilityRole="button" style={styles.moveButton} onPress={() => reschedule(item)}>
                     <Text style={styles.buttonText}>Move</Text>
                   </Pressable>
                 </View>
