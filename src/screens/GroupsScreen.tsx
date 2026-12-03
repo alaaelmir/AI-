@@ -81,7 +81,7 @@ export default function GroupsScreen() {
             <CourseChip key={c.id} code={c.code} name={c.name} index={index} selected={courseId === c.id} onPress={() => setCourseId(courseId === c.id ? null : c.id)} />
           ))}
         </View>
-        <Pressable style={styles.button} onPress={create}>
+        <Pressable accessibilityRole="button" style={styles.button} onPress={create}>
           <Text style={styles.buttonText}>Create project</Text>
         </Pressable>
         {error && <Text style={styles.error}>{error}</Text>}
@@ -95,7 +95,7 @@ export default function GroupsScreen() {
           const course = courses.find((c) => c.code === item.course_label);
           const tone = chipTone(Math.max(0, courses.findIndex((c) => c.id === course?.id)));
           return (
-            <Pressable style={styles.row} onPress={() => setOpenId(item.id)}>
+            <Pressable accessibilityRole="button" style={styles.row} onPress={() => setOpenId(item.id)}>
               <View style={[styles.badge, { backgroundColor: tone.bg }]}>
                 <Text style={{ color: tone.fg, fontWeight: '800' }}>{courseMark(course?.name ?? item.title, item.course_label ?? '')}</Text>
               </View>

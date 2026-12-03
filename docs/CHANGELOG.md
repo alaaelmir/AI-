@@ -8,6 +8,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ## [Unreleased]
 
 ### Fixed
+- Screen readers get proper semantics: every touchable has a role, inputs have labels (sign-in and Profile now use labelled fields), and nav tabs, course chips, exam/assignment toggles, Plan exam chips, task status and assignee chips and quiz options expose their selected state. The done badges on Upcoming and Plan are labelled checkboxes. Courses: Edit and Archive are separate buttons beside the row, and Archive asks to confirm. A unit test fails if a new Pressable lacks a role or a TextInput lacks a label (#56).
 - Failures are no longer silent or dead ends: Upcoming shows list errors (load, done, delete, log hours) outside the folded form with Retry; a failed session load and a failed Dashboard load show a friendly message with Retry; unread count and name keep their last value when a fetch fails (#57).
 - Text contrast reaches WCAG AA 4.5:1: coral, muted grey, green, teal and chip colours are darker, and a unit test guards the ratios. Lecture quiz answers now carry text markers ("Selected", "Correct answer", "Your answer, wrong") instead of colour alone (#55).
 

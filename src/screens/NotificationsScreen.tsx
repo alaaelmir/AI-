@@ -48,7 +48,7 @@ export default function NotificationsScreen({ onChanged }: { onChanged: () => vo
       <View style={styles.header}>
         <Text style={styles.meta}>{unread} unread</Text>
         {unread > 0 && (
-          <Pressable onPress={markAllRead}><Text style={styles.link}>Mark all read</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={markAllRead}><Text style={styles.link}>Mark all read</Text></Pressable>
         )}
       </View>
       {error && <Text style={styles.error}>{error}</Text>}
@@ -59,7 +59,7 @@ export default function NotificationsScreen({ onChanged }: { onChanged: () => vo
         renderItem={({ item }) => {
           const tone = TONE[item.type];
           return (
-            <Pressable style={[styles.row, item.state === 'UNREAD' && { backgroundColor: tone.bg }]} onPress={() => markRead(item)}>
+            <Pressable accessibilityRole="button" style={[styles.row, item.state === 'UNREAD' && { backgroundColor: tone.bg }]} onPress={() => markRead(item)}>
               <View style={[styles.badge, { backgroundColor: item.state === 'UNREAD' ? card : tone.bg }]}>
                 <Text style={[styles.badgeText, { color: tone.fg }]}>{tone.mark}</Text>
               </View>

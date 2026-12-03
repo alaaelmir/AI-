@@ -35,7 +35,7 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
 
   return (
     <ScrollView contentContainerStyle={styles.pad}>
-      <Pressable onPress={onBack}><Text style={styles.link}>‹ Back</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={onBack}><Text style={styles.link}>‹ Back</Text></Pressable>
       <Text style={styles.title}>{doc.title}</Text>
       {doc.page_count != null && <Text style={styles.meta}>{doc.page_count} page(s)</Text>}
 
@@ -44,7 +44,7 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
 
       <Text style={styles.heading}>Quiz</Text>
       {quiz.map((q, qi) => (
-        <View key={qi} style={styles.question}>
+        <View key={qi} accessibilityRole="radiogroup" style={styles.question}>
           <Text style={styles.q}>{qi + 1}. {q.question}</Text>
           {q.options.map((opt, oi) => {
             const chosen = answers[qi] === oi;
@@ -56,6 +56,8 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
             return (
               <Pressable
                 key={oi}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: chosen, disabled: submitted }}
                 disabled={submitted}
                 onPress={() => setAnswers((cur) => cur.map((a, i) => (i === qi ? oi : a)))}
                 style={[
@@ -76,10 +78,10 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
       {submitted ? (
         <>
           <Text style={styles.score}>Score: {score} / {quiz.length}</Text>
-          <Pressable style={styles.button} onPress={retake}><Text style={styles.buttonText}>Retake</Text></Pressable>
+          <Pressable accessibilityRole="button" style={styles.button} onPress={retake}><Text style={styles.buttonText}>Retake</Text></Pressable>
         </>
       ) : (
-        <Pressable style={[styles.button, !allAnswered && styles.disabled]} onPress={submit} disabled={!allAnswered}>
+        <Pressable accessibilityRole="button" style={[styles.button, !allAnswered && styles.disabled]} onPress={submit} disabled={!allAnswered}>
           <Text style={styles.buttonText}>Submit answers</Text>
         </Pressable>
       )}
