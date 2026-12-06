@@ -129,7 +129,7 @@ export default function DocumentsScreen() {
           ))}
         </View>
         <CourseInfo course={courses.find((c) => c.id === courseId)} />
-        <Pressable style={[styles.button, busy && styles.disabled]} onPress={upload} disabled={busy}>
+        <Pressable accessibilityRole="button" style={[styles.button, busy && styles.disabled]} onPress={upload} disabled={busy}>
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Choose PDF</Text>}
         </Pressable>
       </FoldingForm>
@@ -157,7 +157,7 @@ export default function DocumentsScreen() {
                 <Text style={styles.docTitle}>{item.title}</Text>
                 <Text style={[styles.meta, { color: tone.fg }]}>{codeOf(item.course_id)}{course?.professor ? ` · ${course.professor}` : ''} · {new Date(item.created_at).toLocaleDateString()}</Text>
                 {item.status === 'READY' && (
-                  <Pressable onPress={() => setOpenId(item.id)}><Text style={styles.link}>Open summary and quiz</Text></Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => setOpenId(item.id)}><Text style={styles.link}>Open summary and quiz</Text></Pressable>
                 )}
                 {item.status === 'PROCESSING' && !stale && <Text style={styles.meta}>Processing…</Text>}
                 {failed && (
@@ -165,17 +165,17 @@ export default function DocumentsScreen() {
                     <Text style={styles.error}>
                       Failed: {stale ? 'processing timed out.' : item.fail_reason ?? 'unknown error.'}
                     </Text>
-                    <Pressable onPress={() => retry(item)}><Text style={styles.link}>Retry</Text></Pressable>
+                    <Pressable accessibilityRole="button" onPress={() => retry(item)}><Text style={styles.link}>Retry</Text></Pressable>
                   </>
                 )}
               </View>
               {deleteId === item.id ? (
                 <View style={{ gap: 4 }}>
-                  <Pressable onPress={() => remove(item)}><Text style={styles.error}>Confirm delete</Text></Pressable>
-                  <Pressable onPress={() => setDeleteId(null)}><Text style={styles.link}>Cancel</Text></Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => remove(item)}><Text style={styles.error}>Confirm delete</Text></Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => setDeleteId(null)}><Text style={styles.link}>Cancel</Text></Pressable>
                 </View>
               ) : (
-                <Pressable onPress={() => setDeleteId(item.id)}><Text style={styles.error}>Delete</Text></Pressable>
+                <Pressable accessibilityRole="button" onPress={() => setDeleteId(item.id)}><Text style={styles.error}>Delete</Text></Pressable>
               )}
             </View>
           );

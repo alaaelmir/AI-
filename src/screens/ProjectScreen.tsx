@@ -97,7 +97,7 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
 
   return (
     <ScrollView contentContainerStyle={styles.pad}>
-      <Pressable onPress={onBack}><Text style={styles.link}>‹ Back</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={onBack}><Text style={styles.link}>‹ Back</Text></Pressable>
       <Text style={styles.title}>{project.title}</Text>
       <Text style={styles.meta}>
         {project.course_label ? `${project.course_label} · ` : ''}due {formatDue(project.deadline)}
@@ -112,9 +112,9 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
           <Text style={{ flex: 1 }}>{displayName(m)}{m.id === project.owner_id ? ' (owner)' : ''}</Text>
           {isOwner && m.id !== meId && (
             confirm === `member:${m.id}` ? (
-              <Pressable onPress={() => removeMember(m.id)}><Text style={styles.error}>Confirm remove</Text></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => removeMember(m.id)}><Text style={styles.error}>Confirm remove</Text></Pressable>
             ) : (
-              <Pressable onPress={() => setConfirm(`member:${m.id}`)}><Text style={styles.error}>Remove</Text></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => setConfirm(`member:${m.id}`)}><Text style={styles.error}>Remove</Text></Pressable>
             )
           )}
         </View>
@@ -124,7 +124,7 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
           <Field style={{ flex: 1 }} label="Invite a member" placeholder="classmate@university.edu" autoCapitalize="none"
             keyboardType="email-address" value={email} onChangeText={setEmail}
             hint="They need an account in the app first." />
-          <Pressable style={styles.smallButton} onPress={addMember}><Text style={styles.buttonText}>Add</Text></Pressable>
+          <Pressable accessibilityRole="button" style={styles.smallButton} onPress={addMember}><Text style={styles.buttonText}>Add</Text></Pressable>
         </View>
       )}
 
@@ -138,16 +138,17 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
             <Text style={styles.meta}>{nameOf(t.assignee_id)} · due {formatDue(t.due_at)}</Text>
             <View style={styles.line}>
               {STATUSES.map((s) => (
-                <Pressable key={s} disabled={!canSetStatus} onPress={() => setStatus(t, s)}
+                <Pressable key={s} accessibilityRole="radio" accessibilityState={{ checked: t.status === s, disabled: !canSetStatus }}
+                  disabled={!canSetStatus} onPress={() => setStatus(t, s)}
                   style={[styles.chip, t.status === s && styles.chipOn, !canSetStatus && styles.disabled]}>
                   <Text style={t.status === s && styles.chipOnText}>{STATUS_LABEL[s]}</Text>
                 </Pressable>
               ))}
               {isOwner && (
                 confirm === `task:${t.id}` ? (
-                  <Pressable onPress={() => deleteTask(t.id)}><Text style={styles.error}>Confirm delete</Text></Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => deleteTask(t.id)}><Text style={styles.error}>Confirm delete</Text></Pressable>
                 ) : (
-                  <Pressable onPress={() => setConfirm(`task:${t.id}`)}><Text style={styles.error}>Delete</Text></Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => setConfirm(`task:${t.id}`)}><Text style={styles.error}>Delete</Text></Pressable>
                 )
               )}
             </View>
@@ -166,16 +167,18 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
         hint="Format: YYYY-MM-DD" error={due.trim().length >= 10 && !parseDueDate(due) ? 'Use a real date, like 2026-12-01.' : null} />
       <Text style={styles.label}>Assign to</Text>
       <View style={styles.line}>
-        <Pressable onPress={() => setAssignee(null)} style={[styles.chip, assignee === null && styles.chipOn]}>
+        <Pressable accessibilityRole="radio" accessibilityState={{ checked: assignee === null }}
+          onPress={() => setAssignee(null)} style={[styles.chip, assignee === null && styles.chipOn]}>
           <Text style={assignee === null && styles.chipOnText}>Unassigned</Text>
         </Pressable>
         {members.map((m) => (
-          <Pressable key={m.id} onPress={() => setAssignee(m.id)} style={[styles.chip, assignee === m.id && styles.chipOn]}>
+          <Pressable key={m.id} accessibilityRole="radio" accessibilityState={{ checked: assignee === m.id }}
+            onPress={() => setAssignee(m.id)} style={[styles.chip, assignee === m.id && styles.chipOn]}>
             <Text style={assignee === m.id && styles.chipOnText}>{displayName(m)}</Text>
           </Pressable>
         ))}
       </View>
-      <Pressable style={[styles.button, !canCreateTasks(members.length) && styles.disabled]} onPress={addTask}>
+      <Pressable accessibilityRole="button" style={[styles.button, !canCreateTasks(members.length) && styles.disabled]} onPress={addTask}>
         <Text style={styles.buttonText}>Add task</Text>
       </Pressable>
       </View>
@@ -183,9 +186,9 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
       {isOwner && (
         <View style={{ marginTop: 24 }}>
           {confirm === 'project' ? (
-            <Pressable onPress={deleteProject}><Text style={styles.error}>Confirm: delete project and all its tasks</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={deleteProject}><Text style={styles.error}>Confirm: delete project and all its tasks</Text></Pressable>
           ) : (
-            <Pressable onPress={() => setConfirm('project')}><Text style={styles.error}>Delete project</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => setConfirm('project')}><Text style={styles.error}>Delete project</Text></Pressable>
           )}
         </View>
       )}

@@ -14,6 +14,7 @@ export default function CoursesScreen() {
   const [description, setDescription] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
+  const [archiveId, setArchiveId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -59,6 +60,7 @@ export default function CoursesScreen() {
   }
 
   async function setArchived(c: Course, archived: boolean) {
+    setArchiveId(null);
     const { error } = await supabase.from('courses').update({ archived }).eq('id', c.id);
     if (error) setError(error.message);
     else load();
@@ -101,15 +103,15 @@ export default function CoursesScreen() {
         <Field label="Professor" placeholder="Dr. Jane Smith" value={professor} onChangeText={setProfessor} maxLength={120} />
         <Field label="Description" placeholder="What the course covers, room, office hours..." value={description}
           onChangeText={setDescription} maxLength={1000} multiline hint="Optional" />
-        <Pressable style={styles.button} onPress={save}>
+        <Pressable accessibilityRole="button" style={styles.button} onPress={save}>
           <Text style={styles.buttonText}>{editingId ? 'Save course' : 'Add course'}</Text>
         </Pressable>
         {editingId && (
-          <Pressable onPress={reset}><Text style={styles.link}>Cancel edit</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={reset}><Text style={styles.link}>Cancel edit</Text></Pressable>
         )}
       </FoldingForm>
       {error && <Text style={styles.error}>{error}</Text>}
-      <Pressable onPress={() => setShowArchived(!showArchived)} style={styles.toggle}>
+      <Pressable accessibilityRole="button" onPress={() => setShowArchived(!showArchived)} style={styles.toggle}>
         <Text style={styles.link}>{showArchived ? 'Hide archived' : 'Show archived'}</Text>
       </Pressable>
       <FlatList
@@ -123,8 +125,9 @@ export default function CoursesScreen() {
         renderItem={({ item }) => {
           const tone = chipTone(courses.findIndex((c) => c.id === item.id));
           return (
+            <View style={styles.row}>
             <Pressable accessibilityRole="button" accessibilityLabel={`Open ${item.name}`}
-              onPress={() => setOpenId(item.id)} style={styles.row}>
+              onPress={() => setOpenId(item.id)} style={styles.rowMain}>
               <View style={[styles.badge, { backgroundColor: item.archived ? '#ece7de' : tone.bg }]}>
                 <Text style={[styles.badgeText, { color: item.archived ? muted : tone.fg }]}>{courseMark(item.name, item.code)}</Text>
               </View>
@@ -134,11 +137,29 @@ export default function CoursesScreen() {
                 {item.professor ? <Text style={styles.meta}>{item.professor}</Text> : null}
                 {item.description ? <Text style={styles.meta} numberOfLines={2}>{item.description}</Text> : null}
               </View>
-              <Pressable onPress={() => edit(item)}><Text style={styles.link}>Edit</Text></Pressable>
-              <Pressable onPress={() => setArchived(item, !item.archived)}>
-                <Text style={styles.link}>{item.archived ? 'Restore' : 'Archive'}</Text>
-              </Pressable>
             </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${item.name}`} onPress={() => edit(item)}>
+              <Text style={styles.link}>Edit</Text>
+            </Pressable>
+            {item.archived ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={`Restore ${item.name}`} onPress={() => setArchived(item, false)}>
+                <Text style={styles.link}>Restore</Text>
+              </Pressable>
+            ) : archiveId === item.id ? (
+              <>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Confirm archive ${item.name}`} onPress={() => setArchived(item, true)}>
+                  <Text style={styles.danger}>Confirm archive</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Cancel archive" onPress={() => setArchiveId(null)}>
+                  <Text style={styles.link}>Cancel</Text>
+                </Pressable>
+              </>
+            ) : (
+              <Pressable accessibilityRole="button" accessibilityLabel={`Archive ${item.name}`} onPress={() => setArchiveId(item.id)}>
+                <Text style={styles.link}>Archive</Text>
+              </Pressable>
+            )}
+            </View>
           );
         }}
       />
@@ -161,6 +182,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row', gap: 12, alignItems: 'center',
     backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow,
   },
+  rowMain: { flex: 1, flexDirection: 'row', gap: 12, alignItems: 'center' },
+  danger: { color: '#b00020', fontWeight: '700' },
   badge: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontWeight: '800' },
   code: { fontWeight: '800' },
