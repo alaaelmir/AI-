@@ -3,6 +3,7 @@ import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 import CourseChip from '../components/CourseChip';
 import { ErrorNotice, Field, FoldingForm } from '../components/Form';
 import { daysLeft, formatDue, parseDueDate } from '../lib/dates';
+import { openUpcoming } from '../lib/upcoming';
 import { card, cardShadow, CHIP_TONES, chipTone, coral, courseMark, green, ink, muted } from '../lib/design';
 import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course, ITEM_COLUMNS, Item } from '../lib/types';
@@ -138,12 +139,8 @@ export default function UpcomingScreen() {
   }
 
   const liveCourses = courses.filter((c) => !c.archived);
-  const liveIds = new Set(liveCourses.map((c) => c.id));
   const codeOf = (id: string) => courses.find((c) => c.id === id)?.code ?? '';
-  // Open items first (soonest due), done items last. Archived courses are hidden.
-  const sorted = items
-    .filter((i) => liveIds.has(i.course_id))
-    .sort((a, b) => Number(a.done) - Number(b.done) || a.due_at.localeCompare(b.due_at));
+  const sorted = openUpcoming(items, courses);
 
   return (
     <View style={styles.container}>

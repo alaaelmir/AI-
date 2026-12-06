@@ -8,6 +8,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ## [Unreleased]
 
 ### Fixed
+- Upcoming lists only open exams and assignments, soonest due date first. Done items stay on the course page (#47).
 - Failures are no longer silent or dead ends: Upcoming shows list errors (load, done, delete, log hours) outside the folded form with Retry; a failed session load and a failed Dashboard load show a friendly message with Retry; unread count and name keep their last value when a fetch fails (#57).
 - Text contrast reaches WCAG AA 4.5:1: coral, muted grey, green, teal and chip colours are darker, and a unit test guards the ratios. Lecture quiz answers now carry text markers ("Selected", "Correct answer", "Your answer, wrong") instead of colour alone (#55).
 

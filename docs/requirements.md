@@ -292,7 +292,7 @@ noted; **Not built** = no code.
 | FR-1.3 | Done | Add, edit, delete exams with duration and topics. |
 | FR-1.4 | Done | Mark done/open; overdue and days left shown. |
 | FR-1.5 | Done | Log hours on an item (0 to 24 per entry). |
-| FR-1.6 | Partial | Upcoming tab: open items first by due date, done items last, archived courses hidden. It is not limited to open items. |
+| FR-1.6 | Done | Upcoming tab lists open items only, soonest due date first. Done items stay on the course page. Archived courses stay hidden. |
 | FR-1.7 | Done | `create_deadline_notifications()` runs every 15 minutes via `pg_cron` (needs the extension enabled); skips archived courses. |
 | FR-2.1 | Done | As specified (hours, window, topics, time-zone offset). |
 | FR-2.2, FR-2.3 | Done | `NoUpcomingExams` returns 422 and creates nothing. |
