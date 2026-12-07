@@ -48,6 +48,7 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
             <Text style={[styles.code, { color: tone.fg }]}>{course.code}{course.archived ? ' · archived' : ''}</Text>
             <Text style={styles.title}>{course.name}</Text>
             <Text style={styles.meta}>{course.professor ? `Taught by ${course.professor}` : 'No professor added'}</Text>
+            {course.semester ? <Text style={styles.meta}>Semester: {course.semester}</Text> : null}
           </View>
           <Pressable accessibilityRole="button" onPress={onEdit}><Text style={styles.link}>Edit</Text></Pressable>
         </View>

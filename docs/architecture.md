@@ -78,7 +78,7 @@ defaulting to `auth.uid()`.
 
 | Table | Purpose | Notes |
 | --- | --- | --- |
-| `courses` | Course of a student | `code`, `name`, `archived`, optional `professor` and `description`. No semester. |
+| `courses` | Course of a student | `code`, `name`, `archived`, optional `professor`, `description` and `semester` (free text, up to 40 characters). |
 | `items` | Exam or assignment | `type` is `exam` or `assignment` (replaces AcademicItem, Assignment, Exam and the factory). `done` is the `OPEN`/`DONE` status. Assignment fields: `weight`, `est_hours`, `hours_logged`. Exam fields: `duration_min`, `topics`. |
 | `study_sessions` | One scheduled study block | Belongs to an exam item. A "study plan" is the set of a student's sessions; there is no `StudyPlan` table. |
 | `documents` | Lecture PDF | Status `PROCESSING`/`READY`/`FAILED`, `summary`, `quiz` (JSON array of questions) live here. Clients cannot update it. |

@@ -77,6 +77,7 @@ Example of a real entry once you start building:
 ## [Unreleased]
 
 ### Added
+- Courses have an optional semester (e.g. `Fall 2026`, up to 40 characters), editable in the course form and shown in the course list and detail. Migration 0011 with SQL tests (#46).
 - Study-partner matching by course (#12)
 
 ### Fixed
