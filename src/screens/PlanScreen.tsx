@@ -1,6 +1,7 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { Field, FoldingForm } from '../components/Form';
 import { validateReschedule } from '../lib/reschedule';
 import { card, cardShadow, chipTone, coral, green, ink, muted, toneGreen } from '../lib/design';
@@ -41,7 +42,8 @@ export default function PlanScreen() {
     setSessions(s.data ?? []);
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  const loaded = useFirstLoad(load);
+  const [moving, submitMove] = useSubmit();
 
   const toggleExam = (id: string) =>
     setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
@@ -144,14 +146,14 @@ export default function PlanScreen() {
   return (
     <View style={styles.container}>
       <FoldingForm
-        open={formOpen || sessions.length === 0}
+        open={formOpen || (loaded && sessions.length === 0)}
         onToggle={setFormOpen}
         openLabel="Plan settings"
         title="Plan settings"
       >
         <Text style={styles.label}>Exams to plan for</Text>
         <View style={styles.chips}>
-          {exams.length === 0 && <Text style={styles.meta}>No upcoming exams. Add one in Upcoming.</Text>}
+          {loaded && exams.length === 0 && <Text style={styles.meta}>No upcoming exams. Add one in Upcoming.</Text>}
           {exams.map((e, index) => {
             const tone = chipTone(index);
             const on = selected.includes(e.id);
@@ -201,7 +203,7 @@ export default function PlanScreen() {
           if (formOpen && !busy && e.nativeEvent.contentOffset.y > 24) setFormOpen(false);
         }}
         keyExtractor={(s) => s.id}
-        ListEmptyComponent={<Text style={styles.empty}>No study sessions yet.</Text>}
+        ListEmptyComponent={loaded ? <Text style={styles.empty}>No study sessions yet.</Text> : <Loading />}
         renderSectionHeader={({ section }) => <Text style={styles.day}>{section.title}</Text>}
         renderItem={({ item }) => {
           const tone = chipTone(exams.findIndex((e) => e.id === item.exam_id));
@@ -226,8 +228,8 @@ export default function PlanScreen() {
                 <View style={styles.window}>
                   <TextInput accessibilityLabel="New date and time" style={[styles.input, { flex: 1 }]} placeholder="YYYY-MM-DD HH:MM"
                     value={moveText} onChangeText={setMoveText} />
-                  <Pressable accessibilityRole="button" style={styles.moveButton} onPress={() => reschedule(item)}>
-                    <Text style={styles.buttonText}>Move</Text>
+                  <Pressable accessibilityRole="button" style={[styles.moveButton, moving && styles.disabled]} disabled={moving} onPress={() => submitMove(() => reschedule(item))}>
+                    <Text style={styles.buttonText}>{moving ? 'Moving…' : 'Move'}</Text>
                   </Pressable>
                 </View>
               )}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { Field, FoldingForm } from '../components/Form';
 import { card, cardShadow, chipTone, coral, courseMark, ink, muted } from '../lib/design';
 import { supabase } from '../lib/supabase';
@@ -28,7 +29,8 @@ export default function CoursesScreen() {
     else setCourses(data ?? []);
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  const loaded = useFirstLoad(load);
+  const [saving, submitSave] = useSubmit();
 
   function reset() {
     setEditingId(null);
@@ -91,7 +93,7 @@ export default function CoursesScreen() {
   return (
     <View style={styles.container}>
       <FoldingForm
-        open={formOpen || courses.length === 0}
+        open={formOpen || (loaded && courses.length === 0)}
         onToggle={(next) => (next ? setFormOpen(true) : reset())}
         openLabel="New course"
         title={editingId ? 'Edit course' : 'New course'}
@@ -103,8 +105,8 @@ export default function CoursesScreen() {
         <Field label="Professor" placeholder="Dr. Jane Smith" value={professor} onChangeText={setProfessor} maxLength={120} />
         <Field label="Description" placeholder="What the course covers, room, office hours..." value={description}
           onChangeText={setDescription} maxLength={1000} multiline hint="Optional" />
-        <Pressable accessibilityRole="button" style={styles.button} onPress={save}>
-          <Text style={styles.buttonText}>{editingId ? 'Save course' : 'Add course'}</Text>
+        <Pressable accessibilityRole="button" style={[styles.button, saving && styles.disabled]} disabled={saving} onPress={() => submitSave(save)}>
+          <Text style={styles.buttonText}>{saving ? 'Saving…' : editingId ? 'Save course' : 'Add course'}</Text>
         </Pressable>
         {editingId && (
           <Pressable accessibilityRole="button" onPress={reset}><Text style={styles.link}>Cancel edit</Text></Pressable>
@@ -121,7 +123,7 @@ export default function CoursesScreen() {
           if (formOpen && !editingId && e.nativeEvent.contentOffset.y > 24) setFormOpen(false);
         }}
         keyExtractor={(c) => c.id}
-        ListEmptyComponent={<Text style={styles.empty}>No courses yet.</Text>}
+        ListEmptyComponent={loaded ? <Text style={styles.empty}>No courses yet.</Text> : <Loading />}
         renderItem={({ item }) => {
           const tone = chipTone(courses.findIndex((c) => c.id === item.id));
           return (
@@ -174,6 +176,7 @@ const styles = StyleSheet.create({
   half: { flex: 1 },
   meta: { color: muted, fontSize: 13, marginTop: 2 },
   button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
+  disabled: { opacity: 0.6 },
   buttonText: { color: '#fff', fontWeight: '700' },
   link: { color: coral, fontWeight: '700' },
   error: { color: '#b00020' },

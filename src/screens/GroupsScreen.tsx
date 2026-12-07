@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { Field, FoldingForm } from '../components/Form';
 import CourseChip from '../components/CourseChip';
 import { formatDue, parseDueDate } from '../lib/dates';
@@ -36,7 +37,8 @@ export default function GroupsScreen() {
     setCourses(c.data ?? []);
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  const loaded = useFirstLoad(load);
+  const [creating, submitCreate] = useSubmit();
 
   async function create() {
     setError(null);
@@ -72,7 +74,7 @@ export default function GroupsScreen() {
 
   return (
     <View style={styles.container}>
-      <FoldingForm open={formOpen || projects.length === 0} onToggle={setFormOpen} openLabel="New project" title="New group project">
+      <FoldingForm open={formOpen || (loaded && projects.length === 0)} onToggle={setFormOpen} openLabel="New project" title="New group project">
         <Field label="Project title" placeholder="e.g. Database design report" value={title} onChangeText={setTitle} maxLength={200} />
         <Field label="Deadline" placeholder="2026-12-15" value={deadline} onChangeText={setDeadline} hint="Format: YYYY-MM-DD" />
         <Text style={styles.label}>Course (optional)</Text>
@@ -81,15 +83,15 @@ export default function GroupsScreen() {
             <CourseChip key={c.id} code={c.code} name={c.name} index={index} selected={courseId === c.id} onPress={() => setCourseId(courseId === c.id ? null : c.id)} />
           ))}
         </View>
-        <Pressable accessibilityRole="button" style={styles.button} onPress={create}>
-          <Text style={styles.buttonText}>Create project</Text>
+        <Pressable accessibilityRole="button" style={[styles.button, creating && styles.disabled]} disabled={creating} onPress={() => submitCreate(create)}>
+          <Text style={styles.buttonText}>{creating ? 'Creating…' : 'Create project'}</Text>
         </Pressable>
         {error && <Text style={styles.error}>{error}</Text>}
       </FoldingForm>
       <FlatList
         data={projects}
         keyExtractor={(p) => p.id}
-        ListEmptyComponent={<Text style={styles.empty}>No group projects yet.</Text>}
+        ListEmptyComponent={loaded ? <Text style={styles.empty}>No group projects yet.</Text> : <Loading />}
         renderItem={({ item }) => {
           const prog = progress(tasks.filter((t) => t.project_id === item.id));
           const course = courses.find((c) => c.code === item.course_label);
@@ -121,6 +123,7 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   label: { color: ink, fontWeight: '700', fontSize: 13 },
   button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
+  disabled: { opacity: 0.6 },
   buttonText: { color: '#fff', fontWeight: '700' },
   error: { color: '#b00020' },
   meta: { color: muted },

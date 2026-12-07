@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { card, cardShadow, coral, ink, muted, toneGreen, toneOrange, tonePurple } from '../lib/design';
+import { Loading, useFirstLoad } from '../components/Busy';
 import { supabase } from '../lib/supabase';
 import { AppNotification } from '../lib/types';
 
@@ -24,7 +25,7 @@ export default function NotificationsScreen({ onChanged }: { onChanged: () => vo
     else setItems((data ?? []) as AppNotification[]);
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  const loaded = useFirstLoad(load);
 
   async function markRead(n: AppNotification) {
     if (n.state === 'READ') return;
@@ -55,7 +56,7 @@ export default function NotificationsScreen({ onChanged }: { onChanged: () => vo
       <FlatList
         data={items}
         keyExtractor={(n) => n.id}
-        ListEmptyComponent={<Text style={styles.empty}>No notifications yet.</Text>}
+        ListEmptyComponent={loaded ? <Text style={styles.empty}>No notifications yet.</Text> : <Loading />}
         renderItem={({ item }) => {
           const tone = TONE[item.type];
           return (
