@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { Field } from '../components/Form';
 import { formatDue, parseDueDate } from '../lib/dates';
 import { card, cardShadow, CHIP_TONES, coral, ink, muted } from '../lib/design';
@@ -36,7 +37,9 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
     setTasks((t.data ?? []) as Task[]);
   }, [project.id]);
 
-  useEffect(() => { load(); }, [load]);
+  const loaded = useFirstLoad(load);
+  const [addingMember, submitMember] = useSubmit();
+  const [addingTask, submitTask] = useSubmit();
 
   const nameOf = (id: string | null) => (id ? displayName(members.find((m) => m.id === id)) : 'Unassigned');
   const prog = progress(tasks);
@@ -124,12 +127,12 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
           <Field style={{ flex: 1 }} label="Invite a member" placeholder="classmate@university.edu" autoCapitalize="none"
             keyboardType="email-address" value={email} onChangeText={setEmail}
             hint="They need an account in the app first." />
-          <Pressable accessibilityRole="button" style={styles.smallButton} onPress={addMember}><Text style={styles.buttonText}>Add</Text></Pressable>
+          <Pressable accessibilityRole="button" style={[styles.smallButton, addingMember && styles.disabled]} disabled={addingMember} onPress={() => submitMember(addMember)}><Text style={styles.buttonText}>{addingMember ? 'Adding…' : 'Add'}</Text></Pressable>
         </View>
       )}
 
       <Text style={styles.heading}>Tasks</Text>
-      {tasks.length === 0 && <Text style={styles.meta}>No tasks yet.</Text>}
+      {!loaded ? <Loading /> : tasks.length === 0 && <Text style={styles.meta}>No tasks yet.</Text>}
       {tasks.map((t) => {
         const canSetStatus = isOwner || t.assignee_id === meId;
         return (
@@ -178,8 +181,10 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
           </Pressable>
         ))}
       </View>
-      <Pressable accessibilityRole="button" style={[styles.button, !canCreateTasks(members.length) && styles.disabled]} onPress={addTask}>
-        <Text style={styles.buttonText}>Add task</Text>
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled: addingTask || !canCreateTasks(members.length) }}
+        style={[styles.button, (addingTask || !canCreateTasks(members.length)) && styles.disabled]}
+        onPress={() => submitTask(addTask)}>
+        <Text style={styles.buttonText}>{addingTask ? 'Adding…' : 'Add task'}</Text>
       </Pressable>
       </View>
 

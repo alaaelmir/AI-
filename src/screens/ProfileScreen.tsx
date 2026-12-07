@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSubmit } from '../components/Busy';
 import { Field } from '../components/Form';
 import { card, cardShadow, coral, ink, initials, muted } from '../lib/design';
 import { supabase } from '../lib/supabase';
@@ -12,6 +13,8 @@ export default function ProfileScreen({ email }: { email: string }) {
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setName(data.user?.user_metadata?.name ?? ''));
   }, []);
+
+  const [saving, submitSave] = useSubmit();
 
   async function save() {
     if (!name.trim()) return setMessage('Name cannot be empty.');
@@ -26,8 +29,8 @@ export default function ProfileScreen({ email }: { email: string }) {
         <Text style={styles.title}>{name.trim() || email}</Text>
         <Text style={styles.meta}>{email}</Text>
         <Field label="Name" placeholder="Your name" value={name} onChangeText={setName} />
-        <Pressable accessibilityRole="button" style={styles.button} onPress={save}>
-          <Text style={styles.buttonText}>Save</Text>
+        <Pressable accessibilityRole="button" style={[styles.button, saving && { opacity: 0.6 }]} disabled={saving} onPress={() => submitSave(save)}>
+          <Text style={styles.buttonText}>{saving ? 'Saving…' : 'Save'}</Text>
         </Pressable>
         {message && <Text style={styles.meta}>{message}</Text>}
         <Pressable accessibilityRole="button" onPress={() => supabase.auth.signOut()}>

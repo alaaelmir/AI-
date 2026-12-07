@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useFirstLoad } from '../components/Busy';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { daysLeft, formatDue } from '../lib/dates';
 import { card, cardShadow, chipTone, coral, courseMark, ink, line, muted } from '../lib/design';
@@ -28,7 +29,7 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
     setDocs(d.data ?? []);
   }, [course.id]);
 
-  useEffect(() => { load(); }, [load]);
+  const loaded = useFirstLoad(load);
 
   const tone = chipTone(index);
   const open = items.filter((i) => !i.done);
@@ -68,7 +69,7 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
 
       <View style={styles.card}>
         <Text style={styles.section}>Deadlines</Text>
-        {items.length === 0 && <Text style={styles.meta}>No exams or assignments for this course.</Text>}
+        {loaded && items.length === 0 && <Text style={styles.meta}>No exams or assignments for this course.</Text>}
         {items.map((item) => {
           const left = daysLeft(item.due_at);
           return (
@@ -87,7 +88,7 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
 
       <View style={styles.card}>
         <Text style={styles.section}>Lectures</Text>
-        {docs.length === 0 && <Text style={styles.meta}>No lecture PDFs uploaded for this course.</Text>}
+        {loaded && docs.length === 0 && <Text style={styles.meta}>No lecture PDFs uploaded for this course.</Text>}
         {docs.map((d) => (
           <View key={d.id} style={styles.row}>
             <Text style={[styles.rowTitle, { flex: 1 }]} numberOfLines={1}>{d.title}</Text>

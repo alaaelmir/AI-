@@ -3,6 +3,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import CourseChip from '../components/CourseChip';
+import { Loading, useFirstLoad } from '../components/Busy';
 import { FoldingForm } from '../components/Form';
 import { card, cardShadow, chipTone, coral, courseMark, ink, muted, toneGreen, toneOrange, tonePurple } from '../lib/design';
 import { isStale, MAX_UPLOAD_BYTES, validateUpload } from '../lib/quiz';
@@ -37,7 +38,7 @@ export default function DocumentsScreen() {
     setCourses(c.data ?? []);
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  const loaded = useFirstLoad(load);
 
   // Poll while anything is still being processed (FR-3.4: status visible to the student).
   const working = docs.some((d) => d.status === 'PROCESSING' && !isStale(d.status, d.claimed_at, d.created_at));
@@ -121,7 +122,7 @@ export default function DocumentsScreen() {
 
   return (
     <View style={styles.container}>
-      <FoldingForm open={formOpen || docs.length === 0} onToggle={setFormOpen} openLabel="Upload lecture" title="Upload a lecture">
+      <FoldingForm open={formOpen || (loaded && docs.length === 0)} onToggle={setFormOpen} openLabel="Upload lecture" title="Upload a lecture">
         <Text style={styles.meta}>Upload a lecture PDF (max 10 MB, 40 pages, text-based) for a summary and quiz.</Text>
         <View style={styles.chips}>
           {courses.map((c, index) => (
@@ -141,7 +142,7 @@ export default function DocumentsScreen() {
           if (formOpen && !busy && e.nativeEvent.contentOffset.y > 24) setFormOpen(false);
         }}
         keyExtractor={(d) => d.id}
-        ListEmptyComponent={<Text style={styles.empty}>No documents yet.</Text>}
+        ListEmptyComponent={loaded ? <Text style={styles.empty}>No documents yet.</Text> : <Loading />}
         renderItem={({ item }) => {
           const stale = isStale(item.status, item.claimed_at, item.created_at);
           const failed = item.status === 'FAILED' || stale;
