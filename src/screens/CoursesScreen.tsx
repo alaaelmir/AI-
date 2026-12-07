@@ -12,6 +12,7 @@ export default function CoursesScreen() {
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [professor, setProfessor] = useState('');
+  const [semester, setSemester] = useState('');
   const [description, setDescription] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
@@ -37,6 +38,7 @@ export default function CoursesScreen() {
     setCode('');
     setName('');
     setProfessor('');
+    setSemester('');
     setDescription('');
     setFormOpen(false);
   }
@@ -51,6 +53,7 @@ export default function CoursesScreen() {
       code: code.trim(),
       name: name.trim(),
       professor: professor.trim() || null,
+      semester: semester.trim() || null,
       description: description.trim() || null,
     };
     const { error } = editingId
@@ -73,6 +76,7 @@ export default function CoursesScreen() {
     setCode(c.code);
     setName(c.name);
     setProfessor(c.professor ?? '');
+    setSemester(c.semester ?? '');
     setDescription(c.description ?? '');
     setFormOpen(true);
   }
@@ -103,6 +107,7 @@ export default function CoursesScreen() {
           <Field style={styles.half} label="Course name" placeholder="Algorithms" value={name} onChangeText={setName} />
         </View>
         <Field label="Professor" placeholder="Dr. Jane Smith" value={professor} onChangeText={setProfessor} maxLength={120} />
+        <Field label="Semester" placeholder="Fall 2026" hint="Optional" value={semester} onChangeText={setSemester} maxLength={40} />
         <Field label="Description" placeholder="What the course covers, room, office hours..." value={description}
           onChangeText={setDescription} maxLength={1000} multiline hint="Optional" />
         <Pressable accessibilityRole="button" style={[styles.button, saving && styles.disabled]} disabled={saving} onPress={() => submitSave(save)}>
@@ -134,7 +139,7 @@ export default function CoursesScreen() {
                 <Text style={[styles.badgeText, { color: item.archived ? muted : tone.fg }]}>{courseMark(item.name, item.code)}</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.code, { color: tone.fg }, item.archived && styles.archived]}>{item.code}</Text>
+                <Text style={[styles.code, { color: tone.fg }, item.archived && styles.archived]}>{item.code}{item.semester ? ` · ${item.semester}` : ''}</Text>
                 <Text style={[styles.name, item.archived && styles.archived]}>{item.name}{item.archived ? ' (archived)' : ''}</Text>
                 {item.professor ? <Text style={styles.meta}>{item.professor}</Text> : null}
                 {item.description ? <Text style={styles.meta} numberOfLines={2}>{item.description}</Text> : null}

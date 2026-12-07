@@ -61,7 +61,7 @@ to one of the owner's courses.
 
 | ID | Requirement |
 | --- | --- |
-| FR-1.1 | A student can create, edit, archive and list courses (code, name). Semester was in Lab 5 and is not stored. |
+| FR-1.1 | A student can create, edit, archive and list courses (code, name) and optionally set a professor, a description and a semester (free text such as `Fall 2026`, up to 40 characters). |
 | FR-1.2 | A student can create, edit, delete assignments (title, due date, weight, estimated hours) under a course. |
 | FR-1.3 | A student can create, edit, delete exams (title, date, duration minutes, topics) under a course. |
 | FR-1.4 | A student can mark an assignment or exam complete; the system shows status (`OPEN` / `DONE`), overdue flag and days remaining. |
@@ -287,7 +287,7 @@ noted; **Not built** = no code.
 | FR-6.4 | Done (by Supabase) | No password code in the app. |
 | FR-6.5 | Done | Profile tab updates the name; `profiles` follows it. |
 | FR-6.6 | Done | Row-level security on every table; group data by membership. |
-| FR-1.1 | Partial | Add, edit, archive/unarchive, list courses (code, name). No semester. |
+| FR-1.1 | Done | Add, edit, archive/unarchive, list courses (code, name, professor, description, semester). Semester is shown in the list and the course detail; migration 0011, 9 SQL assertions in `course_semester.sql`. |
 | FR-1.2 | Done | Add, edit, delete assignments with weight and estimated hours. |
 | FR-1.3 | Done | Add, edit, delete exams with duration and topics. |
 | FR-1.4 | Done | Mark done/open; overdue and days left shown. |
