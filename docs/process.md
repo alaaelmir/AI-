@@ -65,7 +65,7 @@ Requirements went through three recorded versions of `docs/requirements.md`:
 | 10 | Lecture PDFs | Generic "validate file type and size" | PDF only, 10 MB, 40 pages; 5 questions with 4 options each; under 200 characters of text means `FAILED`; retry with back-off; 20 runs per student per 24 hours | Closed question list and cost control | FR-3, FR-3.12, NFR-12, §9 |
 | 11 | Group projects | Owner adds members | Owner can also remove members (not themselves) and delete tasks or the project (FR-4.7 added) | Found when re-checking requirements against the code | FR-4.2, FR-4.7; PR #22 |
 | 12 | Replaceable scheduling strategy (FR-2.8) | Should | Could; not built | Follows from change 1 | FR-2.8, §12 |
-| 13 | Items dropped or deferred | Course semester (FR-1.1); summary export (FR-3.10) | Not built | Listed as Could / not built in the status table | §12 |
+| 13 | Items dropped or deferred | Course semester (FR-1.1); summary export (FR-3.10) | Semester is still not stored. Summary export is built: Markdown or plain text from a READY lecture | Export was a Could item and is now in the app | FR-1.1, FR-3.10, §12 |
 
 ### 3.2 Requirements that did not change
 
