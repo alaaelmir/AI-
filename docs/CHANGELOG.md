@@ -7,6 +7,9 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 
 ## [Unreleased]
 
+### Added
+- A finished lecture has a Save button. The student then chooses Markdown (.md) or plain text (.txt). The file name is the document title (#49).
+
 ### Fixed
 - Lists show a spinner until the first load finishes, so "Nothing upcoming" and "No courses yet" no longer flash and the add form no longer auto-opens early (Upcoming, Courses, Plan, Lectures, Groups, Notifications, Course, Project). Save, Add, Create, Move, Log hours and Add task are disabled while the request runs, so a double tap creates one record; a unit test covers the guard (#58).
 - Screen readers get proper semantics: every touchable has a role, inputs have labels (sign-in and Profile now use labelled fields), and nav tabs, course chips, exam/assignment toggles, Plan exam chips, task status and assignee chips and quiz options expose their selected state. The done badges on Upcoming and Plan are labelled checkboxes. Courses: Edit and Archive are separate buttons beside the row, and Archive asks to confirm. A unit test fails if a new Pressable lacks a role or a TextInput lacks a label (#56).
