@@ -8,6 +8,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ## [Unreleased]
 
 ### Fixed
+- On a phone-width browser the side rail becomes a bottom bar of 44px tabs, so Upcoming, Plan and Lectures keep the full width. Calendar month buttons are 44px (#52).
 - Lists show a spinner until the first load finishes, so "Nothing upcoming" and "No courses yet" no longer flash and the add form no longer auto-opens early (Upcoming, Courses, Plan, Lectures, Groups, Notifications, Course, Project). Save, Add, Create, Move, Log hours and Add task are disabled while the request runs, so a double tap creates one record; a unit test covers the guard (#58).
 - Screen readers get proper semantics: every touchable has a role, inputs have labels (sign-in and Profile now use labelled fields), and nav tabs, course chips, exam/assignment toggles, Plan exam chips, task status and assignee chips and quiz options expose their selected state. The done badges on Upcoming and Plan are labelled checkboxes. Courses: Edit and Archive are separate buttons beside the row, and Archive asks to confirm. A unit test fails if a new Pressable lacks a role or a TextInput lacks a label (#56).
 - Failures are no longer silent or dead ends: Upcoming shows list errors (load, done, delete, log hours) outside the folded form with Retry; a failed session load and a failed Dashboard load show a friendly message with Retry; unread count and name keep their last value when a fetch fails (#57).

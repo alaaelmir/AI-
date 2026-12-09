@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { accent, card, coral, cream, initials, ink, muted } from '../lib/design';
 import { supabase } from '../lib/supabase';
 import CoursesScreen from './CoursesScreen';
@@ -30,6 +30,8 @@ export default function HomeScreen({ email }: { email: string }) {
   // Rail shows icons only; hovering (web/desktop) widens it to show the section names.
   const [expanded, setExpanded] = useState(false);
   const [hoverTab, setHoverTab] = useState<Tab | null>(null);
+  // A side rail eats the page on a phone. Below 720px the same tabs sit in a bottom bar.
+  const phone = useWindowDimensions().width < 720;
 
   const refreshUnread = useCallback(async () => {
     const { count, error } = await supabase
@@ -60,8 +62,8 @@ export default function HomeScreen({ email }: { email: string }) {
   }, [tab, refreshName]);
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.railSlot}>
+    <SafeAreaView style={[styles.container, phone && styles.containerPhone]}>
+      {!phone && <View style={styles.railSlot}>
       {/* pointerenter/leave do not fire when moving between children, unlike Pressable hover,
           which flickered open/closed over the nav buttons. Mouse only, so a tap never expands it. */}
       <View
@@ -106,13 +108,13 @@ export default function HomeScreen({ email }: { email: string }) {
           {expanded && <Text numberOfLines={1} style={styles.navLabel}>Profile</Text>}
         </Pressable>
       </View>
-      </View>
+      </View>}
       <View style={styles.main}>
         {tab === 'dashboard' ? (
           <DashboardScreen name={name} email={email} onOpen={setTab} />
         ) : (
-          <View style={styles.page}>
-            <Text style={styles.pageTitle}>
+          <View style={[styles.page, phone && styles.pagePhone]}>
+            <Text style={[styles.pageTitle, phone && styles.pageTitlePhone]}>
               {NAV.find((item) => item.id === tab)?.label ?? 'Profile'}
             </Text>
             <View style={styles.pageBody}>
@@ -127,6 +129,34 @@ export default function HomeScreen({ email }: { email: string }) {
           </View>
         )}
       </View>
+      {phone && (
+        <View accessibilityRole="tablist" style={styles.phoneBar}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.phoneNav}>
+            {NAV.map((item) => {
+              const on = tab === item.id;
+              return (
+                <Pressable
+                  key={item.id}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={item.id === 'notifications' && unread > 0 ? `${item.label}, ${unread} unread` : item.label}
+                  onPress={() => setTab(item.id)}
+                  style={[styles.navBtn, on && styles.navOn]}
+                >
+                  <View style={styles.navIcon}>
+                    <NavIcon id={item.id} on={on} />
+                    {item.id === 'notifications' && unread > 0 && <View style={styles.badge} />}
+                  </View>
+                </Pressable>
+              );
+            })}
+            <Pressable accessibilityRole="tab" accessibilityState={{ selected: tab === 'profile' }} accessibilityLabel="Profile"
+              onPress={() => setTab('profile')} style={[styles.navBtn, tab === 'profile' && styles.navOn]}>
+              <View style={styles.avatar}><Text style={styles.avatarText}>{initials(name, email)}</Text></View>
+            </Pressable>
+          </ScrollView>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -245,6 +275,11 @@ function Flower() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, flexDirection: 'row', backgroundColor: cream },
+  containerPhone: { flexDirection: 'column' },
+  phoneBar: { backgroundColor: card, borderTopWidth: 1, borderTopColor: '#ece7de', paddingVertical: 8 },
+  phoneNav: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12 },
+  pagePhone: { padding: 16 },
+  pageTitlePhone: { fontSize: 22 },
   // Fixed-width slot keeps the page still; the rail floats over it when it widens.
   railSlot: { width: 96, zIndex: 10 },
   rail: {
@@ -290,9 +325,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#ff5d3a',
   },
   avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: '#f3d7c4',
     alignItems: 'center',
     justifyContent: 'center',

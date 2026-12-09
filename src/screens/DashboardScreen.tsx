@@ -26,6 +26,7 @@ export default function DashboardScreen({ name, email, onOpen }: {
 }) {
   const { width } = useWindowDimensions();
   const wide = width >= 1100;
+  const phone = width < 720;
   const [items, setItems] = useState<Item[]>([]);
   const [sessions, setSessions] = useState<StudySession[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
@@ -105,7 +106,7 @@ export default function DashboardScreen({ name, email, onOpen }: {
   const progressPct = totalItems === 0 ? 0 : Math.round((dash.doneCount / totalItems) * 100);
 
   return (
-    <ScrollView style={styles.body} contentContainerStyle={styles.page}>
+    <ScrollView style={styles.body} contentContainerStyle={[styles.page, phone && styles.pagePhone]}>
       <View>
         <Text style={styles.greeting}>{greetingFor(today)}, {firstName(name, email)}</Text>
         <Text style={styles.meta}>{today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
@@ -288,6 +289,7 @@ const styles = StyleSheet.create({
   statLabel: { fontWeight: '600', fontSize: 13 },
   body: { flex: 1 },
   page: { padding: 22, gap: 18, paddingBottom: 32 },
+  pagePhone: { padding: 16, paddingBottom: 24 },
   greeting: { fontSize: 28, fontWeight: '800', color: ink },
   split: { gap: 18 },
   splitRow: { flexDirection: 'row', alignItems: 'flex-start' },
@@ -295,7 +297,7 @@ const styles = StyleSheet.create({
   panel: { backgroundColor: card, borderRadius: 22, padding: 18, gap: 10, boxShadow: cardShadow },
   calHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   calTitle: { fontSize: 18, fontWeight: '800', color: ink },
-  arrow: { width: 32, height: 32, borderRadius: 16, backgroundColor: cream, alignItems: 'center', justifyContent: 'center' },
+  arrow: { width: 44, height: 44, borderRadius: 22, backgroundColor: cream, alignItems: 'center', justifyContent: 'center' },
   arrowText: { fontSize: 18, fontWeight: '700', color: ink },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   weekday: { width: `${100 / 7}%`, textAlign: 'center', color: muted, fontSize: 12, paddingBottom: 6 },
