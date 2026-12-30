@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { card, CHIP_TONES, chipTone, coral, courseMark, cream, firstName, green, greetingFor, initials, muted, teal } from './design.ts';
 import { buildDashboard } from './dashboard.ts';
 import { dayKey, groupByDay, monthGrid, shiftMonth } from './calendar.ts';
+import { replaceConfirmText, sessionsToReplace } from './plan.ts';
 import { validateReschedule } from './reschedule.ts';
 import type { Course, Item, StudySession } from './types.ts';
 import { openUpcoming } from './upcoming.ts';
@@ -52,6 +53,22 @@ test('dashboard today shows only today sessions, in order', () => {
     session({ id: 'tmrw', starts_at: new Date(2026, 10, 5, 9).toISOString() }),
   ], now);
   assert.deepEqual(d.today.map((s) => s.id), ['early', 'late']);
+});
+
+test('generate counts only unfinished sessions of the selected exams', () => {
+  const rows = [
+    session({ id: 'keep-done', exam_id: 'e1', done: true }),
+    session({ id: 'replace', exam_id: 'e1', done: false }),
+    session({ id: 'other-exam', exam_id: 'e2', done: false }),
+  ];
+  assert.deepEqual(sessionsToReplace(rows, ['e1']).map((s) => s.id), ['replace']);
+  assert.equal(sessionsToReplace(rows, ['e1', 'e2']).length, 2);
+  assert.equal(sessionsToReplace(rows, []).length, 0);
+});
+
+test('replace confirmation names the unfinished session count', () => {
+  assert.match(replaceConfirmText(1), /1 unfinished session/);
+  assert.match(replaceConfirmText(3), /3 unfinished sessions/);
 });
 
 const rules = { dayStartHour: 8, dayEndHour: 22, examDueAt: new Date(2026, 10, 20, 9).toISOString() };

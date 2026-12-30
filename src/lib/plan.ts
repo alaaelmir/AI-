@@ -1,0 +1,15 @@
+// Generate replaces unfinished sessions for the chosen exams (FR-2.11).
+// The Plan screen asks first and names how many sessions that is (issue #61).
+
+export function sessionsToReplace<T extends { exam_id: string; done: boolean }>(
+  sessions: T[],
+  examIds: string[],
+): T[] {
+  const chosen = new Set(examIds);
+  return sessions.filter((s) => chosen.has(s.exam_id) && !s.done);
+}
+
+export function replaceConfirmText(count: number): string {
+  const noun = count === 1 ? 'session' : 'sessions';
+  return `Generate will replace ${count} unfinished ${noun} for the selected exams, including any you rescheduled. Finished sessions stay.`;
+}

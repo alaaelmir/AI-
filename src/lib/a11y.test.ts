@@ -55,6 +55,14 @@ test('sign-in announces messages, submits on Enter, and names password fields', 
   assert.match(src, /styles\.error/);
 });
 
+test('plan settings label the study window and confirm before replacing sessions', () => {
+  const plan = readFileSync(new URL('../screens/PlanScreen.tsx', import.meta.url), 'utf8');
+  assert.match(plan, /Earliest start hour/);
+  assert.match(plan, /Latest end hour/);
+  assert.match(plan, /replaceConfirmText/);
+  assert.doesNotMatch(plan, /o'clock/);
+});
+
 test('every raw TextInput has an accessibilityLabel or is spread from Field', () => {
   for (const { f, src } of files) {
     for (const tag of openingTags(src, 'TextInput')) {
