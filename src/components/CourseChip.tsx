@@ -11,7 +11,8 @@ export default function CourseChip({ code, name, index, selected, onPress }: {
   const tone = chipTone(index);
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
       accessibilityLabel={code}
       onPress={onPress}
       style={[styles.chip, { backgroundColor: selected ? tone.fg : tone.bg }]}

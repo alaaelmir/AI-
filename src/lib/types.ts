@@ -5,9 +5,10 @@ export type Course = {
   archived: boolean;
   professor: string | null;
   description: string | null;
+  semester: string | null;
 };
 
-export const COURSE_COLUMNS = 'id, code, name, archived, professor, description';
+export const COURSE_COLUMNS = 'id, code, name, archived, professor, description, semester';
 
 export type Item = {
   id: string;

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import CourseChip from '../components/CourseChip';
+import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { ErrorNotice, Field, FoldingForm } from '../components/Form';
 import { daysLeft, formatDue, parseDueDate } from '../lib/dates';
 import { openUpcoming } from '../lib/upcoming';
@@ -51,7 +52,9 @@ export default function UpcomingScreen() {
     setCourses(c.data ?? []);
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  const loaded = useFirstLoad(load);
+  const [saving, submitSave] = useSubmit();
+  const [logging, submitLog] = useSubmit();
 
   function reset() {
     setEditingId(null);
@@ -145,7 +148,7 @@ export default function UpcomingScreen() {
   return (
     <View style={styles.container}>
       <FoldingForm
-        open={formOpen || items.length === 0}
+        open={formOpen || (loaded && items.length === 0)}
         onToggle={(next) => (next ? setFormOpen(true) : reset())}
         openLabel="New exam or assignment"
         title={editingId ? 'Edit item' : 'New exam or assignment'}
@@ -161,7 +164,8 @@ export default function UpcomingScreen() {
             const tone = t === 'exam' ? CHIP_TONES[0] : CHIP_TONES[2];
             const on = type === t;
             return (
-              <Pressable key={t} onPress={() => setType(t)} style={[styles.choice, { backgroundColor: on ? tone.fg : tone.bg }]}>
+              <Pressable key={t} accessibilityRole="radio" accessibilityState={{ checked: on }}
+                onPress={() => setType(t)} style={[styles.choice, { backgroundColor: on ? tone.fg : tone.bg }]}>
                 <Text style={{ color: on ? '#fff' : tone.fg, fontWeight: '700' }}>{t}</Text>
               </Pressable>
             );
@@ -184,10 +188,10 @@ export default function UpcomingScreen() {
               value={topics} onChangeText={setTopics} />
           </View>
         )}
-        <Pressable style={styles.button} onPress={save}>
-          <Text style={styles.buttonText}>{editingId ? 'Save changes' : 'Add'}</Text>
+        <Pressable accessibilityRole="button" style={[styles.button, saving && styles.disabled]} disabled={saving} onPress={() => submitSave(save)}>
+          <Text style={styles.buttonText}>{saving ? 'Saving…' : editingId ? 'Save changes' : 'Add'}</Text>
         </Pressable>
-        {editingId && <Pressable onPress={reset}><Text style={styles.link}>Cancel edit</Text></Pressable>}
+        {editingId && <Pressable accessibilityRole="button" onPress={reset}><Text style={styles.link}>Cancel edit</Text></Pressable>}
         {error && <Text style={styles.error}>{error}</Text>}
       </FoldingForm>
       {listError && <ErrorNotice message={listError} onRetry={load} />}
@@ -199,7 +203,7 @@ export default function UpcomingScreen() {
           if (formOpen && !editingId && e.nativeEvent.contentOffset.y > 24) setFormOpen(false);
         }}
         keyExtractor={(i) => i.id}
-        ListEmptyComponent={<Text style={styles.empty}>Nothing upcoming.</Text>}
+        ListEmptyComponent={loaded ? <Text style={styles.empty}>Nothing upcoming.</Text> : <Loading />}
         renderItem={({ item }) => {
           const left = daysLeft(item.due_at);
           const overdue = !item.done && left < 0;
@@ -210,7 +214,9 @@ export default function UpcomingScreen() {
             : null;
           return (
             <View style={styles.row}>
-              <Pressable onPress={() => toggle(item)} style={[styles.badge, { backgroundColor: tone.bg }]}>
+              <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: item.done }}
+                accessibilityLabel={`Done: ${item.title}`}
+                onPress={() => toggle(item)} style={[styles.badge, { backgroundColor: tone.bg }]}>
                 <Text style={{ color: tone.fg, fontWeight: '800' }}>{item.done ? '✓' : courseMark(course?.name ?? '', course?.code ?? '')}</Text>
               </Pressable>
               <View style={{ flex: 1, gap: 2 }}>
@@ -235,27 +241,27 @@ export default function UpcomingScreen() {
                 )}
                 {percent != null && <Text style={styles.percent}>{percent}%</Text>}
                 <View style={styles.actions}>
-                  <Pressable onPress={() => edit(item)}><Text style={styles.link}>Edit</Text></Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => edit(item)}><Text style={styles.link}>Edit</Text></Pressable>
                   {item.type === 'assignment' && (
-                    <Pressable onPress={() => { setLogId(logId === item.id ? null : item.id); setLogText(''); }}>
+                    <Pressable accessibilityRole="button" onPress={() => { setLogId(logId === item.id ? null : item.id); setLogText(''); }}>
                       <Text style={styles.link}>Log hours</Text>
                     </Pressable>
                   )}
                   {deleteId === item.id ? (
                     <>
-                      <Pressable onPress={() => remove(item.id)}><Text style={styles.error}>Confirm delete</Text></Pressable>
-                      <Pressable onPress={() => setDeleteId(null)}><Text style={styles.link}>Cancel</Text></Pressable>
+                      <Pressable accessibilityRole="button" onPress={() => remove(item.id)}><Text style={styles.error}>Confirm delete</Text></Pressable>
+                      <Pressable accessibilityRole="button" onPress={() => setDeleteId(null)}><Text style={styles.link}>Cancel</Text></Pressable>
                     </>
                   ) : (
-                    <Pressable onPress={() => setDeleteId(item.id)}><Text style={styles.error}>Delete</Text></Pressable>
+                    <Pressable accessibilityRole="button" onPress={() => setDeleteId(item.id)}><Text style={styles.error}>Delete</Text></Pressable>
                   )}
                 </View>
                 {logId === item.id && (
                   <View style={styles.actions}>
-                    <TextInput style={[styles.input, styles.half]} placeholder="Hours worked" keyboardType="numeric"
+                    <TextInput accessibilityLabel="Hours worked" style={[styles.input, styles.half]} placeholder="Hours worked" keyboardType="numeric"
                       value={logText} onChangeText={setLogText} />
-                    <Pressable style={styles.button} onPress={() => logHours(item)}>
-                      <Text style={styles.buttonText}>Add</Text>
+                    <Pressable accessibilityRole="button" style={[styles.button, logging && styles.disabled]} disabled={logging} onPress={() => submitLog(() => logHours(item))}>
+                      <Text style={styles.buttonText}>{logging ? 'Saving…' : 'Add'}</Text>
                     </Pressable>
                   </View>
                 )}
@@ -276,6 +282,7 @@ const styles = StyleSheet.create({
   input: { backgroundColor: '#f4f1ea', borderRadius: 16, padding: 14, fontSize: 16, color: ink },
   half: { flex: 1, minWidth: 120 },
   button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
+  disabled: { opacity: 0.6 },
   buttonText: { color: '#fff', fontWeight: '700' },
   link: { color: coral, fontWeight: '700' },
   error: { color: '#b00020' },

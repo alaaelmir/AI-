@@ -7,6 +7,9 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 
 ## [Unreleased]
 
+### Added
+- `generate-plan` allows 20 runs (generate and rebalance) per student per rolling 24 hours. Over the limit it returns `RateLimited` (429) and does not call the LLM; the Plan screen shows a daily-limit message. New `plan_jobs` table and `claim_plan_run` function (migration 0010) with SQL tests (#45).
+
 ### Fixed
 - Upcoming lists only open exams and assignments, soonest due date first. Done items stay on the course page (#47).
 - Failures are no longer silent or dead ends: Upcoming shows list errors (load, done, delete, log hours) outside the folded form with Retry; a failed session load and a failed Dashboard load show a friendly message with Retry; unread count and name keep their last value when a fetch fails (#57).
@@ -78,6 +81,7 @@ Example of a real entry once you start building:
 ## [Unreleased]
 
 ### Added
+- Courses have an optional semester (e.g. `Fall 2026`, up to 40 characters), editable in the course form and shown in the course list and detail. Migration 0011 with SQL tests (#46).
 - Study-partner matching by course (#12)
 
 ### Fixed

@@ -3,6 +3,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import CourseChip from '../components/CourseChip';
+import { Loading, useFirstLoad } from '../components/Busy';
 import { FoldingForm } from '../components/Form';
 import { card, cardShadow, chipTone, coral, courseMark, ink, muted, toneGreen, toneOrange, tonePurple } from '../lib/design';
 import { isStale, MAX_UPLOAD_BYTES, validateUpload } from '../lib/quiz';
@@ -37,7 +38,7 @@ export default function DocumentsScreen() {
     setCourses(c.data ?? []);
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  const loaded = useFirstLoad(load);
 
   // Poll while anything is still being processed (FR-3.4: status visible to the student).
   const working = docs.some((d) => d.status === 'PROCESSING' && !isStale(d.status, d.claimed_at, d.created_at));
@@ -121,7 +122,7 @@ export default function DocumentsScreen() {
 
   return (
     <View style={styles.container}>
-      <FoldingForm open={formOpen || docs.length === 0} onToggle={setFormOpen} openLabel="Upload lecture" title="Upload a lecture">
+      <FoldingForm open={formOpen || (loaded && docs.length === 0)} onToggle={setFormOpen} openLabel="Upload lecture" title="Upload a lecture">
         <Text style={styles.meta}>Upload a lecture PDF (max 10 MB, 40 pages, text-based) for a summary and quiz.</Text>
         <View style={styles.chips}>
           {courses.map((c, index) => (
@@ -129,7 +130,7 @@ export default function DocumentsScreen() {
           ))}
         </View>
         <CourseInfo course={courses.find((c) => c.id === courseId)} />
-        <Pressable style={[styles.button, busy && styles.disabled]} onPress={upload} disabled={busy}>
+        <Pressable accessibilityRole="button" style={[styles.button, busy && styles.disabled]} onPress={upload} disabled={busy}>
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Choose PDF</Text>}
         </Pressable>
       </FoldingForm>
@@ -141,7 +142,7 @@ export default function DocumentsScreen() {
           if (formOpen && !busy && e.nativeEvent.contentOffset.y > 24) setFormOpen(false);
         }}
         keyExtractor={(d) => d.id}
-        ListEmptyComponent={<Text style={styles.empty}>No documents yet.</Text>}
+        ListEmptyComponent={loaded ? <Text style={styles.empty}>No documents yet.</Text> : <Loading />}
         renderItem={({ item }) => {
           const stale = isStale(item.status, item.claimed_at, item.created_at);
           const failed = item.status === 'FAILED' || stale;
@@ -157,7 +158,7 @@ export default function DocumentsScreen() {
                 <Text style={styles.docTitle}>{item.title}</Text>
                 <Text style={[styles.meta, { color: tone.fg }]}>{codeOf(item.course_id)}{course?.professor ? ` · ${course.professor}` : ''} · {new Date(item.created_at).toLocaleDateString()}</Text>
                 {item.status === 'READY' && (
-                  <Pressable onPress={() => setOpenId(item.id)}><Text style={styles.link}>Open summary and quiz</Text></Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => setOpenId(item.id)}><Text style={styles.link}>Open summary and quiz</Text></Pressable>
                 )}
                 {item.status === 'PROCESSING' && !stale && <Text style={styles.meta}>Processing…</Text>}
                 {failed && (
@@ -165,17 +166,17 @@ export default function DocumentsScreen() {
                     <Text style={styles.error}>
                       Failed: {stale ? 'processing timed out.' : item.fail_reason ?? 'unknown error.'}
                     </Text>
-                    <Pressable onPress={() => retry(item)}><Text style={styles.link}>Retry</Text></Pressable>
+                    <Pressable accessibilityRole="button" onPress={() => retry(item)}><Text style={styles.link}>Retry</Text></Pressable>
                   </>
                 )}
               </View>
               {deleteId === item.id ? (
                 <View style={{ gap: 4 }}>
-                  <Pressable onPress={() => remove(item)}><Text style={styles.error}>Confirm delete</Text></Pressable>
-                  <Pressable onPress={() => setDeleteId(null)}><Text style={styles.link}>Cancel</Text></Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => remove(item)}><Text style={styles.error}>Confirm delete</Text></Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => setDeleteId(null)}><Text style={styles.link}>Cancel</Text></Pressable>
                 </View>
               ) : (
-                <Pressable onPress={() => setDeleteId(item.id)}><Text style={styles.error}>Delete</Text></Pressable>
+                <Pressable accessibilityRole="button" onPress={() => setDeleteId(item.id)}><Text style={styles.error}>Delete</Text></Pressable>
               )}
             </View>
           );

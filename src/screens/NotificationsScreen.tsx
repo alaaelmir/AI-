@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { card, cardShadow, coral, ink, muted, toneGreen, toneOrange, tonePurple } from '../lib/design';
+import { Loading, useFirstLoad } from '../components/Busy';
 import { supabase } from '../lib/supabase';
 import { AppNotification } from '../lib/types';
 
@@ -24,7 +25,7 @@ export default function NotificationsScreen({ onChanged }: { onChanged: () => vo
     else setItems((data ?? []) as AppNotification[]);
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  const loaded = useFirstLoad(load);
 
   async function markRead(n: AppNotification) {
     if (n.state === 'READ') return;
@@ -48,18 +49,18 @@ export default function NotificationsScreen({ onChanged }: { onChanged: () => vo
       <View style={styles.header}>
         <Text style={styles.meta}>{unread} unread</Text>
         {unread > 0 && (
-          <Pressable onPress={markAllRead}><Text style={styles.link}>Mark all read</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={markAllRead}><Text style={styles.link}>Mark all read</Text></Pressable>
         )}
       </View>
       {error && <Text style={styles.error}>{error}</Text>}
       <FlatList
         data={items}
         keyExtractor={(n) => n.id}
-        ListEmptyComponent={<Text style={styles.empty}>No notifications yet.</Text>}
+        ListEmptyComponent={loaded ? <Text style={styles.empty}>No notifications yet.</Text> : <Loading />}
         renderItem={({ item }) => {
           const tone = TONE[item.type];
           return (
-            <Pressable style={[styles.row, item.state === 'UNREAD' && { backgroundColor: tone.bg }]} onPress={() => markRead(item)}>
+            <Pressable accessibilityRole="button" style={[styles.row, item.state === 'UNREAD' && { backgroundColor: tone.bg }]} onPress={() => markRead(item)}>
               <View style={[styles.badge, { backgroundColor: item.state === 'UNREAD' ? card : tone.bg }]}>
                 <Text style={[styles.badgeText, { color: tone.fg }]}>{tone.mark}</Text>
               </View>

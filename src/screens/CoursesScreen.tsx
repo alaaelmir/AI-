@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { Field, FoldingForm } from '../components/Form';
 import { card, cardShadow, chipTone, coral, courseMark, ink, muted } from '../lib/design';
 import { supabase } from '../lib/supabase';
@@ -11,9 +12,11 @@ export default function CoursesScreen() {
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [professor, setProfessor] = useState('');
+  const [semester, setSemester] = useState('');
   const [description, setDescription] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
+  const [archiveId, setArchiveId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -27,13 +30,15 @@ export default function CoursesScreen() {
     else setCourses(data ?? []);
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  const loaded = useFirstLoad(load);
+  const [saving, submitSave] = useSubmit();
 
   function reset() {
     setEditingId(null);
     setCode('');
     setName('');
     setProfessor('');
+    setSemester('');
     setDescription('');
     setFormOpen(false);
   }
@@ -48,6 +53,7 @@ export default function CoursesScreen() {
       code: code.trim(),
       name: name.trim(),
       professor: professor.trim() || null,
+      semester: semester.trim() || null,
       description: description.trim() || null,
     };
     const { error } = editingId
@@ -59,6 +65,7 @@ export default function CoursesScreen() {
   }
 
   async function setArchived(c: Course, archived: boolean) {
+    setArchiveId(null);
     const { error } = await supabase.from('courses').update({ archived }).eq('id', c.id);
     if (error) setError(error.message);
     else load();
@@ -69,6 +76,7 @@ export default function CoursesScreen() {
     setCode(c.code);
     setName(c.name);
     setProfessor(c.professor ?? '');
+    setSemester(c.semester ?? '');
     setDescription(c.description ?? '');
     setFormOpen(true);
   }
@@ -89,7 +97,7 @@ export default function CoursesScreen() {
   return (
     <View style={styles.container}>
       <FoldingForm
-        open={formOpen || courses.length === 0}
+        open={formOpen || (loaded && courses.length === 0)}
         onToggle={(next) => (next ? setFormOpen(true) : reset())}
         openLabel="New course"
         title={editingId ? 'Edit course' : 'New course'}
@@ -99,17 +107,18 @@ export default function CoursesScreen() {
           <Field style={styles.half} label="Course name" placeholder="Algorithms" value={name} onChangeText={setName} />
         </View>
         <Field label="Professor" placeholder="Dr. Jane Smith" value={professor} onChangeText={setProfessor} maxLength={120} />
+        <Field label="Semester" placeholder="Fall 2026" hint="Optional" value={semester} onChangeText={setSemester} maxLength={40} />
         <Field label="Description" placeholder="What the course covers, room, office hours..." value={description}
           onChangeText={setDescription} maxLength={1000} multiline hint="Optional" />
-        <Pressable style={styles.button} onPress={save}>
-          <Text style={styles.buttonText}>{editingId ? 'Save course' : 'Add course'}</Text>
+        <Pressable accessibilityRole="button" style={[styles.button, saving && styles.disabled]} disabled={saving} onPress={() => submitSave(save)}>
+          <Text style={styles.buttonText}>{saving ? 'Saving…' : editingId ? 'Save course' : 'Add course'}</Text>
         </Pressable>
         {editingId && (
-          <Pressable onPress={reset}><Text style={styles.link}>Cancel edit</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={reset}><Text style={styles.link}>Cancel edit</Text></Pressable>
         )}
       </FoldingForm>
       {error && <Text style={styles.error}>{error}</Text>}
-      <Pressable onPress={() => setShowArchived(!showArchived)} style={styles.toggle}>
+      <Pressable accessibilityRole="button" onPress={() => setShowArchived(!showArchived)} style={styles.toggle}>
         <Text style={styles.link}>{showArchived ? 'Hide archived' : 'Show archived'}</Text>
       </Pressable>
       <FlatList
@@ -119,26 +128,45 @@ export default function CoursesScreen() {
           if (formOpen && !editingId && e.nativeEvent.contentOffset.y > 24) setFormOpen(false);
         }}
         keyExtractor={(c) => c.id}
-        ListEmptyComponent={<Text style={styles.empty}>No courses yet.</Text>}
+        ListEmptyComponent={loaded ? <Text style={styles.empty}>No courses yet.</Text> : <Loading />}
         renderItem={({ item }) => {
           const tone = chipTone(courses.findIndex((c) => c.id === item.id));
           return (
+            <View style={styles.row}>
             <Pressable accessibilityRole="button" accessibilityLabel={`Open ${item.name}`}
-              onPress={() => setOpenId(item.id)} style={styles.row}>
+              onPress={() => setOpenId(item.id)} style={styles.rowMain}>
               <View style={[styles.badge, { backgroundColor: item.archived ? '#ece7de' : tone.bg }]}>
                 <Text style={[styles.badgeText, { color: item.archived ? muted : tone.fg }]}>{courseMark(item.name, item.code)}</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.code, { color: tone.fg }, item.archived && styles.archived]}>{item.code}</Text>
+                <Text style={[styles.code, { color: tone.fg }, item.archived && styles.archived]}>{item.code}{item.semester ? ` · ${item.semester}` : ''}</Text>
                 <Text style={[styles.name, item.archived && styles.archived]}>{item.name}{item.archived ? ' (archived)' : ''}</Text>
                 {item.professor ? <Text style={styles.meta}>{item.professor}</Text> : null}
                 {item.description ? <Text style={styles.meta} numberOfLines={2}>{item.description}</Text> : null}
               </View>
-              <Pressable onPress={() => edit(item)}><Text style={styles.link}>Edit</Text></Pressable>
-              <Pressable onPress={() => setArchived(item, !item.archived)}>
-                <Text style={styles.link}>{item.archived ? 'Restore' : 'Archive'}</Text>
-              </Pressable>
             </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${item.name}`} onPress={() => edit(item)}>
+              <Text style={styles.link}>Edit</Text>
+            </Pressable>
+            {item.archived ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={`Restore ${item.name}`} onPress={() => setArchived(item, false)}>
+                <Text style={styles.link}>Restore</Text>
+              </Pressable>
+            ) : archiveId === item.id ? (
+              <>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Confirm archive ${item.name}`} onPress={() => setArchived(item, true)}>
+                  <Text style={styles.danger}>Confirm archive</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Cancel archive" onPress={() => setArchiveId(null)}>
+                  <Text style={styles.link}>Cancel</Text>
+                </Pressable>
+              </>
+            ) : (
+              <Pressable accessibilityRole="button" accessibilityLabel={`Archive ${item.name}`} onPress={() => setArchiveId(item.id)}>
+                <Text style={styles.link}>Archive</Text>
+              </Pressable>
+            )}
+            </View>
           );
         }}
       />
@@ -153,6 +181,7 @@ const styles = StyleSheet.create({
   half: { flex: 1 },
   meta: { color: muted, fontSize: 13, marginTop: 2 },
   button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
+  disabled: { opacity: 0.6 },
   buttonText: { color: '#fff', fontWeight: '700' },
   link: { color: coral, fontWeight: '700' },
   error: { color: '#b00020' },
@@ -161,6 +190,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row', gap: 12, alignItems: 'center',
     backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow,
   },
+  rowMain: { flex: 1, flexDirection: 'row', gap: 12, alignItems: 'center' },
+  danger: { color: '#b00020', fontWeight: '700' },
   badge: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontWeight: '800' },
   code: { fontWeight: '800' },
