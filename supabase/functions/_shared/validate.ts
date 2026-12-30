@@ -27,6 +27,7 @@ export type Slot = { starts_at: string; duration_minutes: number };
 export const MAX_SESSIONS = 60;
 // Rebalance must keep the owed workload: not silently grow, and not shrink below this share.
 export const MIN_OWED_RATIO = 0.8;
+export const MAX_PLAN_RUNS_PER_DAY = 20; // NFR-12, FR-2.12
 const MIN_MS = 60_000;
 const DAY_MS = 86_400_000;
 
