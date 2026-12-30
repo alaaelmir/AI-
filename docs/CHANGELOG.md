@@ -7,6 +7,9 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 
 ## [Unreleased]
 
+### Added
+- `generate-plan` allows 20 runs (generate and rebalance) per student per rolling 24 hours. Over the limit it returns `RateLimited` (429) and does not call the LLM; the Plan screen shows a daily-limit message. New `plan_jobs` table and `claim_plan_run` function (migration 0010) with SQL tests (#45).
+
 ### Fixed
 - On a phone-width browser the side rail becomes a bottom bar of 44px tabs, so Upcoming, Plan and Lectures keep the full width. Calendar month buttons are 44px (#52).
 - Lists show a spinner until the first load finishes, so "Nothing upcoming" and "No courses yet" no longer flash and the add form no longer auto-opens early (Upcoming, Courses, Plan, Lectures, Groups, Notifications, Course, Project). Save, Add, Create, Move, Log hours and Add task are disabled while the request runs, so a double tap creates one record; a unit test covers the guard (#58).
@@ -80,6 +83,7 @@ Example of a real entry once you start building:
 ## [Unreleased]
 
 ### Added
+- Courses have an optional semester (e.g. `Fall 2026`, up to 40 characters), editable in the course form and shown in the course list and detail. Migration 0011 with SQL tests (#46).
 - Study-partner matching by course (#12)
 
 ### Fixed

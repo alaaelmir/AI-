@@ -78,7 +78,7 @@ defaulting to `auth.uid()`.
 
 | Table | Purpose | Notes |
 | --- | --- | --- |
-| `courses` | Course of a student | `code`, `name`, `archived`, optional `professor` and `description`. No semester. |
+| `courses` | Course of a student | `code`, `name`, `archived`, optional `professor`, `description` and `semester` (free text, up to 40 characters). |
 | `items` | Exam or assignment | `type` is `exam` or `assignment` (replaces AcademicItem, Assignment, Exam and the factory). `done` is the `OPEN`/`DONE` status. Assignment fields: `weight`, `est_hours`, `hours_logged`. Exam fields: `duration_min`, `topics`. |
 | `study_sessions` | One scheduled study block | Belongs to an exam item. A "study plan" is the set of a student's sessions; there is no `StudyPlan` table. |
 | `documents` | Lecture PDF | Status `PROCESSING`/`READY`/`FAILED`, `summary`, `quiz` (JSON array of questions) live here. Clients cannot update it. |
@@ -233,7 +233,7 @@ RLS) and these functions, all `POST` with the user's JWT:
 
 | Function | Body | Success | Errors |
 | --- | --- | --- | --- |
-| `generate-plan` | `exam_ids`, `weekly_hours`, `tz_offset_minutes`, `day_start_hour`, `day_end_hour`, `topics?`, `rebalance?` | `200 { sessions }` | `NoUpcomingExams` 422, `NothingToRebalance` 422, `PlanGenerationFailed` 502, `PlanChanged` 409 |
+| `generate-plan` | `exam_ids`, `weekly_hours`, `tz_offset_minutes`, `day_start_hour`, `day_end_hour`, `topics?`, `rebalance?` | `200 { sessions }` | `NoUpcomingExams` 422, `NothingToRebalance` 422, `PlanGenerationFailed` 502, `PlanChanged` 409, `RateLimited` 429 |
 | `reschedule-session` | `session_id`, `starts_at`, window, `weekly_hours?` | `200 { starts_at }` | `RescheduleRejected` 422 with `reason`, `NotFound` 404 |
 | `process-document` | `document_id` | `202 { document_id }` | `AlreadyProcessing` 409, `RateLimited` 429, `NotFound` 404 |
 
@@ -307,7 +307,7 @@ diagrams in §2 (components), §4 (data model) and §5 (the two flows).
   "repository layer only" are not enforced in the MVP. RLS and function checks
   replace them.
 - Plan generation is non-deterministic and costs money; the validator bounds the
-  risk. `generate-plan` has no per-user rate limit yet (NFR-12).
+  risk. `generate-plan` allows 20 runs per student per rolling 24 h, counted in `plan_jobs` by `claim_plan_run` (NFR-12).
 - A processing run must finish inside the Edge Function wall-clock limit; a
   PDF that needs more would need the worker back (ADR 0008).
 - Deadline reminders need the `pg_cron` extension enabled by hand.
