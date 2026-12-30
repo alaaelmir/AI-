@@ -108,7 +108,7 @@ export default function DashboardScreen({ name, email, onOpen }: {
   return (
     <ScrollView style={styles.body} contentContainerStyle={[styles.page, phone && styles.pagePhone]}>
       <View>
-        <Text style={styles.greeting}>{greetingFor(today)}, {firstName(name, email)}</Text>
+        <Text accessibilityRole="header" style={styles.greeting}>{greetingFor(today)}, {firstName(name, email)}</Text>
         <Text style={styles.meta}>{today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
       </View>
 
@@ -173,7 +173,7 @@ export default function DashboardScreen({ name, email, onOpen }: {
 
         <View style={[styles.side, wide && { flex: 2 }]}>
         <View style={styles.panel}>
-          <Text style={styles.section}>
+          <Text accessibilityRole="header" style={styles.section}>
             {new Date(`${shownDay}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
           </Text>
           {shownEntries.length === 0 ? (
@@ -197,7 +197,7 @@ export default function DashboardScreen({ name, email, onOpen }: {
 
         <View style={styles.panel}>
         <View style={styles.sectionHead}>
-          <Text style={styles.section}>Next up</Text>
+          <Text accessibilityRole="header" style={styles.section}>Next up</Text>
           <Pressable accessibilityRole="button" style={tap} onPress={() => onOpen('upcoming')}>
             <Text style={styles.link}>View all</Text>
           </Pressable>

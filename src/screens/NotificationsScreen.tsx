@@ -11,7 +11,15 @@ const TONE: Record<AppNotification['type'], { bg: string; fg: string; mark: stri
   DOCUMENT_READY: { ...toneGreen, mark: 'L' },
 };
 
-export default function NotificationsScreen({ onChanged }: { onChanged: () => void }) {
+// Where each alert type leads (issue #62): the tab that lists the related item.
+type Dest = 'upcoming' | 'groups' | 'documents';
+const DEST: Record<AppNotification['type'], Dest> = {
+  DEADLINE: 'upcoming',
+  TASK_ASSIGNED: 'groups',
+  DOCUMENT_READY: 'documents',
+};
+
+export default function NotificationsScreen({ onChanged, onOpen }: { onChanged: () => void; onOpen: (tab: Dest) => void }) {
   const [items, setItems] = useState<AppNotification[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -60,11 +68,14 @@ export default function NotificationsScreen({ onChanged }: { onChanged: () => vo
         renderItem={({ item }) => {
           const tone = TONE[item.type];
           return (
-            <Pressable accessibilityRole="button" style={[styles.row, item.state === 'UNREAD' && { backgroundColor: tone.bg }]} onPress={() => markRead(item)}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`${item.state === 'UNREAD' ? 'Unread. ' : ''}${item.message}`}
+              style={[styles.row, item.state === 'UNREAD' && { backgroundColor: tone.bg }]}
+              onPress={() => { markRead(item); onOpen(DEST[item.type]); }}>
               <View style={[styles.badge, { backgroundColor: item.state === 'UNREAD' ? card : tone.bg }]}>
                 <Text style={[styles.badgeText, { color: tone.fg }]}>{tone.mark}</Text>
               </View>
               <View style={{ flex: 1 }}>
+                {item.state === 'UNREAD' && <Text style={[styles.newTag, { color: tone.fg }]}>NEW</Text>}
                 <Text style={[styles.message, item.state === 'UNREAD' && styles.bold]}>{item.message}</Text>
                 <Text style={styles.meta}>{new Date(item.created_at).toLocaleString()}</Text>
               </View>
@@ -91,4 +102,5 @@ const styles = StyleSheet.create({
   badgeText: { fontWeight: '800' },
   message: { color: ink, fontWeight: '600' },
   bold: { fontWeight: '800' },
+  newTag: { fontSize: 11, fontWeight: '800', letterSpacing: 1 },
 });

@@ -42,7 +42,7 @@ export default function AuthScreen() {
     <View style={styles.container} role="main">
       <View style={styles.card}>
       <View style={styles.logo}><Text style={styles.logoMark}>✿</Text></View>
-      <Text style={styles.title}>Student Companion</Text>
+      <Text accessibilityRole="header" style={styles.title}>Student Companion</Text>
       {mode === 'register' && (
         <Field label="Name" placeholder="Your name" autoComplete="name" value={name} onChangeText={setName} />
       )}

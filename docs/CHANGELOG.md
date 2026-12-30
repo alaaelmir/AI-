@@ -12,6 +12,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 
 ### Fixed
 - Upcoming lists only open exams and assignments, soonest due date first. Done items stay on the course page (#47).
+- Polish pass (#62): Project errors show next to the invite or new-task form, and every delete confirm (project, task, member) has Cancel. Lectures use one term in empty states and limit messages. Tapping an alert opens the Upcoming, Groups or Lectures tab, and unread alerts carry a NEW label as well as colour. Course lecture rows open the lecture and show Processing, Ready or Failed instead of the raw status. Page titles and section headings have the header role. Reschedule shows its date format hint (other date fields already validate and hint).
 - On a phone-width browser the side rail becomes a bottom bar of 44px tabs, so Upcoming, Plan and Lectures keep the full width. Calendar month buttons are 44px (#52).
 - Phone tabs show section names, text links and form fields are at least 44px, focused controls get a visible outline, and the page has a main landmark. Lighthouse accessibility on the login page is 100 (#52).
 - Lists show a spinner until the first load finishes, so "Nothing upcoming" and "No courses yet" no longer flash and the add form no longer auto-opens early (Upcoming, Courses, Plan, Lectures, Groups, Notifications, Course, Project). Save, Add, Create, Move, Log hours and Add task are disabled while the request runs, so a double tap creates one record; a unit test covers the guard (#58).

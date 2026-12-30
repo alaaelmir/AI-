@@ -12,8 +12,8 @@ import { COURSE_COLUMNS, Course, DOC_COLUMNS, Doc } from '../lib/types';
 import DocumentScreen from './DocumentScreen';
 
 const MESSAGES: Record<string, string> = {
-  RateLimited: 'Daily limit reached (20 documents). Try again tomorrow.',
-  AlreadyProcessing: 'This document is already being processed.',
+  RateLimited: 'Daily limit reached (20 lectures). Try again tomorrow.',
+  AlreadyProcessing: 'This lecture is already being processed.',
   LlmNotConfigured: 'The AI service is not set up yet.',
 };
 const POLL_MS = 3000;
@@ -142,7 +142,7 @@ export default function DocumentsScreen() {
           if (formOpen && !busy && e.nativeEvent.contentOffset.y > 24) setFormOpen(false);
         }}
         keyExtractor={(d) => d.id}
-        ListEmptyComponent={loaded ? <Text style={styles.empty}>No documents yet.</Text> : <Loading />}
+        ListEmptyComponent={loaded ? <Text style={styles.empty}>No lectures yet.</Text> : <Loading />}
         renderItem={({ item }) => {
           const stale = isStale(item.status, item.claimed_at, item.created_at);
           const failed = item.status === 'FAILED' || stale;
