@@ -88,6 +88,7 @@ is not built and remains the intended later replacement (FR-2.8).
 | FR-2.9 | Plans are generated server-side by the `generate-plan` Edge Function through an OpenAI-compatible LLM API (Groq, `openai/gpt-oss-120b`). The client never calls the LLM and the LLM key is never in the app. |
 | FR-2.10 | The whole plan is rejected, never repaired, if the LLM output is not valid JSON or if any session: is not for a selected upcoming exam, has an empty topic, lasts under 5 or over 480 minutes, starts in the past, ends after its exam, falls outside the daily window, or overlaps another session; or if the plan has more than 60 sessions, more than 3 hours on one day, or more than the weekly hours in one calendar week (Monday to Sunday). Logic: `supabase/functions/_shared/validate.ts`. |
 | FR-2.11 | The function makes up to 2 attempts. If none passes it returns `PlanGenerationFailed` and changes nothing. A passing plan replaces the student's unfinished sessions for those exams in one database transaction (`replace_study_sessions`); completed sessions are kept as history. If the unfinished sessions changed meanwhile (for example a parallel request) it returns `PlanChanged` and writes nothing. |
+| FR-2.12 | Each student is limited to **20** `generate-plan` runs (generate and rebalance together) per rolling 24 hours (NFR-12). Each run is recorded in `plan_jobs` before the count is taken, inside one locked database call (`claim_plan_run`), so parallel requests cannot slip past the limit. Over the limit the function returns `RateLimited` and does not call the LLM. Refused calls, and requests rejected by the input checks before the LLM step, do not use up quota. The Plan screen shows a daily-limit message. |
 
 ### FR-3 Lecture assistance (Must) — MVP except FR-3.10
 
@@ -172,7 +173,7 @@ design; the flows as built are in ADR 0007 and ADR 0008.
 | NFR-9 | Portability | LLM provider swappable by changing `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. |
 | NFR-10 | Usability | Core flows (add item, generate plan, upload PDF) usable on desktop and phone browsers; WCAG 2.1 AA as a target (Could). |
 | NFR-11 | Maintainability | Authorization rules live in the database (RLS and security-definer functions); LLM output is validated in `_shared/` modules; new features include tests. |
-| NFR-12 | Cost | LLM spend bounded by FR-3.12 (20 runs/user/day), FR-3.2 (40 pages) and a 60,000-character cap on text sent to the model. Plan generation has no per-user limit yet. |
+| NFR-12 | Cost | LLM spend bounded by FR-3.12 and FR-2.12 (20 runs/user/day each), FR-3.2 (40 pages) and a 60,000-character cap on text sent to the model. |
 | NFR-13 | Availability | Best-effort for a student project; no formal SLA. |
 
 ## 6. Data requirements
@@ -260,7 +261,7 @@ There is no Express API, Node worker, job queue, local-disk storage or Redis.
 
 1. **MVP (built):** everything in §3 except FR-3.10, FR-2.8 and the gaps in §12.
 2. **Next:** semester on courses, limiting the Upcoming list to open items,
-   rate limit on `generate-plan` (NFR-12), a test script for the screens. (The
+   a test script for the screens. (The
    deployment is done: CI/CD to Supabase and GitHub Pages, see `docs/setup.md`.)
 3. **Could / later:** summary export (FR-3.10), WCAG 2.1 AA, email/push, OCR,
    the algorithmic scheduling strategy (earliest-deadline-first, balanced load,
@@ -302,6 +303,7 @@ noted; **Not built** = no code.
 | FR-2.7 | Done | "Rebalance remaining sessions" calls `generate-plan` with `rebalance`. |
 | FR-2.8 | Not built | No strategy interface; logic is in the Edge Function and validator. |
 | FR-2.9 to FR-2.11 | Done | As specified; `validate.test.ts` and `reschedule.test.ts` cover the rules. |
+| FR-2.12 | Done | `plan_jobs` and `claim_plan_run` (migration 0010); `RateLimited` over 20 in 24 hours; 12 SQL assertions in `plan_jobs.sql`. |
 | FR-3.1 to FR-3.9 | Done | Documents tab (picker, status, retry), `process-document`, quiz screen with stored attempts. |
 | FR-3.10 | Not built | No export. |
 | FR-3.11 | Done | Deleting a document removes the row and its results. |
@@ -330,4 +332,4 @@ Groups (and a project view), Alerts, Profile, plus sign in / register.
 | NFR-9 | Provider set by environment variables; the call is inline in each function, not a shared adapter. |
 | NFR-10 | The Expo app runs in a browser; not tested on phones. WCAG is not addressed. |
 | NFR-11 | `npm test` in `src/` runs unit tests (validators, dashboard maths, quiz scoring) and SQL RLS tests in PGlite. `npm run test:e2e` runs an end-to-end check (Playwright login + add course in the web build, and a script that calls each Edge Function with a test account). It needs a Supabase project and a dedicated test account, so it is not part of `npm test` or CI. |
-| NFR-12 | Met for documents. Not met for plans: no per-user limit on `generate-plan`; only the 80 weekly-hour cap and 60-session limit bound each call. |
+| NFR-12 | Met: 20 runs per student per rolling 24 hours for documents (FR-3.12) and for plans (FR-2.12). |

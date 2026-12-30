@@ -2,9 +2,10 @@
 // Reads the caller's exams (RLS-scoped via their JWT), asks the LLM for sessions,
 // validates the output, then replaces the caller's unfinished sessions for those exams.
 // With rebalance, the same unfinished work is redistributed over the time left (FR-2.7).
+// Each student gets 20 runs per rolling 24 h (NFR-12); over that it answers RateLimited 429.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { parseModelPlan } from '../_shared/plan-json.ts';
-import { MIN_OWED_RATIO, validatePlan, type Exam } from '../_shared/validate.ts';
+import { MAX_PLAN_RUNS_PER_DAY, MIN_OWED_RATIO, validatePlan, type Exam } from '../_shared/validate.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -77,6 +78,15 @@ Deno.serve(async (req) => {
   const apiKey = Deno.env.get('LLM_API_KEY');
   const model = Deno.env.get('LLM_MODEL');
   if (!baseUrl || !apiKey || !model) return json({ error: 'LlmNotConfigured' }, 500);
+
+  // NFR-12: 20 runs per rolling 24 h. claim_plan_run records this run first, then counts, and
+  // refuses (rolling the row back) over the limit. It sits after every cheap check so bad
+  // requests use no quota, and before the LLM call so a refused run costs nothing.
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const { error: limitErr } = await admin.rpc('claim_plan_run', { p_user: u.user.id, p_max: MAX_PLAN_RUNS_PER_DAY });
+  if (limitErr) {
+    return limitErr.message.includes('RateLimited') ? json({ error: 'RateLimited' }, 429) : json({ error: 'DbError' }, 500);
+  }
 
   // getTimezoneOffset sign: UTC+1 is -60. Show the model "UTC+01:00".
   const sign = tz <= 0 ? '+' : '-';

@@ -14,6 +14,7 @@ const MESSAGES: Record<string, string> = {
   LlmNotConfigured: 'The AI service is not set up yet.',
   PlanChanged: 'Your plan changed while this was running. Try again.',
   NothingToRebalance: 'No unfinished sessions to rebalance for the selected exams.',
+  RateLimited: 'Daily limit reached (20 plans). Try again tomorrow.',
 };
 
 export default function PlanScreen() {
