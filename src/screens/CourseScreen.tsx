@@ -2,7 +2,7 @@ import { useFirstLoad } from '../components/Busy';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { daysLeft, formatDue } from '../lib/dates';
-import { card, cardShadow, chipTone, coral, courseMark, ink, line, muted } from '../lib/design';
+import { card, cardShadow, chipTone, coral, courseMark, ink, line, muted, tap } from '../lib/design';
 import { supabase } from '../lib/supabase';
 import { Course, ITEM_COLUMNS, Item } from '../lib/types';
 
@@ -38,7 +38,7 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
 
   return (
     <ScrollView contentContainerStyle={styles.pad}>
-      <Pressable accessibilityRole="button" onPress={onBack}><Text style={styles.link}>‹ All courses</Text></Pressable>
+      <Pressable accessibilityRole="button" style={tap} onPress={onBack}><Text style={styles.link}>‹ All courses</Text></Pressable>
 
       <View style={styles.card}>
         <View style={styles.head}>
@@ -51,7 +51,7 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
             <Text style={styles.meta}>{course.professor ? `Taught by ${course.professor}` : 'No professor added'}</Text>
             {course.semester ? <Text style={styles.meta}>Semester: {course.semester}</Text> : null}
           </View>
-          <Pressable accessibilityRole="button" onPress={onEdit}><Text style={styles.link}>Edit</Text></Pressable>
+          <Pressable accessibilityRole="button" style={tap} onPress={onEdit}><Text style={styles.link}>Edit</Text></Pressable>
         </View>
         <Text style={styles.label}>About this course</Text>
         <Text style={course.description ? styles.body : styles.meta}>

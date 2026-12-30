@@ -36,6 +36,14 @@ test('every Pressable declares an accessibilityRole', () => {
   }
 });
 
+test('phone nav shows section names and the web app draws a focus ring', () => {
+  const home = readFileSync(new URL('../screens/HomeScreen.tsx', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+  assert.match(home, /styles\.phoneLabel/);
+  assert.match(home, />Profile</);
+  assert.match(app, /:focus\{outline:2px solid #5c4dff/);
+});
+
 test('every raw TextInput has an accessibilityLabel or is spread from Field', () => {
   for (const { f, src } of files) {
     for (const tag of openingTags(src, 'TextInput')) {

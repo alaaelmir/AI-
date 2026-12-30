@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { card, cardShadow, coral, ink, muted, toneGreen, toneOrange, tonePurple } from '../lib/design';
+import { card, cardShadow, coral, ink, muted, tap, toneGreen, toneOrange, tonePurple } from '../lib/design';
 import { Loading, useFirstLoad } from '../components/Busy';
 import { supabase } from '../lib/supabase';
 import { AppNotification } from '../lib/types';
@@ -49,7 +49,7 @@ export default function NotificationsScreen({ onChanged }: { onChanged: () => vo
       <View style={styles.header}>
         <Text style={styles.meta}>{unread} unread</Text>
         {unread > 0 && (
-          <Pressable accessibilityRole="button" onPress={markAllRead}><Text style={styles.link}>Mark all read</Text></Pressable>
+          <Pressable accessibilityRole="button" style={tap} onPress={markAllRead}><Text style={styles.link}>Mark all read</Text></Pressable>
         )}
       </View>
       {error && <Text style={styles.error}>{error}</Text>}
