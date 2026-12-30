@@ -36,6 +36,17 @@ test('every Pressable declares an accessibilityRole', () => {
   }
 });
 
+test('sign-in announces messages, submits on Enter, and names password fields', () => {
+  const src = readFileSync(new URL('../screens/AuthScreen.tsx', import.meta.url), 'utf8');
+  assert.match(src, /accessibilityRole="alert"/);
+  assert.match(src, /accessibilityLiveRegion="polite"/);
+  assert.match(src, /onSubmitEditing=\{submit\}/);
+  assert.match(src, /current-password/);
+  assert.match(src, /new-password/);
+  assert.match(src, /styles\.success/);
+  assert.match(src, /styles\.error/);
+});
+
 test('every raw TextInput has an accessibilityLabel or is spread from Field', () => {
   for (const { f, src } of files) {
     for (const tag of openingTags(src, 'TextInput')) {
