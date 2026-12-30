@@ -26,7 +26,7 @@ export default function ProfileScreen({ email }: { email: string }) {
     <View style={styles.container}>
       <View style={styles.card}>
         <View style={styles.photo}><Text style={styles.photoText}>{initials(name, email)}</Text></View>
-        <Text style={styles.title}>{name.trim() || email}</Text>
+        <Text accessibilityRole="header" style={styles.title}>{name.trim() || email}</Text>
         <Text style={styles.meta}>{email}</Text>
         <Field label="Name" placeholder="Your name" value={name} onChangeText={setName} />
         <Pressable accessibilityRole="button" style={[styles.button, saving && { opacity: 0.6 }]} disabled={saving} onPress={() => submitSave(save)}>

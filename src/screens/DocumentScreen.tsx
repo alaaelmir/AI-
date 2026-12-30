@@ -36,13 +36,13 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
   return (
     <ScrollView contentContainerStyle={styles.pad}>
       <Pressable accessibilityRole="button" onPress={onBack}><Text style={styles.link}>‹ Back</Text></Pressable>
-      <Text style={styles.title}>{doc.title}</Text>
+      <Text accessibilityRole="header" style={styles.title}>{doc.title}</Text>
       {doc.page_count != null && <Text style={styles.meta}>{doc.page_count} page(s)</Text>}
 
-      <Text style={styles.heading}>Summary</Text>
+      <Text accessibilityRole="header" style={styles.heading}>Summary</Text>
       <Text>{doc.summary}</Text>
 
-      <Text style={styles.heading}>Quiz</Text>
+      <Text accessibilityRole="header" style={styles.heading}>Quiz</Text>
       {quiz.map((q, qi) => (
         <View key={qi} accessibilityRole="radiogroup" style={styles.question}>
           <Text style={styles.q}>{qi + 1}. {q.question}</Text>

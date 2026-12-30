@@ -226,6 +226,7 @@ export default function PlanScreen() {
                 </Pressable>
               )}
               {moveId === item.id && (
+                <>
                 <View style={styles.window}>
                   <TextInput accessibilityLabel="New date and time" style={[styles.input, { flex: 1 }]} placeholder="YYYY-MM-DD HH:MM"
                     value={moveText} onChangeText={setMoveText} />
@@ -233,6 +234,8 @@ export default function PlanScreen() {
                     <Text style={styles.buttonText}>{moving ? 'Moving…' : 'Move'}</Text>
                   </Pressable>
                 </View>
+                <Text style={styles.meta}>Format: YYYY-MM-DD HH:MM, for example 2026-12-15 14:00.</Text>
+                </>
               )}
             </View>
           </View>
