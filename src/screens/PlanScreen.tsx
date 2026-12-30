@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, TextInput,
 import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { Field, FoldingForm } from '../components/Form';
 import { validateReschedule } from '../lib/reschedule';
-import { card, cardShadow, chipTone, coral, green, ink, muted, toneGreen } from '../lib/design';
+import { card, cardShadow, chipTone, coral, green, ink, muted, tap, toneGreen } from '../lib/design';
 import { supabase } from '../lib/supabase';
 import { ITEM_COLUMNS, Item, StudySession as Session } from '../lib/types';
 
@@ -38,7 +38,7 @@ export default function PlanScreen() {
       supabase.from('study_sessions').select('id, exam_id, topic, starts_at, duration_minutes, done')
         .order('starts_at'),
     ]);
-    if (e.error || s.error) { setError((e.error ?? s.error)!.message); return; }
+    if (e.error || s.error) { setError('Could not load your plan. Check your connection and try again.'); return; }
     setExams((e.data ?? []) as Item[]);
     setSessions(s.data ?? []);
   }, []);
@@ -221,7 +221,7 @@ export default function PlanScreen() {
                 {titleOf(item.exam_id)} · {new Date(item.starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {item.duration_minutes} min
               </Text>
               {!item.done && (
-                <Pressable accessibilityRole="button" onPress={() => { setMoveId(moveId === item.id ? null : item.id); setMoveText(''); }}>
+                <Pressable accessibilityRole="button" style={tap} onPress={() => { setMoveId(moveId === item.id ? null : item.id); setMoveText(''); }}>
                   <Text style={styles.link}>Reschedule</Text>
                 </Pressable>
               )}
@@ -251,9 +251,9 @@ const styles = StyleSheet.create({
   moveButton: { backgroundColor: coral, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12 },
   label: { fontWeight: '700', fontSize: 13, color: ink },
   window: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  hour: { width: 64, textAlign: 'center' },
+  hour: { width: 64, minHeight: 44, textAlign: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10 },
+  chip: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
   input: { backgroundColor: '#f4f1ea', borderRadius: 16, padding: 14, fontSize: 16, color: ink },
   button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
   disabled: { opacity: 0.6 },
@@ -265,7 +265,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', gap: 12, alignItems: 'flex-start',
     backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow,
   },
-  badge: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  badge: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   itemTitle: { fontWeight: '800', color: ink },
   done: { textDecorationLine: 'line-through', color: muted },
   meta: { color: muted },

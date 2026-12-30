@@ -61,7 +61,7 @@ export function FoldingForm({ open, onToggle, openLabel, title, children }: {
     <View style={styles.panel}>
       <View style={styles.panelHead}>
         <Text style={styles.panelTitle}>{title}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close form" onPress={() => onToggle(false)}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close form" onPress={() => onToggle(false)} style={styles.closeHit}>
           <Text style={styles.close}>Close</Text>
         </Pressable>
       </View>
@@ -75,19 +75,20 @@ const styles = StyleSheet.create({
   label: { color: ink, fontWeight: '700', fontSize: 13 },
   input: {
     backgroundColor: '#fff', borderWidth: 1.5, borderColor: line, borderRadius: 12,
-    paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: ink,
+    paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: ink, minHeight: 44,
   },
   inputError: { borderColor: '#d64545' },
   hint: { color: muted, fontSize: 12 },
   error: { color: '#b00020', fontSize: 12 },
   opener: {
     alignSelf: 'flex-start', backgroundColor: accent, borderRadius: 999,
-    paddingVertical: 10, paddingHorizontal: 18, marginBottom: 12,
+    minHeight: 44, justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 18, marginBottom: 12,
   },
   openerText: { color: '#fff', fontWeight: '700' },
   panel: { gap: 10, marginBottom: 16, backgroundColor: card, borderRadius: 20, padding: 16, boxShadow: cardShadow },
   panelHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   panelTitle: { color: ink, fontWeight: '800', fontSize: 16 },
+  closeHit: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'flex-end' },
   close: { color: coral, fontWeight: '700' },
   notice: { gap: 8, backgroundColor: '#fff4f0', borderRadius: 14, padding: 14, marginBottom: 12 },
   noticeText: { color: '#b00020', fontWeight: '600' },

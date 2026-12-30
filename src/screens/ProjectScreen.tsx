@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { Field } from '../components/Form';
 import { formatDue, parseDueDate } from '../lib/dates';
-import { card, cardShadow, CHIP_TONES, coral, ink, muted } from '../lib/design';
+import { card, cardShadow, CHIP_TONES, coral, ink, muted, tap } from '../lib/design';
 import { canCreateTasks, displayName, memberError, progress } from '../lib/projects';
 import { supabase } from '../lib/supabase';
 import { Profile, Project, TASK_COLUMNS, Task, TaskStatus } from '../lib/types';
@@ -100,7 +100,7 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
 
   return (
     <ScrollView contentContainerStyle={styles.pad}>
-      <Pressable accessibilityRole="button" onPress={onBack}><Text style={styles.link}>‹ Back</Text></Pressable>
+      <Pressable accessibilityRole="button" style={tap} onPress={onBack}><Text style={styles.link}>‹ Back</Text></Pressable>
       <Text style={styles.title}>{project.title}</Text>
       <Text style={styles.meta}>
         {project.course_label ? `${project.course_label} · ` : ''}due {formatDue(project.deadline)}
@@ -115,9 +115,9 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
           <Text style={{ flex: 1 }}>{displayName(m)}{m.id === project.owner_id ? ' (owner)' : ''}</Text>
           {isOwner && m.id !== meId && (
             confirm === `member:${m.id}` ? (
-              <Pressable accessibilityRole="button" onPress={() => removeMember(m.id)}><Text style={styles.error}>Confirm remove</Text></Pressable>
+              <Pressable accessibilityRole="button" style={tap} onPress={() => removeMember(m.id)}><Text style={styles.error}>Confirm remove</Text></Pressable>
             ) : (
-              <Pressable accessibilityRole="button" onPress={() => setConfirm(`member:${m.id}`)}><Text style={styles.error}>Remove</Text></Pressable>
+              <Pressable accessibilityRole="button" style={tap} onPress={() => setConfirm(`member:${m.id}`)}><Text style={styles.error}>Remove</Text></Pressable>
             )
           )}
         </View>
@@ -149,9 +149,9 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
               ))}
               {isOwner && (
                 confirm === `task:${t.id}` ? (
-                  <Pressable accessibilityRole="button" onPress={() => deleteTask(t.id)}><Text style={styles.error}>Confirm delete</Text></Pressable>
+                  <Pressable accessibilityRole="button" style={tap} onPress={() => deleteTask(t.id)}><Text style={styles.error}>Confirm delete</Text></Pressable>
                 ) : (
-                  <Pressable accessibilityRole="button" onPress={() => setConfirm(`task:${t.id}`)}><Text style={styles.error}>Delete</Text></Pressable>
+                  <Pressable accessibilityRole="button" style={tap} onPress={() => setConfirm(`task:${t.id}`)}><Text style={styles.error}>Delete</Text></Pressable>
                 )
               )}
             </View>
@@ -191,9 +191,9 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
       {isOwner && (
         <View style={{ marginTop: 24 }}>
           {confirm === 'project' ? (
-            <Pressable accessibilityRole="button" onPress={deleteProject}><Text style={styles.error}>Confirm: delete project and all its tasks</Text></Pressable>
+            <Pressable accessibilityRole="button" style={tap} onPress={deleteProject}><Text style={styles.error}>Confirm: delete project and all its tasks</Text></Pressable>
           ) : (
-            <Pressable accessibilityRole="button" onPress={() => setConfirm('project')}><Text style={styles.error}>Delete project</Text></Pressable>
+            <Pressable accessibilityRole="button" style={tap} onPress={() => setConfirm('project')}><Text style={styles.error}>Delete project</Text></Pressable>
           )}
         </View>
       )}
@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
   smallButton: { backgroundColor: coral, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12, marginTop: 20 },
   buttonText: { color: '#fff', fontWeight: '700' },
   disabled: { opacity: 0.5 },
-  chip: { backgroundColor: CHIP_TONES[1].bg, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  chip: { backgroundColor: CHIP_TONES[1].bg, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, minHeight: 44, justifyContent: 'center' },
   chipOn: { backgroundColor: CHIP_TONES[1].fg },
   chipOnText: { color: '#fff', fontWeight: '700' },
   task: { gap: 6, backgroundColor: card, borderRadius: 18, padding: 14, boxShadow: cardShadow },

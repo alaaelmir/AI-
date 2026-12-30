@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Field } from '../components/Form';
-import { accent, card, coral, cream, ink } from '../lib/design';
+import { accent, card, coral, cream, ink, tap } from '../lib/design';
 import { supabase } from '../lib/supabase';
 
 type Mode = 'login' | 'register';
@@ -39,7 +39,7 @@ export default function AuthScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} role="main">
       <View style={styles.card}>
       <View style={styles.logo}><Text style={styles.logoMark}>✿</Text></View>
       <Text style={styles.title}>Student Companion</Text>
@@ -72,7 +72,7 @@ export default function AuthScreen() {
           <Text style={styles.buttonText}>{mode === 'login' ? 'Log in' : 'Register'}</Text>
         )}
       </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => { setMode(mode === 'login' ? 'register' : 'login'); setMessage(null); }}>
+      <Pressable accessibilityRole="button" style={tap} onPress={() => { setMode(mode === 'login' ? 'register' : 'login'); setMessage(null); }}>
         <Text style={styles.link}>
           {mode === 'login' ? 'No account? Register' : 'Have an account? Log in'}
         </Text>

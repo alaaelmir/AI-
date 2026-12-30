@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { card, cardShadow, coral, green, ink, muted } from '../lib/design';
+import { card, cardShadow, coral, green, ink, muted, tap } from '../lib/design';
 import { downloadTextFile, summaryExport, type SummaryKind } from '../lib/export-summary';
 import { scoreQuiz } from '../lib/quiz';
 import { supabase } from '../lib/supabase';
@@ -49,7 +49,7 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
 
   return (
     <ScrollView contentContainerStyle={styles.pad}>
-      <Pressable accessibilityRole="button" onPress={onBack}><Text style={styles.link}>‹ Back</Text></Pressable>
+      <Pressable accessibilityRole="button" style={tap} onPress={onBack}><Text style={styles.link}>‹ Back</Text></Pressable>
       <Text style={styles.title}>{doc.title}</Text>
       {doc.page_count != null && <Text style={styles.meta}>{doc.page_count} page(s)</Text>}
 
@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
   link: { color: coral, fontWeight: '700' },
   question: { gap: 8, marginTop: 8, backgroundColor: card, borderRadius: 18, padding: 14, boxShadow: cardShadow },
   q: { fontWeight: '800', color: ink },
-  option: { backgroundColor: '#f4f1ea', borderRadius: 14, padding: 12 },
+  option: { backgroundColor: '#f4f1ea', borderRadius: 14, padding: 12, minHeight: 44, justifyContent: 'center' },
   optionOn: { backgroundColor: '#efe4ff' },
   correct: { backgroundColor: '#e5f6d8' },
   wrong: { backgroundColor: '#ffe8df' },
