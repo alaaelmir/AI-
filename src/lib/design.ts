@@ -22,6 +22,9 @@ export const toneOrange = CHIP_TONES[0];
 export const tonePurple = CHIP_TONES[1];
 export const toneGreen = CHIP_TONES[2];
 
+// Minimum touch target used by text links and small controls (issue #60).
+export const tap = { minWidth: 44, minHeight: 44, justifyContent: 'center' as const };
+
 export function greetingFor(date: Date): string {
   const hour = date.getHours();
   if (hour < 12) return 'Good Morning';

@@ -31,6 +31,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 14,
     paddingVertical: 10,
+    minHeight: 44,
     boxShadow: cardShadow,
   },
   mark: { fontWeight: '800', fontSize: 12 },

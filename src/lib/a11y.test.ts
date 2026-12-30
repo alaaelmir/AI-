@@ -36,6 +36,12 @@ test('every Pressable declares an accessibilityRole', () => {
   }
 });
 
+test('narrow-screen tabs show the section names', () => {
+  const home = readFileSync(new URL('../screens/HomeScreen.tsx', import.meta.url), 'utf8');
+  assert.match(home, /styles\.phoneLabel/);
+  assert.match(home, />Profile</);
+});
+
 test('every raw TextInput has an accessibilityLabel or is spread from Field', () => {
   for (const { f, src } of files) {
     for (const tag of openingTags(src, 'TextInput')) {

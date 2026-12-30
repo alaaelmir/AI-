@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { Field, FoldingForm } from '../components/Form';
-import { card, cardShadow, chipTone, coral, courseMark, ink, muted } from '../lib/design';
+import { card, cardShadow, chipTone, coral, courseMark, ink, muted, tap } from '../lib/design';
 import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course } from '../lib/types';
 import CourseScreen from './CourseScreen';
@@ -26,8 +26,8 @@ export default function CoursesScreen() {
       .from('courses')
       .select(COURSE_COLUMNS)
       .order('code');
-    if (error) setError(error.message);
-    else setCourses(data ?? []);
+    if (error) setError('Could not load your courses. Check your connection and try again.');
+    else { setError(null); setCourses(data ?? []); }
   }, []);
 
   const loaded = useFirstLoad(load);
@@ -114,11 +114,11 @@ export default function CoursesScreen() {
           <Text style={styles.buttonText}>{saving ? 'Saving…' : editingId ? 'Save course' : 'Add course'}</Text>
         </Pressable>
         {editingId && (
-          <Pressable accessibilityRole="button" onPress={reset}><Text style={styles.link}>Cancel edit</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={reset} style={tap}><Text style={styles.link}>Cancel edit</Text></Pressable>
         )}
       </FoldingForm>
       {error && <Text style={styles.error}>{error}</Text>}
-      <Pressable accessibilityRole="button" onPress={() => setShowArchived(!showArchived)} style={styles.toggle}>
+      <Pressable accessibilityRole="button" onPress={() => setShowArchived(!showArchived)} style={[styles.toggle, tap]}>
         <Text style={styles.link}>{showArchived ? 'Hide archived' : 'Show archived'}</Text>
       </Pressable>
       <FlatList
@@ -145,24 +145,24 @@ export default function CoursesScreen() {
                 {item.description ? <Text style={styles.meta} numberOfLines={2}>{item.description}</Text> : null}
               </View>
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${item.name}`} onPress={() => edit(item)}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${item.name}`} onPress={() => edit(item)} style={tap}>
               <Text style={styles.link}>Edit</Text>
             </Pressable>
             {item.archived ? (
-              <Pressable accessibilityRole="button" accessibilityLabel={`Restore ${item.name}`} onPress={() => setArchived(item, false)}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Restore ${item.name}`} onPress={() => setArchived(item, false)} style={tap}>
                 <Text style={styles.link}>Restore</Text>
               </Pressable>
             ) : archiveId === item.id ? (
               <>
-                <Pressable accessibilityRole="button" accessibilityLabel={`Confirm archive ${item.name}`} onPress={() => setArchived(item, true)}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Confirm archive ${item.name}`} onPress={() => setArchived(item, true)} style={tap}>
                   <Text style={styles.danger}>Confirm archive</Text>
                 </Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel="Cancel archive" onPress={() => setArchiveId(null)}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Cancel archive" onPress={() => setArchiveId(null)} style={tap}>
                   <Text style={styles.link}>Cancel</Text>
                 </Pressable>
               </>
             ) : (
-              <Pressable accessibilityRole="button" accessibilityLabel={`Archive ${item.name}`} onPress={() => setArchiveId(item.id)}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Archive ${item.name}`} onPress={() => setArchiveId(item.id)} style={tap}>
                 <Text style={styles.link}>Archive</Text>
               </Pressable>
             )}

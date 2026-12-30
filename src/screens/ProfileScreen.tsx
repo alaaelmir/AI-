@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSubmit } from '../components/Busy';
 import { Field } from '../components/Form';
-import { card, cardShadow, coral, ink, initials, muted } from '../lib/design';
+import { card, cardShadow, coral, ink, initials, muted, tap } from '../lib/design';
 import { supabase } from '../lib/supabase';
 
 // FR-6.5: name only. Email change is out of v1.
@@ -33,7 +33,7 @@ export default function ProfileScreen({ email }: { email: string }) {
           <Text style={styles.buttonText}>{saving ? 'Saving…' : 'Save'}</Text>
         </Pressable>
         {message && <Text style={styles.meta}>{message}</Text>}
-        <Pressable accessibilityRole="button" onPress={() => supabase.auth.signOut()}>
+        <Pressable accessibilityRole="button" style={tap} onPress={() => supabase.auth.signOut()}>
           <Text style={styles.link}>Log out</Text>
         </Pressable>
       </View>

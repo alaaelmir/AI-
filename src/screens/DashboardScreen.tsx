@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import { ErrorNotice } from '../components/Form';
 import { CalendarEntry, dayKey, groupByDay, monthGrid, shiftMonth } from '../lib/calendar';
 import { buildDashboard } from '../lib/dashboard';
-import { accent, card, cardShadow, CHIP_TONES, coral, cream, firstName, green, greetingFor, ink, line, muted, teal } from '../lib/design';
+import { accent, card, cardShadow, CHIP_TONES, coral, cream, firstName, green, greetingFor, ink, line, muted, tap, teal } from '../lib/design';
 import { daysLeft } from '../lib/dates';
 import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course, ITEM_COLUMNS, Item, StudySession, TASK_COLUMNS, Task } from '../lib/types';
@@ -198,7 +198,7 @@ export default function DashboardScreen({ name, email, onOpen }: {
         <View style={styles.panel}>
         <View style={styles.sectionHead}>
           <Text style={styles.section}>Next up</Text>
-          <Pressable accessibilityRole="button" onPress={() => onOpen('upcoming')}>
+          <Pressable accessibilityRole="button" style={tap} onPress={() => onOpen('upcoming')}>
             <Text style={styles.link}>View all</Text>
           </Pressable>
         </View>
