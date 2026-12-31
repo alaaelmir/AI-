@@ -71,7 +71,7 @@ npm test
 ```
 
 **Backend (once per Supabase project):** apply the migrations with `supabase db push`,
-set the `LLM_*` secrets, and deploy the three Edge Functions (`generate-plan`,
+set the `LLM_*` secrets, and deploy the four Edge Functions (`generate-plan`, `generate-flashcards`,
 `process-document`, `reschedule-session`). Exact commands, a smoke-test checklist,
 and troubleshooting: [docs/setup.md](docs/setup.md).
 

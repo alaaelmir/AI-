@@ -13,12 +13,14 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 
 ### Added
 - The Dashboard starts with "Study today": up to five things to do first (today's sessions, overdue items, urgent exams and assignments), each with its reason (#90).
+- Flashcards: a lecture can be turned into cards that the student studies with spaced repetition, rewords or deletes. New `generate-flashcards` function and migration 0015 (#91, ADR 0010).
 - The database records when exams, assignments, study sessions and group tasks are completed (`completed_at`), and clears it when they are reopened. Rows finished earlier have no time. Migration 0014 with SQL tests (#107).
 - The text of each lecture page is stored (`document_pages`, migration 0012, ADR 0009), readable only by its owner and deleted with the lecture. Older lectures are filled in when opened, without a new summary or quiz (#106).
 - `generate-plan` allows 20 runs (generate and rebalance) per student per rolling 24 hours. Over the limit it returns `RateLimited` (429) and does not call the LLM; the Plan screen shows a daily-limit message. New `plan_jobs` table and `claim_plan_run` function (migration 0010) with SQL tests (#45).
 - A finished lecture has a Save button. The student then chooses Markdown (.md) or plain text (.txt). The file name is the document title (#49).
 
 ### Fixed
+- Long lectures went over the Groq per-minute token limit and ended `FAILED`. The model now gets at most 18,000 characters, taken from the start of every page (was the first 60,000) (#89).
 - Upcoming lists only open exams and assignments, soonest due date first. Done items stay on the course page (#47).
 - Polish pass (#62): Project errors show next to the invite or new-task form, and every delete confirm (project, task, member) has Cancel. Lectures use one term in empty states and limit messages. Tapping an alert opens the Upcoming, Groups or Lectures tab, and unread alerts carry a NEW label as well as colour. Course lecture rows open the lecture and show Processing, Ready or Failed instead of the raw status. Page titles and section headings have the header role. Reschedule shows its date format hint (other date fields already validate and hint).
 - Sign-in and register show success in green and errors in red, and screen readers announce both. Enter in the password field submits, and the password field is named for the current or new password (#59).

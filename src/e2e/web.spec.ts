@@ -20,13 +20,20 @@ test.afterAll(async () => {
 
 test('login, then add a course', async ({ page }) => {
   await page.goto('/');
-  await page.getByPlaceholder('Email').fill(email!);
-  await page.getByPlaceholder('Password (8+ characters)').fill(password!);
+  await page.getByPlaceholder('you@example.com').fill(email!);
+  await page.getByPlaceholder('Password', { exact: true }).fill(password!);
   await page.getByText('Log in', { exact: true }).click();
 
-  await page.getByRole('button', { name: 'Courses' }).click();
-  await page.getByPlaceholder('Code (CS 488)').fill(code);
-  await page.getByPlaceholder('Course name').fill('E2E browser course');
+  await page.getByRole('tab', { name: 'Courses' }).click();
+  // The side rail stays open while the mouse rests on it and covers the page.
+  await page.mouse.move(900, 400);
+  // The form is folded once the account has a course.
+  const codeField = page.getByPlaceholder('CS 488', { exact: true });
+  const unfold = page.getByRole('button', { name: /New course/ });
+  await expect(codeField.or(unfold).first()).toBeVisible();
+  if (!(await codeField.isVisible())) await unfold.click();
+  await codeField.fill(code);
+  await page.getByPlaceholder('Algorithms', { exact: true }).fill('E2E browser course');
   await page.getByText('Add course', { exact: true }).click();
 
   await expect(page.getByText(code)).toBeVisible();
@@ -34,8 +41,8 @@ test('login, then add a course', async ({ page }) => {
 
 test('wrong password shows an error and stays on the login screen', async ({ page }) => {
   await page.goto('/');
-  await page.getByPlaceholder('Email').fill(email!);
-  await page.getByPlaceholder('Password (8+ characters)').fill('definitely-wrong-password');
+  await page.getByPlaceholder('you@example.com').fill(email!);
+  await page.getByPlaceholder('Password', { exact: true }).fill('definitely-wrong-password');
   await page.getByText('Log in', { exact: true }).click();
   await expect(page.getByText(/invalid login credentials/i)).toBeVisible();
 });

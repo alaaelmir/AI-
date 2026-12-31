@@ -40,6 +40,7 @@ rule that PDF and LLM work stays out of the request path still holds.
   need the Node worker of ADR 5 back.
 - The lecture text sent to the model is capped at 60,000 characters, so the
   tail of a very long PDF is not summarized.
+- Update 2026-12-31 (#89): the cap is now 18,000 characters, taken from the start of every page, to fit Groq's per-minute token limit.
 - Orphaned storage objects are possible if a course were ever deleted
   (courses are only archived in the app today).
 - ADR 5 stays as the post-MVP design.
