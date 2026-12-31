@@ -12,6 +12,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Scope: AI lecture chat, push notifications and read-only offline study material are now planned after the MVP (#108, #118, #121). None is built.
 
 ### Added
+- Study Buddy: ask questions about a lecture and get answers with page numbers, 10 a day. New `ask-lecture` function and migration 0018 (#108, ADR 0012).
 - "Export calendar" on the Upcoming tab downloads unfinished study sessions, open deadlines and your open group tasks as an `.ics` file (web only) (#128).
 - A course has an optional syllabus (up to 4000 characters), edited in the course form and shown in the course detail. Summaries and quizzes do not use it yet. Migration 0017 with SQL tests (#81).
 - After a quiz, a wrong answer has a button that explains the correct one. New `explain-answer` function and migration 0016 (#126, ADR 0011).

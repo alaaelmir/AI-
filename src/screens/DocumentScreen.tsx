@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import ExplainAnswer from '../components/ExplainAnswer';
 import Flashcards from '../components/Flashcards';
+import StudyBuddy from '../components/StudyBuddy';
 import { card, cardShadow, coral, green, ink, muted, tap } from '../lib/design';
 import { downloadTextFile, summaryExport, type SummaryKind } from '../lib/export-summary';
 import { scoreQuiz } from '../lib/quiz';
@@ -88,6 +89,8 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
           </Pressable>
         </View>
       )}
+
+      <StudyBuddy documentId={doc.id} />
 
       <Flashcards documentId={doc.id} />
 
