@@ -113,6 +113,8 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | FR-3.11 | A student can delete a document, its file, and its generated results. |
 | FR-3.13 | The system stores the text of each page of a processed lecture, readable only by its owner and deleted with the document. A lecture processed earlier is filled in when its owner opens it. |
 | FR-3.12 | Each student is limited to **20** document-processing runs per rolling 24 hours (NFR-12). Runs are counted in `document_jobs`, which survives document deletion, so deleting and re-uploading does not reset the limit. Over the limit the function returns `RateLimited`. |
+| FR-3.14 | A student can make flashcards from a `READY` lecture, once per lecture, and reword or delete any card. A generation counts against the FR-3.12 limit. |
+| FR-3.15 | A student studies due cards and marks each known or not. A missed card is due again at once; each correct answer in a row waits 1, 3, 7, 14, then 30 days. |
 
 ### FR-4 Group projects (Should) — MVP
 
@@ -216,7 +218,7 @@ object is not used.
 | LLM API | Study plans, lecture summaries and quizzes | OpenAI-compatible HTTP API; Groq `openai/gpt-oss-120b`; set by `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` as Edge Function secrets |
 | Supabase Auth | Accounts and sessions | Email and password |
 | Supabase Storage | Lecture PDFs | Private `lectures` bucket, PDF only, 10 MB, per-user folder policies |
-| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0014` in `supabase/migrations/` |
+| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0015` in `supabase/migrations/` |
 | Supabase Edge Functions | LLM and privileged work | `generate-plan`, `process-document`, `reschedule-session` |
 | `pg_cron` | Deadline reminders | Scans every 15 minutes (migration `0007`; the extension must be enabled) |
 | Notifications | Reminders | In-app `notifications` rows; no email in v1; push planned after the MVP (#118) |
@@ -312,6 +314,7 @@ noted; **Not built** = no code.
 | FR-3.11 | Done | Deleting a document removes the row and its results. |
 | FR-3.13 | Done | `document_pages`, written by `process-document` (ADR 0009). |
 | FR-3.12 | Done | Counted in `document_jobs`; `RateLimited` over 20 in 24 hours. |
+| FR-3.14 to FR-3.15 | Done | `generate-flashcards`, flashcards on the lecture screen, `lib/flashcards.ts` (ADR 0010). |
 | FR-4.1 to FR-4.7 | Done | Groups and Project screens (owner can delete tasks and the project); membership RLS with 28 SQL assertions; assignment notifies the assignee. |
 | FR-5.1 to FR-5.4 | Done | Dashboard: next 7 days, overdue, today's sessions, week hours, progress, assigned group tasks. |
 | FR-7.1 to FR-7.3 | Done | Alerts tab; triggers on tasks and documents; dedupe key per event. |

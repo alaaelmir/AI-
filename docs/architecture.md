@@ -58,6 +58,7 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | `generate-plan` | Checks the caller, reads their upcoming exams and sessions, asks the LLM for sessions, validates with `_shared/validate.ts`, then swaps the plan in one transaction (`replace_study_sessions`). Also handles rebalance. |
 | `reschedule-session` | Validates a session move (future, before the exam, daily window, no overlap, day and week caps) and writes it with the service role, because clients cannot update `starts_at`. |
 | `process-document` | Checks ownership, rate limit and claim, answers `202`, then in the background: download, `%PDF-` / size / page checks, text extraction, LLM summary + quiz with up to 3 attempts, validation with `_shared/validate-doc.ts`, ends `READY` or `FAILED`. |
+| `generate-flashcards` | Checks ownership and the daily lecture limit, makes cards from the stored page text, validates them with `_shared/validate-cards.ts`, saves them (ADR 0010). |
 | Storage | Private `lectures` bucket, PDF only, 10 MB, objects under `<user_id>/`. |
 | Notifications | `notifications` rows created only by triggers and `create_deadline_notifications()` (`pg_cron`). The app polls and lets the student mark them read. |
 | Dashboard | Computed in the client from the student's own rows (`src/lib/dashboard.ts`); no server module. |
@@ -67,7 +68,7 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | Path | Contents |
 | --- | --- |
 | `src/` | Expo app: `App.tsx`, `screens/`, `components/`, `lib/` |
-| `supabase/migrations/` | `0001` to `0014`: schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times |
+| `supabase/migrations/` | `0001` to `0015`: schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards |
 | `supabase/functions/` | `generate-plan`, `reschedule-session`, `process-document`, and `_shared/` validators with tests |
 | `supabase/tests/` | SQL tests run on PGlite by `npm test` |
 
@@ -83,6 +84,7 @@ defaulting to `auth.uid()`.
 | `study_sessions` | One scheduled study block | Belongs to an exam item. A "study plan" is the set of a student's sessions; there is no `StudyPlan` table. `completed_at` as for `items`. |
 | `documents` | Lecture PDF | Status `PROCESSING`/`READY`/`FAILED`, `summary`, `quiz` (JSON array of questions) live here. Clients cannot update it. |
 | `document_pages` | Text of one lecture page | Page number and text (ADR 0009). Owner reads; only `process-document` writes. |
+| `flashcards`, `flashcard_reviews` | Cards of a lecture and the answers to them | Owner reads, rewords and deletes cards and adds reviews; only `generate-flashcards` creates cards. |
 | `quiz_attempts` | A submitted quiz | Answers, score, total. A trigger calculates score and total; clients send only the answers. |
 | `document_jobs` | One row per processing run | Rate limit (20 per 24 h). Service role only. |
 | `profiles` | Name and email | Written by triggers on `auth.users`; visible to people sharing a project. |
@@ -214,7 +216,7 @@ sequenceDiagram
 
 ## 6. The AI-assisted components
 
-Two features call the LLM, both only from Edge Functions, both through an
+Three features call the LLM, both only from Edge Functions, both through an
 OpenAI-compatible `chat/completions` call configured by `LLM_BASE_URL`,
 `LLM_API_KEY` and `LLM_MODEL` (Groq `openai/gpt-oss-120b`):
 
@@ -222,6 +224,7 @@ OpenAI-compatible `chat/completions` call configured by `LLM_BASE_URL`,
   rules decide whether they are accepted.
 - **Summary and quiz** (`process-document`, ADR 0008): runs after the `202`,
   never in the request path.
+- **Flashcards** (`generate-flashcards`, ADR 0010): on request, inside the request path.
 
 LLM output is untrusted: parsed into a schema, rejected on any violation,
 never executed. Lecture text is never logged. There is no shared adapter
@@ -256,6 +259,7 @@ RLS) and these functions, all `POST` with the user's JWT:
 | `generate-plan` | `exam_ids`, `weekly_hours`, `tz_offset_minutes`, `day_start_hour`, `day_end_hour`, `topics?`, `rebalance?` | `200 { sessions }` | `NoUpcomingExams` 422, `NothingToRebalance` 422, `PlanGenerationFailed` 502, `PlanChanged` 409, `RateLimited` 429 |
 | `reschedule-session` | `session_id`, `starts_at`, window, `weekly_hours?` | `200 { starts_at }` | `RescheduleRejected` 422 with `reason`, `NotFound` 404 |
 | `process-document` | `document_id` | `202 { document_id }` | `AlreadyProcessing` 409, `RateLimited` 429, `NotFound` 404 |
+| `generate-flashcards` | `document_id` | `200 { created }` | `NotReady` 409, `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
 
 All three also return `Unauthorized` 401, `MethodNotAllowed` 405, `DbError` 500
 and 400 with a message for bad input; the two LLM functions return
