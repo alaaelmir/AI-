@@ -1,4 +1,4 @@
--- Test for migration 0012 (server-side quiz scoring). Rolls back.
+-- Test for migration 0013 (server-side quiz scoring). Rolls back.
 -- Success: the last notice reads "ALL QUIZ SCORE TESTS PASSED".
 
 begin;
@@ -43,7 +43,7 @@ insert into public.documents (id, user_id, course_id, title, storage_path, statu
      {"question":"q","options":["a","b","c","d"],"correct_index":1},
      {"question":"q","options":["a","b","c","d"],"correct_index":2}]');
 
--- An attempt from before 0012, whose client-sent score does not match its answers.
+-- An attempt from before 0013, whose client-sent score does not match its answers.
 alter table public.quiz_attempts disable trigger quiz_attempts_score;
 insert into public.quiz_attempts (id, user_id, document_id, answers, score, total) values
   ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000a1',
