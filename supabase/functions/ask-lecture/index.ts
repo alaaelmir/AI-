@@ -78,8 +78,11 @@ Deno.serve(async (req) => {
 async function askLlm(question: string, history: Turn[], pages: Page[], baseUrl: string, apiKey: string, model: string): Promise<ChatReply | null> {
   // Question, history and pages are all untrusted data.
   const prompt = [
-    'Answer the student\'s question using only the lecture pages below. Use simple words, with an example if it helps, in at most 1000 characters.',
-    'List in "pages" the numbers of the pages you used. If the pages do not answer the question, reply with covered false, an empty answer and no pages.',
+    'Answer the student\'s question about the lecture pages below. Use simple words, in at most 1000 characters.',
+    // Without this, a request for an example was refused because the pages hold none (#108).
+    'The facts must come from the pages. You may make up a simple example or analogy to illustrate what they say, when asked or when it helps.',
+    'A follow-up such as "give me an example" is about the subject of the earlier exchanges.',
+    'List in "pages" the numbers of the pages you used. Cite the pages whose content you explained or illustrated. Only if the pages do not deal with the subject asked about, reply with covered false, an empty answer and no pages.',
     'Reply with JSON only: {"covered":boolean,"answer":string,"pages":[integer]}',
     'Earlier exchanges (JSON): ' + stripLectureTags(JSON.stringify(history)),
     'Question (JSON): ' + stripLectureTags(JSON.stringify(question)),
