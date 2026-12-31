@@ -22,5 +22,7 @@ stored: the app sends the last two exchanges for follow-ups.
 - Synonyms and questions in another language than the lecture can miss, and are then answered
   "not covered" without using a question.
 - A cited page is one the model was given; that does not prove the answer is right.
+- The model may invent an example or analogy to illustrate the pages, so an example is not a quote
+  from the lecture.
 - The free tier serves about two questions a minute for the whole team (an estimate).
 - The chat is gone when the student leaves the lecture.
