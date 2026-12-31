@@ -5,6 +5,7 @@ import { CalendarEntry, dayKey, groupByDay, monthGrid, shiftMonth } from '../lib
 import { buildDashboard } from '../lib/dashboard';
 import { accent, card, cardShadow, CHIP_TONES, coral, cream, firstName, green, greetingFor, ink, line, muted, tap, teal } from '../lib/design';
 import { daysLeft } from '../lib/dates';
+import { badges, currentStreak, DEFAULT_WEEKLY_GOAL, totalXp, weekXp, XpEvent } from '../lib/rewards';
 import { studyToday, TodayEntry } from '../lib/today';
 import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course, ITEM_COLUMNS, Item, StudySession, TASK_COLUMNS, Task } from '../lib/types';
@@ -32,6 +33,8 @@ export default function DashboardScreen({ name, email, onOpen }: {
   const [sessions, setSessions] = useState<StudySession[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [myTasks, setMyTasks] = useState<(Task & { project_title: string })[]>([]);
+  // null hides the card: rewards are switched off, or could not be loaded.
+  const [rewards, setRewards] = useState<{ events: XpEvent[]; goal: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const today = new Date();
@@ -41,12 +44,15 @@ export default function DashboardScreen({ name, email, onOpen }: {
 
   const fetchAll = useCallback(async () => {
     const { data: auth } = await supabase.auth.getUser();
-    const [i, s, c, g] = await Promise.all([
+    const [i, s, c, g, x, r] = await Promise.all([
       supabase.from('items').select(ITEM_COLUMNS),
       supabase.from('study_sessions').select('id, exam_id, topic, starts_at, duration_minutes, done'),
       supabase.from('courses').select(COURSE_COLUMNS),
       supabase.from('tasks').select(`${TASK_COLUMNS}, group_projects(title)`)
         .eq('assignee_id', auth.user?.id ?? '').neq('status', 'DONE').order('due_at'),
+      // Newest first: the API caps the rows, and the streak and week need the recent ones.
+      supabase.from('xp_events').select('kind, points, created_at').order('created_at', { ascending: false }),
+      supabase.from('reward_settings').select('enabled, weekly_goal').maybeSingle(),
     ]);
     const failed = i.error ?? s.error ?? c.error ?? g.error;
     if (failed) { setError(LOAD_FAILED); setReady(true); return; }
@@ -59,6 +65,9 @@ export default function DashboardScreen({ name, email, onOpen }: {
     setMyTasks(((g.data ?? []) as unknown as (Task & { group_projects: { title: string } | null })[]).map(
       ({ group_projects, ...t }) => ({ ...t, project_title: group_projects?.title ?? '' }),
     ));
+    setRewards(x.error || r.error || r.data?.enabled === false
+      ? null
+      : { events: (x.data ?? []) as XpEvent[], goal: r.data?.weekly_goal ?? DEFAULT_WEEKLY_GOAL });
     setError(null);
     setReady(true);
   }, []);
@@ -138,6 +147,8 @@ export default function DashboardScreen({ name, email, onOpen }: {
         <StatCard tone={CHIP_TONES[1]} icon="clock" value={`${studyHours}h`} label="Study planned this week" onPress={() => onOpen('plan')} />
         <StatCard tone={CHIP_TONES[4]} icon="bars" value={`${progressPct}%`} label="Overall progress" onPress={() => onOpen('upcoming')} />
       </View>
+
+      {rewards && <RewardsCard events={rewards.events} goal={rewards.goal} now={today} />}
 
       <View style={[styles.split, wide && styles.splitRow]}>
         <View style={[styles.panel, wide && { flex: 3 }]}>
@@ -244,6 +255,37 @@ export default function DashboardScreen({ name, email, onOpen }: {
   );
 }
 
+function RewardsCard({ events, goal, now }: { events: XpEvent[]; goal: number; now: Date }) {
+  const week = weekXp(events, now);
+  const streak = currentStreak(events, now);
+  const earned = badges(events);
+  return (
+    <View style={styles.panel}>
+      <View style={styles.sectionHead}>
+        <Text accessibilityRole="header" style={styles.section}>Your progress</Text>
+        <Text style={styles.small}>{totalXp(events)} XP in total</Text>
+      </View>
+      <Text style={styles.focusTitle}>
+        {streak === 0 ? 'No streak yet' : `${streak}-day streak`} · {week} of {goal} XP this week{week >= goal ? ' · Goal reached' : ''}
+      </Text>
+      <View accessibilityRole="progressbar" accessibilityLabel="Weekly goal"
+        accessibilityValue={{ min: 0, max: goal, now: Math.min(week, goal) }} style={styles.track}>
+        <View style={[styles.fill, { width: `${Math.min(100, Math.round((week / goal) * 100))}%` }]} />
+      </View>
+      {events.length === 0 && <Text style={styles.meta}>Finish a study session, deadline, group task or quiz to earn XP.</Text>}
+      {earned.length > 0 && (
+        <View style={styles.badges}>
+          {earned.map((name) => (
+            <View key={name} style={[styles.pill, { backgroundColor: CHIP_TONES[1].bg }]}>
+              <Text style={[styles.pillText, { color: CHIP_TONES[1].fg }]}>{name}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
 type Tone = { bg: string; fg: string };
 
 function StatCard({ tone, icon, value, label, onPress }: {
@@ -343,6 +385,9 @@ const styles = StyleSheet.create({
   small: { color: muted, fontSize: 12 },
   pill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   pillText: { fontSize: 12, fontWeight: '700' },
+  track: { height: 10, borderRadius: 5, backgroundColor: cream, overflow: 'hidden' },
+  fill: { height: 10, borderRadius: 5, backgroundColor: accent },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   meta: { color: muted },
   errorBox: { padding: 22 },
   loading: { color: muted, padding: 22 },
