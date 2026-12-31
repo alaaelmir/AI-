@@ -69,6 +69,7 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | Path | Contents |
 | --- | --- |
 | `src/` | Expo app: `App.tsx`, `screens/`, `components/`, `lib/` |
+| `supabase/migrations/` | `0001` to `0016`: schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, syllabus |
 | `supabase/migrations/` | `0001` to `0016`: schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations |
 | `supabase/functions/` | `generate-plan`, `reschedule-session`, `process-document`, and `_shared/` validators with tests |
 | `supabase/tests/` | SQL tests run on PGlite by `npm test` |
@@ -80,7 +81,7 @@ defaulting to `auth.uid()`.
 
 | Table | Purpose | Notes |
 | --- | --- | --- |
-| `courses` | Course of a student | `code`, `name`, `archived`, optional `professor`, `description` and `semester` (free text, up to 40 characters). |
+| `courses` | Course of a student | `code`, `name`, `archived`, optional `professor`, `description`, `semester` (free text, up to 40 characters) and `syllabus` (up to 4000 characters). |
 | `items` | Exam or assignment | `type` is `exam` or `assignment` (replaces AcademicItem, Assignment, Exam and the factory). `done` is the `OPEN`/`DONE` status. Assignment fields: `weight`, `est_hours`, `hours_logged`. Exam fields: `duration_min`, `topics`. `completed_at` is set and cleared by a trigger. |
 | `study_sessions` | One scheduled study block | Belongs to an exam item. A "study plan" is the set of a student's sessions; there is no `StudyPlan` table. `completed_at` as for `items`. |
 | `documents` | Lecture PDF | Status `PROCESSING`/`READY`/`FAILED`, `summary`, `quiz` (JSON array of questions) live here. Clients cannot update it. |

@@ -6,9 +6,10 @@ export type Course = {
   professor: string | null;
   description: string | null;
   semester: string | null;
+  syllabus: string | null;
 };
 
-export const COURSE_COLUMNS = 'id, code, name, archived, professor, description, semester';
+export const COURSE_COLUMNS = 'id, code, name, archived, professor, description, semester, syllabus';
 
 export type Item = {
   id: string;
