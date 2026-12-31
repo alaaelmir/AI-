@@ -72,12 +72,16 @@ Deno.serve(async (req) => {
     .lte('starts_at', to);
   if (oErr) return json({ error: 'DbError' }, 500);
 
+  const { data: busy, error: bErr } = await db.from('busy_times').select('weekday, start_minute, end_minute');
+  if (bErr) return json({ error: 'DbError' }, 500);
+
   const result = validateReschedule(
     {
       startsAt,
       durationMinutes: session.duration_minutes,
       examDueAt: exam.due_at,
       others: others ?? [],
+      busy: busy ?? [],
       tzOffsetMinutes: tz,
       dayStartHour: dayStart,
       dayEndHour: dayEnd,
