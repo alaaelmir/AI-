@@ -82,7 +82,7 @@ export const TASK_COLUMNS = 'id, project_id, description, due_at, assignee_id, s
 
 export type AppNotification = {
   id: string;
-  type: 'DEADLINE' | 'TASK_ASSIGNED' | 'DOCUMENT_READY';
+  type: 'DEADLINE' | 'TASK_ASSIGNED' | 'DOCUMENT_READY' | 'EXAM_SOON' | 'MISSED_SESSION' | 'BEHIND';
   message: string;
   state: 'UNREAD' | 'READ';
   created_at: string;
