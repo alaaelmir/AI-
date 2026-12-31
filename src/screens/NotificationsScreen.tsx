@@ -9,14 +9,20 @@ const TONE: Record<AppNotification['type'], { bg: string; fg: string; mark: stri
   DEADLINE: { ...toneOrange, mark: '!' },
   TASK_ASSIGNED: { ...tonePurple, mark: 'T' },
   DOCUMENT_READY: { ...toneGreen, mark: 'L' },
+  EXAM_SOON: { ...toneOrange, mark: 'E' },
+  MISSED_SESSION: { ...tonePurple, mark: 'S' },
+  BEHIND: { ...toneOrange, mark: '!' },
 };
 
 // Where each alert type leads (issue #62): the tab that lists the related item.
-type Dest = 'upcoming' | 'groups' | 'documents';
+type Dest = 'upcoming' | 'plan' | 'groups' | 'documents';
 const DEST: Record<AppNotification['type'], Dest> = {
   DEADLINE: 'upcoming',
   TASK_ASSIGNED: 'groups',
   DOCUMENT_READY: 'documents',
+  EXAM_SOON: 'upcoming',
+  MISSED_SESSION: 'plan',
+  BEHIND: 'plan',
 };
 
 export default function NotificationsScreen({ onChanged, onOpen }: { onChanged: () => void; onOpen: (tab: Dest) => void }) {

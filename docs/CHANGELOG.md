@@ -13,6 +13,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 
 ### Added
 - A lecture summary and quiz explanations can be read in French or Arabic. New `translate-text` function and migration 0021 (#112, ADR 0013).
+- Reminders for an exam in the next 3 days, an unfinished study session and falling behind, and a switch in Profile for each notification type. Migration 0020 with SQL tests (#117).
 - Study rewards: XP for finished sessions, deadlines, group tasks and lecture quizzes, with a streak, badges and a weekly goal on the Dashboard. The database awards the points once per event, and the student can switch rewards off in Profile. Migration 0019 with SQL tests (#116).
 - Study Buddy: ask questions about a lecture and get answers with page numbers, 10 a day. New `ask-lecture` function and migration 0018 (#108, ADR 0012).
 - "Export calendar" on the Upcoming tab downloads unfinished study sessions, open deadlines and your open group tasks as an `.ics` file (web only) (#128).

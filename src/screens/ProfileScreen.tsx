@@ -38,8 +38,56 @@ export default function ProfileScreen({ email }: { email: string }) {
           <Text style={styles.link}>Log out</Text>
         </Pressable>
       </View>
+      <NotificationSettings />
       <RewardSettings />
     </ScrollView>
+  );
+}
+
+// #117: one switch per notification type, named as the columns of notification_settings.
+const ALERTS = [
+  ['deadline', 'Deadline within 24 hours'],
+  ['exam_soon', 'Exam in the next 3 days'],
+  ['missed_session', 'Unfinished study session'],
+  ['behind', 'Falling behind'],
+  ['task_assigned', 'Group task assigned to you'],
+  ['document_ready', 'Lecture summary ready'],
+] as const;
+type AlertKey = (typeof ALERTS)[number][0];
+
+function NotificationSettings() {
+  const [settings, setSettings] = useState<Partial<Record<AlertKey, boolean>> | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [saving, submit] = useSubmit();
+
+  useEffect(() => {
+    supabase.from('notification_settings').select(ALERTS.map(([key]) => key).join(', ')).maybeSingle()
+      .then(({ data, error }) => {
+        if (error) return setMessage('Could not load your notification settings.');
+        setSettings((data ?? {}) as Partial<Record<AlertKey, boolean>>);
+      });
+  }, []);
+
+  async function save(key: AlertKey, on: boolean) {
+    const { data: auth } = await supabase.auth.getUser();
+    const { error } = await supabase.from('notification_settings').upsert({ user_id: auth.user?.id, [key]: on });
+    if (error) return setMessage(error.message);
+    setSettings((s) => ({ ...s, [key]: on }));
+    setMessage('Saved.');
+  }
+
+  return (
+    <View style={styles.card}>
+      <Text accessibilityRole="header" style={styles.title}>Notifications</Text>
+      {settings && ALERTS.map(([key, label]) => (
+        <View key={key} style={styles.row}>
+          <Text style={styles.label}>{label}</Text>
+          <Switch accessibilityLabel={label} value={settings[key] ?? true} disabled={saving}
+            onValueChange={(on) => submit(() => save(key, on))} />
+        </View>
+      ))}
+      {message && <Text style={styles.meta}>{message}</Text>}
+    </View>
   );
 }
 
