@@ -172,7 +172,7 @@ through `reschedule-session`.
    `%PDF-`, 10 MB and 40 pages, extract text. Under 200 characters: `FAILED`
    ("scanned PDFs are not supported").
 4. Ask the LLM for a summary and 5 questions, up to 3 attempts with 1 s and 3 s
-   back-off. The text is capped at 60,000 characters and wrapped as untrusted.
+   back-off. The text is capped at 18,000 characters, taken from the start of every page of a long lecture, and wrapped as untrusted.
 5. `validate-doc.ts` accepts the result or the document ends `FAILED`. On
    success the text of each page is saved (ADR 0009), the row becomes `READY` and a trigger writes a `DOCUMENT_READY`
    notification.
@@ -227,6 +227,24 @@ LLM output is untrusted: parsed into a schema, rejected on any violation,
 never executed. Lecture text is never logged. There is no shared adapter
 module yet; each function holds its own `fetch` call. The adapter of ADR 0006
 is the post-MVP shape.
+
+### Groq rate limits
+
+`openai/gpt-oss-120b`, from the team's Groq console on 2026-12-31. All users share them.
+
+| Limit    | Per minute | Per day |
+|----------|------------|---------|
+| Requests | 10         | 100     |
+| Tokens   | 8,000      | 200,000 |
+
+- `process-document` sends at most 18,000 characters (`fitPages`), about 4,500 tokens at 4
+  characters per token (an estimate). Longer lectures lose detail, and the team can process
+  about one of them per minute.
+- With the old cap of 60,000 characters, generated PDFs of 20 pages (35,691 characters) and 40
+  pages ended `FAILED` on 2026-12-31; 8 pages (14,278) ended `READY` (#89). The new cap is not
+  yet tested against the deployed function.
+- The per-user limit of 20 runs a day does not protect the shared quota: 5 users at
+  that limit would use all 100 daily requests.
 
 ## 7. Interface (Edge Functions and tables)
 
