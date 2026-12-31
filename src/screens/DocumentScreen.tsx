@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import ExplainAnswer from '../components/ExplainAnswer';
 import Flashcards from '../components/Flashcards';
 import { card, cardShadow, coral, green, ink, muted, tap } from '../lib/design';
 import { downloadTextFile, summaryExport, type SummaryKind } from '../lib/export-summary';
@@ -120,6 +121,7 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
               </Pressable>
             );
           })}
+          {submitted && answers[qi] !== q.correct_index && <ExplainAnswer documentId={doc.id} questionIndex={qi} />}
         </View>
       ))}
 
