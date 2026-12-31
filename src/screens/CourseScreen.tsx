@@ -62,6 +62,10 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
         <Text style={course.description ? styles.body : styles.meta}>
           {course.description ?? 'No description yet. Use Edit to add what the course covers.'}
         </Text>
+        <Text style={styles.label}>Syllabus</Text>
+        <Text style={course.syllabus ? styles.body : styles.meta}>
+          {course.syllabus ?? 'No syllabus yet. Use Edit to add it.'}
+        </Text>
       </View>
 
       <View style={styles.stats}>

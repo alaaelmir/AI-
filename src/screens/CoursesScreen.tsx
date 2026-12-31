@@ -14,6 +14,7 @@ export default function CoursesScreen() {
   const [professor, setProfessor] = useState('');
   const [semester, setSemester] = useState('');
   const [description, setDescription] = useState('');
+  const [syllabus, setSyllabus] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [archiveId, setArchiveId] = useState<string | null>(null);
@@ -40,6 +41,7 @@ export default function CoursesScreen() {
     setProfessor('');
     setSemester('');
     setDescription('');
+    setSyllabus('');
     setFormOpen(false);
   }
 
@@ -55,6 +57,7 @@ export default function CoursesScreen() {
       professor: professor.trim() || null,
       semester: semester.trim() || null,
       description: description.trim() || null,
+      syllabus: syllabus.trim() || null,
     };
     const { error } = editingId
       ? await supabase.from('courses').update(fields).eq('id', editingId)
@@ -78,6 +81,7 @@ export default function CoursesScreen() {
     setProfessor(c.professor ?? '');
     setSemester(c.semester ?? '');
     setDescription(c.description ?? '');
+    setSyllabus(c.syllabus ?? '');
     setFormOpen(true);
   }
 
@@ -110,6 +114,8 @@ export default function CoursesScreen() {
         <Field label="Semester" placeholder="Fall 2026" hint="Optional" value={semester} onChangeText={setSemester} maxLength={40} />
         <Field label="Description" placeholder="What the course covers, room, office hours..." value={description}
           onChangeText={setDescription} maxLength={1000} multiline hint="Optional" />
+        <Field label="Syllabus" placeholder="Type or paste the course syllabus" value={syllabus}
+          onChangeText={setSyllabus} maxLength={4000} multiline hint="Optional, up to 4000 characters. Longer text is cut off." />
         <Pressable accessibilityRole="button" style={[styles.button, saving && styles.disabled]} disabled={saving} onPress={() => submitSave(save)}>
           <Text style={styles.buttonText}>{saving ? 'Saving…' : editingId ? 'Save course' : 'Add course'}</Text>
         </Pressable>
