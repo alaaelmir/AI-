@@ -43,6 +43,14 @@ const migrations = readdirSync(migrationsDir)
   .map((f) => ({ name: f, sql: readFileSync(join(migrationsDir, f), 'utf8') }))
   .filter((m) => !/pg_cron/.test(m.sql));
 
+// Supabase identifies a migration by its number alone, so two files with one number break the deploy.
+const numbers = readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).map((f) => f.split('_')[0]);
+const repeated = numbers.filter((n, i) => numbers.indexOf(n) !== i);
+if (repeated.length) {
+  console.log(`FAIL duplicate migration number: ${repeated.join(', ')}`);
+  process.exit(1);
+}
+
 const tests = readdirSync(testsDir).filter((f) => f.endsWith('.sql')).sort();
 if (tests.length === 0) {
   console.error('no SQL tests found');
