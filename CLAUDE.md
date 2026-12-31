@@ -27,6 +27,31 @@ is post-MVP.
 - Run the project's tests before claiming something works; report real output.
 - Windows + Git Bash dev machines: use forward slashes, LF line endings.
 
+## Backlog status (Claude's job)
+
+When working on an issue, move its card on the StudyCompanion board
+(`alaaelmir`, project 1) as the work changes state, without being asked.
+
+| Status      | Move when                                                              |
+|-------------|------------------------------------------------------------------------|
+| Ready       | Issue picked up and scoped; plan written or awaiting approval          |
+| In progress | Starting to change code (also when review feedback reopens the work)   |
+| In review   | PR is open and waiting for a teammate                                  |
+| Done        | PR is merged, or the issue is closed. Never just because code is written |
+
+- Move at the moment the state changes, one issue at a time, and say which status you set.
+- Blocked or abandoned: move back to Ready and say why.
+- Put `Closes #N` in the PR body so merging closes the issue.
+- Only move issues you are working on. If a move fails, report it; don't claim it happened.
+
+```bash
+# N = issue number. item-add returns the existing card if the issue is already on the board.
+item=$(gh project item-add 1 --owner alaaelmir --url "https://github.com/alaaelmir/AI-/issues/N" --format json -q .id)
+# Ready 61e4505c | In progress 47fc9ee4 | In review df73e18b | Done 98236657
+gh project item-edit --id "$item" --project-id PVT_kwHODglKd84Btw9i \
+  --field-id PVTSSF_lAHODglKd84Btw9izhr4xps --single-select-option-id 47fc9ee4
+```
+
 ## Architecture guardrails
 
 MVP (what is built, see `docs/architecture.md`):
