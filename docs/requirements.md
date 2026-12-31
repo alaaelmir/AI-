@@ -71,6 +71,7 @@ to one of the owner's courses.
 | FR-1.5 | A student can log hours worked on an assignment. |
 | FR-1.6 | A student can list upcoming `OPEN` items across their courses, sorted by due date. |
 | FR-1.7 | The system creates an in-app notification when an open item is due within the next 24 hours (Should). |
+| FR-1.8 | A student can download unfinished study sessions, open deadlines and their open group tasks as a calendar file (`.ics`) (Could). |
 
 ### FR-2 Study plan generation (Must) — MVP
 
@@ -302,6 +303,7 @@ noted; **Not built** = no code.
 | FR-1.5 | Done | Log hours on an item (0 to 24 per entry). |
 | FR-1.6 | Done | Upcoming tab lists open items only, soonest due date first. Done items stay on the course page. Archived courses stay hidden. |
 | FR-1.7 | Done | `create_deadline_notifications()` runs every 15 minutes via `pg_cron` (needs the extension enabled); skips archived courses. |
+| FR-1.8 | Done | "Export calendar" on the Upcoming tab, web only. Sessions are timed (UTC), deadlines are all-day. One-time copy, not a subscription. Logic: `src/lib/ics.ts`. |
 | FR-2.1 | Done | As specified (hours, window, topics, time-zone offset). |
 | FR-2.2, FR-2.3 | Done | `NoUpcomingExams` returns 422 and creates nothing. |
 | FR-2.4 | Done | Enforced by the validator. |
