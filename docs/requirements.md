@@ -25,11 +25,14 @@ notifications.
 
 **MVP (as built):** FR-6, FR-1 (including in-app deadline reminders), FR-2
 (generate, view by day, mark done, reschedule, rebalance), FR-3 (upload, summary,
-quiz, retry, delete; no export), FR-4 (group projects and tasks), FR-5
+quiz, retry, delete, export), FR-4 (group projects and tasks), FR-5
 (dashboard), and in-app notifications. See §11 and §12.
 
 **Out of scope (v1):** store releases of native mobile apps, LMS integration,
-real-time chat, offline mode, OCR for scanned PDFs, email/push delivery.
+real-time chat between students, OCR for scanned PDFs, email delivery.
+
+**Planned after the MVP (not built):** AI chat about a lecture (#108), push
+notifications (#118) and read-only offline study material (#121).
 
 ## 2. Users and roles
 
@@ -212,10 +215,10 @@ object is not used.
 | LLM API | Study plans, lecture summaries and quizzes | OpenAI-compatible HTTP API; Groq `openai/gpt-oss-120b`; set by `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` as Edge Function secrets |
 | Supabase Auth | Accounts and sessions | Email and password |
 | Supabase Storage | Lecture PDFs | Private `lectures` bucket, PDF only, 10 MB, per-user folder policies |
-| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0008` in `supabase/migrations/` |
+| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0011` in `supabase/migrations/` |
 | Supabase Edge Functions | LLM and privileged work | `generate-plan`, `process-document`, `reschedule-session` |
 | `pg_cron` | Deadline reminders | Scans every 15 minutes (migration `0007`; the extension must be enabled) |
-| Notifications | Reminders | In-app `notifications` rows; no email/push in v1 |
+| Notifications | Reminders | In-app `notifications` rows; no email in v1; push planned after the MVP (#118) |
 
 There is no Express API, Node worker, job queue, local-disk storage or Redis.
 
@@ -241,7 +244,7 @@ There is no Express API, Node worker, job queue, local-disk storage or Redis.
 | 1 | Is the LLM involved in study-plan scheduling? | **Yes, in the built MVP.** An LLM proposes the plan and fixed rules validate it (FR-2.9 to FR-2.11). Lab 5 said no (`SchedulingStrategy`, ADR 0004); that is now the later replacement. ADR 0007. |
 | 2 | Upload limits and OCR? | PDF only, 10 MB, 40 pages, no OCR. |
 | 3 | Group-project roles? | Owner adds/removes members; members create tasks; assignee or owner updates status. FR-4. |
-| 4 | Reminder channel? | In-app notifications in v1. Email/push deferred. |
+| 4 | Reminder channel? | In-app notifications in v1. Push planned after the MVP (#118); email deferred. |
 | 5 | Which LLM provider? | Groq through an OpenAI-compatible API, configured by environment. ADR 0006 (adapter idea) and ADR 0007. |
 | 6 | Map to Lab 2/3 SRS? | This file **is** the SRS of record. If a Lab 2/3 document appears, map IDs here rather than forking a second list. |
 
@@ -260,10 +263,9 @@ There is no Express API, Node worker, job queue, local-disk storage or Redis.
 ## 11. MVP vs later
 
 1. **MVP (built):** everything in §3 except FR-2.8 and the gaps in §12. Summary export (FR-3.10, Could) is built.
-2. **Next:** semester on courses, limiting the Upcoming list to open items,
-   a test script for the screens. (The
-   deployment is done: CI/CD to Supabase and GitHub Pages, see `docs/setup.md`.)
-3. **Could / later:** WCAG 2.1 AA, email/push, OCR,
+2. **Next:** a test script for the screens. (The deployment is done: CI/CD to Supabase and GitHub Pages, see `docs/setup.md`.)
+3. **Could / later:** WCAG 2.1 AA, email, push (#118), AI lecture
+   chat (#108), offline study material (#121), OCR,
    the algorithmic scheduling strategy (earliest-deadline-first, balanced load,
    spaced repetition) as a replacement for the LLM planner (FR-2.8).
 
