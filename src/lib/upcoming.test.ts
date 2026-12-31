@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { daysLeft } from './dates.ts';
+import type { Item } from './types';
+import { filterUpcoming, type UpcomingFilter } from './upcoming.ts';
+
+const now = new Date('2026-12-15T12:00:00.000Z');
+
+const item = (id: string, type: Item['type'], course_id: string, due_at: string, done = false): Item => ({
+  id, type, course_id, due_at, done, title: id,
+  weight: null, est_hours: null, hours_logged: 0, duration_min: null, topics: null,
+});
+
+const items = [
+  item('late-hw', 'assignment', 'math', '2026-12-10T12:00:00.000Z'),
+  item('late-exam', 'exam', 'bio', '2026-12-12T12:00:00.000Z'),
+  item('next-hw', 'assignment', 'bio', '2026-12-18T12:00:00.000Z'),
+  item('next-exam', 'exam', 'math', '2026-12-20T12:00:00.000Z'),
+];
+
+const ids = (filter?: UpcomingFilter, list = items) => filterUpcoming(list, filter, now).map((i) => i.id);
+const all = ['late-hw', 'late-exam', 'next-hw', 'next-exam'];
+
+test('filterUpcoming keeps everything, in order, by default', () => {
+  assert.deepEqual(ids(), all);
+  assert.deepEqual(ids({}), all);
+  assert.deepEqual(ids({ type: 'all', courseId: 'all', status: 'all' }), all);
+});
+
+test('filterUpcoming filters by type', () => {
+  assert.deepEqual(ids({ type: 'assignment' }), ['late-hw', 'next-hw']);
+  assert.deepEqual(ids({ type: 'exam' }), ['late-exam', 'next-exam']);
+});
+
+test('filterUpcoming filters by course', () => {
+  assert.deepEqual(ids({ courseId: 'math' }), ['late-hw', 'next-exam']);
+});
+
+test('filterUpcoming filters by status', () => {
+  assert.deepEqual(ids({ status: 'overdue' }), ['late-hw', 'late-exam']);
+  assert.deepEqual(ids({ status: 'upcoming' }), ['next-hw', 'next-exam']);
+});
+
+test('filterUpcoming treats a done item as neither upcoming nor overdue', () => {
+  const done = [item('done', 'exam', 'math', '2026-12-10T12:00:00.000Z', true)];
+  assert.deepEqual(ids({ status: 'overdue' }, done), []);
+  assert.deepEqual(ids({ status: 'upcoming' }, done), []);
+});
+
+test('filterUpcoming counts an item as overdue a full day after its due time', () => {
+  const edge = [
+    item('hours-ago', 'exam', 'math', '2026-12-15T09:00:00.000Z'),
+    item('day-ago', 'exam', 'math', '2026-12-14T12:00:00.000Z'),
+  ];
+  assert.deepEqual(ids({ status: 'overdue' }, edge), ['day-ago']);
+  assert.deepEqual(ids({ status: 'upcoming' }, edge), ['hours-ago']);
+});
+
+test('filterUpcoming agrees with daysLeft, which the screen uses for its OVERDUE label', () => {
+  for (const hours of [-49, -25, -24, -23, -1, 0, 1, 25]) {
+    const due = new Date(now.getTime() + hours * 3_600_000).toISOString();
+    const overdue = ids({ status: 'overdue' }, [item('x', 'exam', 'math', due)]).length === 1;
+    assert.equal(overdue, daysLeft(due, now) < 0, `${hours} hours from now`);
+  }
+});
+
+test('filterUpcoming combines filters with AND', () => {
+  assert.deepEqual(ids({ type: 'exam', courseId: 'bio' }), ['late-exam']);
+  assert.deepEqual(ids({ type: 'assignment', status: 'overdue' }), ['late-hw']);
+  assert.deepEqual(ids({ type: 'exam', courseId: 'math', status: 'upcoming' }), ['next-exam']);
+});
+
+test('filterUpcoming returns an empty list when nothing matches', () => {
+  assert.deepEqual(ids({ courseId: 'history' }), []);
+  assert.deepEqual(ids({ type: 'exam', courseId: 'math', status: 'overdue' }), []);
+  assert.deepEqual(ids({}, []), []);
+});
