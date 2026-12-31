@@ -12,7 +12,11 @@ on:
 
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    # Our own self-hosted runner. CI waits in the queue while that machine is offline.
+    runs-on: self-hosted
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Check out code
         uses: actions/checkout@v4
