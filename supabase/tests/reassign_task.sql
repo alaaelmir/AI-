@@ -1,4 +1,4 @@
--- Test for migration 0022 (reassign_task). Run it whole in the Supabase SQL editor.
+-- Test for migration 0023 (reassign_task). Run it whole in the Supabase SQL editor.
 -- It creates fake users, impersonates each one, and asserts what they can and cannot do.
 -- Everything runs in one transaction and ends with ROLLBACK, so nothing is left behind.
 -- Success: the last notice reads "ALL REASSIGN TESTS PASSED". Failure: an exception naming the case.
