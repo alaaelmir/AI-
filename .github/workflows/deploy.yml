@@ -4,6 +4,8 @@
 # 2. web: builds the Expo web app and publishes it to GitHub Pages.
 # Runs only when the CI workflow finished green for a push to main, or by hand
 # (Actions tab > Deploy > Run workflow).
+# CI runs can finish out of order, so an automatic run deploys only if its commit
+# is still the latest on main. If the latest commit fails CI, run Deploy by hand.
 #
 # Needs repo secrets: SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF, SUPABASE_DB_PASSWORD.
 # Without them the supabase steps skip (stay green) instead of failing every merge.
@@ -28,12 +30,37 @@ permissions:
   contents: read
 
 jobs:
-  supabase:
+  gate:
     # Only after a green CI run for a push to main (not for PRs), or a manual run.
     if: >
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    outputs:
+      latest: ${{ steps.head.outputs.latest }}
+    steps:
+      - name: Is the tested commit still the latest on main?
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          # A manual run has no tested commit and always deploys.
+          if [ -n "$TESTED" ]; then
+            head="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+            if [ "$TESTED" != "$head" ]; then
+              echo "::notice::Skipping deploy of $TESTED: main is now at $head."
+              echo "latest=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "latest=true" >> "$GITHUB_OUTPUT"
+
+  # Skipping this job also skips web, which needs it.
+  supabase:
+    needs: gate
+    if: needs.gate.outputs.latest == 'true'
     runs-on: ubuntu-latest
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
