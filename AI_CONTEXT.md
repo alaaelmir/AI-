@@ -55,7 +55,7 @@ Locked for MVP. Changing one of these requires an ADR.
 
 ## 3. Project structure
 
-MVP as built: Expo client → Supabase (Postgres with RLS, Auth, Storage) + five Edge Functions. See
+MVP as built: Expo client → Supabase (Postgres with RLS, Auth, Storage) + six Edge Functions. See
 [`docs/architecture.md`](docs/architecture.md). The layered modular monolith (Next.js + Express + worker,
 ADRs 0002–0006) is the post-MVP design, not what is in the repo.
 
@@ -74,7 +74,7 @@ Architecture rules (MVP):
 - Authorization is Postgres RLS: one owner per row, membership for group projects. Every Edge Function checks the JWT and resource ownership.
 - The client reads and writes tables through `supabase-js`; anything privileged (LLM, PDF work, validated session move, forced status) goes through an Edge Function or a security-definer SQL function.
 - PDF and LLM work never runs in the client or inside a request path: `process-document` answers `202`, then works via `EdgeRuntime.waitUntil` (ADR 0008).
-- Only the `generate-plan`, `process-document`, `generate-flashcards` and `explain-answer` Edge Functions call the LLM (ADR 0007, 0008, 0010, 0011); validate its output (`_shared/validate.ts`, `validate-doc.ts`, `validate-cards.ts`, `validate-explanation.ts`) before saving.
+- Only the `generate-plan`, `process-document`, `generate-flashcards`, `explain-answer` and `ask-lecture` Edge Functions call the LLM (ADR 0007, 0008, 0010 to 0012); validate its output (`_shared/validate.ts`, `validate-doc.ts`, `validate-cards.ts`, `validate-explanation.ts`, `validate-chat.ts`) before saving.
 - Post-MVP target (ADR 0002): API layer as single entry point, feature modules behind a repository layer, job worker for PDF/LLM, AI service adapter.
 
 ## 4. Conventions the assistant MUST follow

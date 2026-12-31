@@ -31,8 +31,10 @@ quiz, retry, delete, export), FR-4 (group projects and tasks), FR-5
 **Out of scope (v1):** store releases of native mobile apps, LMS integration,
 real-time chat between students, OCR for scanned PDFs, email delivery.
 
-**Planned after the MVP (not built):** AI chat about a lecture (#108), push
-notifications (#118) and read-only offline study material (#121).
+**Added after the MVP:** AI chat about a lecture (#108, FR-3.17).
+
+**Planned after the MVP (not built):** push notifications (#118) and read-only
+offline study material (#121).
 
 ## 2. Users and roles
 
@@ -117,6 +119,7 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | FR-3.14 | A student can make flashcards from a `READY` lecture, once per lecture, and reword or delete any card. A generation counts against the FR-3.12 limit. |
 | FR-3.15 | A student studies due cards and marks each known or not. A missed card is due again at once; each correct answer in a row waits 1, 3, 7, 14, then 30 days. |
 | FR-3.16 | After submitting a quiz, a student can ask why the correct answer of a wrongly answered question is correct. The explanation is cached per question; making a new one counts against the FR-3.12 limit. |
+| FR-3.17 | A student can ask questions about a `READY` lecture. Only matching pages are sent to the model, an answer cites those pages or says the lecture does not cover the question, and each student has **10** questions per rolling 24 hours. The conversation is not stored. |
 
 ### FR-4 Group projects (Should) — MVP
 
@@ -221,7 +224,7 @@ object is not used.
 | LLM API | Study plans, lecture summaries and quizzes | OpenAI-compatible HTTP API; Groq `openai/gpt-oss-120b`; set by `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` as Edge Function secrets |
 | Supabase Auth | Accounts and sessions | Email and password |
 | Supabase Storage | Lecture PDFs | Private `lectures` bucket, PDF only, 10 MB, per-user folder policies |
-| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0017` in `supabase/migrations/` |
+| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0018` in `supabase/migrations/` |
 | Supabase Edge Functions | LLM and privileged work | `generate-plan`, `process-document`, `reschedule-session` |
 | `pg_cron` | Deadline reminders | Scans every 15 minutes (migration `0007`; the extension must be enabled) |
 | Notifications | Reminders | In-app `notifications` rows; no email in v1; push planned after the MVP (#118) |
@@ -270,8 +273,7 @@ There is no Express API, Node worker, job queue, local-disk storage or Redis.
 
 1. **MVP (built):** everything in §3 except FR-2.8 and the gaps in §12. Summary export (FR-3.10, Could) is built.
 2. **Next:** a test script for the screens. (The deployment is done: CI/CD to Supabase and GitHub Pages, see `docs/setup.md`.)
-3. **Could / later:** WCAG 2.1 AA, email, push (#118), AI lecture
-   chat (#108), offline study material (#121), OCR,
+3. **Could / later:** WCAG 2.1 AA, email, push (#118), offline study material (#121), OCR,
    the algorithmic scheduling strategy (earliest-deadline-first, balanced load,
    spaced repetition) as a replacement for the LLM planner (FR-2.8).
 
@@ -320,6 +322,7 @@ noted; **Not built** = no code.
 | FR-3.12 | Done | Counted in `document_jobs`; `RateLimited` over 20 in 24 hours. |
 | FR-3.14 to FR-3.15 | Done | `generate-flashcards`, flashcards on the lecture screen, `lib/flashcards.ts` (ADR 0010). |
 | FR-3.16 | Done | `explain-answer`, button under a wrong quiz answer (ADR 0011). |
+| FR-3.17 | Done | `ask-lecture`, Study Buddy on the lecture screen (ADR 0012). |
 | FR-4.1 to FR-4.7 | Done | Groups and Project screens (owner can delete tasks and the project); membership RLS with 28 SQL assertions; assignment notifies the assignee. |
 | FR-5.1 to FR-5.5 | Done | Dashboard: "Study today" list (`lib/today.ts`), next 7 days, overdue, today's sessions, week hours, progress, assigned group tasks. |
 | FR-7.1 to FR-7.3 | Done | Alerts tab; triggers on tasks and documents; dedupe key per event. |
