@@ -7,6 +7,9 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 
 ## [Unreleased]
 
+### Changed
+- Scope: AI lecture chat, push notifications and read-only offline study material are now planned after the MVP (#108, #118, #121). None is built.
+
 ### Added
 - `generate-plan` allows 20 runs (generate and rebalance) per student per rolling 24 hours. Over the limit it returns `RateLimited` (429) and does not call the LLM; the Plan screen shows a daily-limit message. New `plan_jobs` table and `claim_plan_run` function (migration 0010) with SQL tests (#45).
 - A finished lecture has a Save button. The student then chooses Markdown (.md) or plain text (.txt). The file name is the document title (#49).
