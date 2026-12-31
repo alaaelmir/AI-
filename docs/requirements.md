@@ -220,7 +220,7 @@ object is not used.
 | LLM API | Study plans, lecture summaries and quizzes | OpenAI-compatible HTTP API; Groq `openai/gpt-oss-120b`; set by `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` as Edge Function secrets |
 | Supabase Auth | Accounts and sessions | Email and password |
 | Supabase Storage | Lecture PDFs | Private `lectures` bucket, PDF only, 10 MB, per-user folder policies |
-| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0016` in `supabase/migrations/` |
+| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0017` in `supabase/migrations/` |
 | Supabase Edge Functions | LLM and privileged work | `generate-plan`, `process-document`, `reschedule-session` |
 | `pg_cron` | Deadline reminders | Scans every 15 minutes (migration `0007`; the extension must be enabled) |
 | Notifications | Reminders | In-app `notifications` rows; no email in v1; push planned after the MVP (#118) |
@@ -295,7 +295,7 @@ noted; **Not built** = no code.
 | FR-6.4 | Done (by Supabase) | No password code in the app. |
 | FR-6.5 | Done | Profile tab updates the name; `profiles` follows it. |
 | FR-6.6 | Done | Row-level security on every table; group data by membership. |
-| FR-1.1 | Done | Add, edit, archive/unarchive, list courses (code, name, professor, description, semester). Semester is shown in the list and the course detail; migration 0011, 9 SQL assertions in `course_semester.sql`. The syllabus is edited in the course form and shown in the course detail; migration 0016, `course_syllabus.sql`. Summaries and quizzes do not use it yet. |
+| FR-1.1 | Done | Add, edit, archive/unarchive, list courses (code, name, professor, description, semester). Semester is shown in the list and the course detail; migration 0011, 9 SQL assertions in `course_semester.sql`. The syllabus is edited in the course form and shown in the course detail; migration 0017, `course_syllabus.sql`. Summaries and quizzes do not use it yet. |
 | FR-1.2 | Done | Add, edit, delete assignments with weight and estimated hours. |
 | FR-1.3 | Done | Add, edit, delete exams with duration and topics. |
 | FR-1.4 | Done | Mark done/open; overdue and days left shown. |

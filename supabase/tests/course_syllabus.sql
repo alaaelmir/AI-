@@ -1,4 +1,4 @@
--- Test for migration 0016 (course syllabus). Rolls back.
+-- Test for migration 0017 (course syllabus). Rolls back.
 -- Success: the last notice reads "ALL COURSE SYLLABUS TESTS PASSED".
 
 begin;
