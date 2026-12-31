@@ -131,6 +131,9 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | FR-4.3 | Members can create tasks (description, due date) and assign each to at most one member. |
 | FR-4.4 | The assignee or owner can update task status (`TODO`, `IN_PROGRESS`, `DONE`). |
 | FR-4.5 | The system computes project progress as `DONE` tasks / total tasks (0% if none). |
+| FR-4.6 | The owner can reassign a task that is not done to another member or to nobody. |
+| FR-4.7 | Each member's done, open and overdue task counts are shown, and overdue tasks are marked. |
+| FR-4.8 | The owner can get suggested tasks and due dates, and edits and confirms them before anything is saved. A suggestion counts against the FR-3.12 limit. |
 | FR-4.6 | An assignee receives an in-app notification when another member assigns a task to them. |
 | FR-4.7 | The owner can delete a task or the whole project; deleting a project removes its members and tasks. |
 

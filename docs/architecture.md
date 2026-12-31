@@ -61,6 +61,7 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | `generate-flashcards` | Checks ownership and the daily lecture limit, makes cards from the stored page text, validates them with `_shared/validate-cards.ts`, saves them (ADR 0010). |
 | `explain-answer` | Checks ownership, returns the cached explanation of a quiz question or makes one within the daily lecture limit, validates it with `_shared/validate-explanation.ts` (ADR 0011). |
 | `ask-lecture` | Checks ownership, picks the pages matching the question (`_shared/pick-pages.ts`), applies the daily question limit, validates the cited pages with `_shared/validate-chat.ts`. Stores no text (ADR 0012). |
+| `suggest-tasks` | Owner only: drafts a task split within the daily limit, validates it with `_shared/validate-tasks.ts`, saves nothing (ADR 0014). |
 | Storage | Private `lectures` bucket, PDF only, 10 MB, objects under `<user_id>/`. |
 | Notifications | `notifications` rows created only by triggers and `create_deadline_notifications()` (`pg_cron`). The app polls and lets the student mark them read. |
 | Dashboard | Computed in the client from the student's own rows (`src/lib/dashboard.ts`); no server module. |
@@ -232,6 +233,7 @@ OpenAI-compatible `chat/completions` call configured by `LLM_BASE_URL`,
 - **Flashcards** (`generate-flashcards`, ADR 0010): on request, inside the request path.
 - **Quiz explanations** (`explain-answer`, ADR 0011): on request, cached.
 - **Lecture chat** (`ask-lecture`, ADR 0012): per question, nothing stored.
+- **Task suggestions** (`suggest-tasks`, ADR 0014): drafts for the project owner.
 
 LLM output is untrusted: parsed into a schema, rejected on any violation,
 never executed. Lecture text is never logged. There is no shared adapter
@@ -269,6 +271,7 @@ RLS) and these functions, all `POST` with the user's JWT:
 | `generate-flashcards` | `document_id` | `200 { created }` | `NotReady` 409, `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
 | `explain-answer` | `document_id`, `question_index` | `200 { explanation }` | `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
 | `ask-lecture` | `document_id`, `question`, `history?` | `200 { covered, answer, pages }` | `NotReady` 409, `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
+| `suggest-tasks` | `project_id`, `goal?` | `200 { tasks }` | `TooFewMembers`, `DeadlinePassed` 409, `RateLimited` 429, `NotFound` 404 |
 
 All three also return `Unauthorized` 401, `MethodNotAllowed` 405, `DbError` 500
 and 400 with a message for bad input; the two LLM functions return
