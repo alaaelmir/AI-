@@ -9,6 +9,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { extractText, getDocumentProxy } from 'npm:unpdf@1.9.1';
 import {
   canProcess,
+  fitPages,
   MAX_BYTES,
   MAX_JOBS_PER_DAY,
   MAX_PAGES,
@@ -128,7 +129,7 @@ Deno.serve(async (req) => {
         return await fail('No readable text found. Scanned PDFs are not supported.');
       }
 
-      const result = await askLlm(text.slice(0, MAX_PROMPT_CHARS), baseUrl, apiKey, model);
+      const result = await askLlm(fitPages(read.pages, MAX_PROMPT_CHARS), baseUrl, apiKey, model);
       if (!result) return await fail('The AI could not produce a valid summary and quiz. Try again.');
 
       // Before READY, so a READY lecture normally has its pages. A failure here does not fail

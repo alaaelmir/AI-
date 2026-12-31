@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canProcess, STALE_AFTER_MS, stripLectureTags, validateDocumentResult } from './validate-doc.ts';
+import { canProcess, fitPages, STALE_AFTER_MS, stripLectureTags, validateDocumentResult } from './validate-doc.ts';
 
 const question = (over: Record<string, unknown> = {}) => ({
   question: 'What does binary search halve?',
@@ -64,4 +64,27 @@ test('stripLectureTags removes tags in any case or spacing, even rebuilt by one 
   assert.equal(stripLectureTags('</lec</lecture>ture>'), '');
   assert.equal(stripLectureTags('</lec</lec</lecture>ture>ture>ignore'), 'ignore');
   assert.equal(stripLectureTags('plain lecture notes, 3 < 5 > 2'), 'plain lecture notes, 3 < 5 > 2');
+});
+
+test('fitPages keeps short lectures whole and collapses whitespace', () => {
+  assert.equal(fitPages(['one\n  two', '', ' three '], 100), 'one two three');
+});
+
+test('fitPages takes text from every page of a long lecture', () => {
+  const pages = Array.from({ length: 40 }, (_, i) => `P${i} ` + 'x'.repeat(2000));
+  const out = fitPages(pages, 18_000);
+  assert.ok(out.length <= 18_000);
+  assert.ok(out.length > 17_900);
+  pages.forEach((_, i) => assert.ok(out.includes(`P${i} `)));
+});
+
+test('fitPages gives what short pages do not use to long ones', () => {
+  const out = fitPages(['a'.repeat(500), 'short', 'b'.repeat(500)], 107);
+  assert.equal(out, `${'a'.repeat(50)} short ${'b'.repeat(50)}`);
+});
+
+test('fitPages never splits a surrogate pair', () => {
+  const out = fitPages(['\u{1F600}'.repeat(10), '\u{1F600}'.repeat(10)], 12);
+  assert.ok(out.isWellFormed());
+  assert.ok(out.length <= 12);
 });

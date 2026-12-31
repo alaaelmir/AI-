@@ -5,7 +5,7 @@ export const MAX_BYTES = 10 * 1024 * 1024; // FR-3.2
 export const MAX_PAGES = 40; // FR-3.2
 export const MAX_JOBS_PER_DAY = 20; // FR-3.12
 export const MIN_TEXT_CHARS = 200; // below this the PDF is treated as scanned (FR-3.6)
-export const MAX_PROMPT_CHARS = 60_000; // keeps one request inside the model's context
+export const MAX_PROMPT_CHARS = 18_000; // keeps one request under Groq's 8,000 tokens per minute (#89)
 export const QUESTION_COUNT = 5; // FR-3.5
 // A run that has not finished by now is considered dead (NFR-8): the function
 // has a hard wall-clock limit, so a longer-lived PROCESSING row means it was killed.
@@ -15,6 +15,21 @@ export type QuizQuestion = { question: string; options: string[]; correct_index:
 export type DocumentResult = { summary: string; quiz: QuizQuestion[] };
 
 export type DocResult = { ok: true; value: DocumentResult } | { ok: false; error: string };
+
+// Joins the pages into at most maxChars characters. A lecture that is too long keeps the start
+// of every page, so the end is not lost; what short pages leave unused goes to the longer ones.
+export function fitPages(pages: string[], maxChars: number): string {
+  const texts = pages.map((p) => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  let left = maxChars - Math.max(texts.length - 1, 0); // the spaces between pages
+  const take = texts.map(() => 0);
+  const shortestFirst = texts.map((_, i) => i).sort((a, b) => texts[a].length - texts[b].length);
+  shortestFirst.forEach((i, done) => {
+    take[i] = Math.min(texts[i].length, Math.floor(left / (texts.length - done)));
+    left -= take[i];
+  });
+  // A cut can land inside an emoji or math symbol; drop the broken half.
+  return texts.map((t, i) => t.slice(0, take[i]).replace(/[\uD800-\uDBFF]$/, '')).join(' ');
+}
 
 // Rejects the whole result on the first violation. Never repairs model output (FR-3.8).
 export function validateDocumentResult(raw: unknown): DocResult {

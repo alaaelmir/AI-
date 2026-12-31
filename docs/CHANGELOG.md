@@ -18,6 +18,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - A finished lecture has a Save button. The student then chooses Markdown (.md) or plain text (.txt). The file name is the document title (#49).
 
 ### Fixed
+- Long lectures went over the Groq per-minute token limit and ended `FAILED`. The model now gets at most 18,000 characters, taken from the start of every page (was the first 60,000) (#89).
 - Upcoming lists only open exams and assignments, soonest due date first. Done items stay on the course page (#47).
 - Polish pass (#62): Project errors show next to the invite or new-task form, and every delete confirm (project, task, member) has Cancel. Lectures use one term in empty states and limit messages. Tapping an alert opens the Upcoming, Groups or Lectures tab, and unread alerts carry a NEW label as well as colour. Course lecture rows open the lecture and show Processing, Ready or Failed instead of the raw status. Page titles and section headings have the header role. Reschedule shows its date format hint (other date fields already validate and hint).
 - Sign-in and register show success in green and errors in red, and screen readers announce both. Enter in the password field submits, and the password field is named for the current or new password (#59).
