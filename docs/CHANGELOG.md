@@ -12,6 +12,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Scope: AI lecture chat, push notifications and read-only offline study material are now planned after the MVP (#108, #118, #121). None is built.
 
 ### Added
+- After a quiz, a wrong answer has a button that explains the correct one. New `explain-answer` function and migration 0016 (#126, ADR 0011).
 - The Dashboard starts with "Study today": up to five things to do first (today's sessions, overdue items, urgent exams and assignments), each with its reason (#90).
 - Flashcards: a lecture can be turned into cards that the student studies with spaced repetition, rewords or deletes. New `generate-flashcards` function and migration 0015 (#91, ADR 0010).
 - The database records when exams, assignments, study sessions and group tasks are completed (`completed_at`), and clears it when they are reopened. Rows finished earlier have no time. Migration 0014 with SQL tests (#107).
