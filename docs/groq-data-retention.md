@@ -12,6 +12,11 @@ Read on 2026-12-02 from Groq's own pages. Groq can change them at any time, so r
 - Nothing is sent from the app itself. Only the two Edge Functions call Groq.
 - We use only the chat completions endpoint. We do not use Batch or fine-tuning.
 
+## What we store ourselves
+
+The text of each lecture page is kept in our Supabase database (`document_pages`, ADR 0009), next to the PDF in
+Storage. Only the owner can read it, and it is deleted with the document. This is not sent to Groq again.
+
 ## What Groq's terms say
 
 | Question | Answer | Source |
