@@ -241,8 +241,8 @@ is the post-MVP shape.
   characters per token (an estimate). Longer lectures lose detail, and the team can process
   about one of them per minute.
 - With the old cap of 60,000 characters, generated PDFs of 20 pages (35,691 characters) and 40
-  pages ended `FAILED` on 2026-12-31; 8 pages (14,278) ended `READY` (#89). The new cap is not
-  yet tested against the deployed function.
+  pages ended `FAILED` on 2026-12-31; 8 pages (14,278) ended `READY` (#89). With the new cap, deployed on
+  2026-12-31, the 20-page and 40-page PDFs both ended `READY` (4.4 s and 3.1 s).
 - The per-user limit of 20 runs a day does not protect the shared quota: 5 users at
   that limit would use all 100 daily requests.
 
