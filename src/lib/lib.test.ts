@@ -3,8 +3,10 @@ import { test } from 'node:test';
 import { card, CHIP_TONES, chipTone, coral, courseMark, cream, firstName, green, greetingFor, initials, muted, teal } from './design.ts';
 import { buildDashboard } from './dashboard.ts';
 import { dayKey, groupByDay, monthGrid, shiftMonth } from './calendar.ts';
+import { replaceConfirmText, sessionsToReplace } from './plan.ts';
 import { validateReschedule } from './reschedule.ts';
-import type { Item, StudySession } from './types.ts';
+import type { Course, Item, StudySession } from './types.ts';
+import { openUpcoming } from './upcoming.ts';
 
 const now = new Date(2026, 10, 4, 12, 0); // Wed 4 Nov 2026, local
 
@@ -51,6 +53,22 @@ test('dashboard today shows only today sessions, in order', () => {
     session({ id: 'tmrw', starts_at: new Date(2026, 10, 5, 9).toISOString() }),
   ], now);
   assert.deepEqual(d.today.map((s) => s.id), ['early', 'late']);
+});
+
+test('generate counts only unfinished sessions of the selected exams', () => {
+  const rows = [
+    session({ id: 'keep-done', exam_id: 'e1', done: true }),
+    session({ id: 'replace', exam_id: 'e1', done: false }),
+    session({ id: 'other-exam', exam_id: 'e2', done: false }),
+  ];
+  assert.deepEqual(sessionsToReplace(rows, ['e1']).map((s) => s.id), ['replace']);
+  assert.equal(sessionsToReplace(rows, ['e1', 'e2']).length, 2);
+  assert.equal(sessionsToReplace(rows, []).length, 0);
+});
+
+test('replace confirmation names the unfinished session count', () => {
+  assert.match(replaceConfirmText(1), /1 unfinished session/);
+  assert.match(replaceConfirmText(3), /3 unfinished sessions/);
 });
 
 const rules = { dayStartHour: 8, dayEndHour: 22, examDueAt: new Date(2026, 10, 20, 9).toISOString() };
@@ -165,6 +183,23 @@ function contrast(a: string, b: string): number {
   const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
+
+test('upcoming lists open items on active courses, soonest due first', () => {
+  const course = (over: Partial<Course>): Course => ({
+    id: 'c', code: 'CS', name: 'n', archived: false, professor: null, description: null, ...over,
+  });
+  const listed = openUpcoming([
+    item({ id: 'later', course_id: 'live', due_at: '2026-12-20T00:00:00.000Z' }),
+    item({ id: 'done', course_id: 'live', done: true, due_at: '2026-12-01T00:00:00.000Z' }),
+    item({ id: 'soon', course_id: 'live', due_at: '2026-12-10T00:00:00.000Z' }),
+    item({ id: 'archived', course_id: 'old', due_at: '2026-12-02T00:00:00.000Z' }),
+    item({ id: 'missing', course_id: 'gone', due_at: '2026-12-03T00:00:00.000Z' }),
+  ], [
+    course({ id: 'live' }),
+    course({ id: 'old', archived: true }),
+  ]);
+  assert.deepEqual(listed.map((i) => i.id), ['soon', 'later']);
+});
 
 test('text colours reach WCAG AA 4.5:1 on the surfaces they sit on', () => {
   const surfaces = [card, cream, '#fff4f0'];

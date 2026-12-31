@@ -1,7 +1,7 @@
 import { Session } from '@supabase/supabase-js';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { ErrorNotice } from './components/Form';
 import { supabase } from './lib/supabase';
 import AuthScreen from './screens/AuthScreen';
@@ -31,6 +31,15 @@ export default function App() {
     const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
     return () => sub.subscription.unsubscribe();
   }, [start]);
+
+  // React Native Web removes the browser focus ring. Keyboard users need a visible one (WCAG 2.4.7).
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const style = document.createElement('style');
+    style.textContent = ':focus{outline:2px solid #5c4dff;outline-offset:2px;}';
+    document.head.appendChild(style);
+    return () => { style.remove(); };
+  }, []);
 
   if (loading) {
     return (

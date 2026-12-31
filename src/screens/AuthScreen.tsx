@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Field } from '../components/Form';
-import { accent, card, coral, cream, ink } from '../lib/design';
+import { accent, card, coral, cream, green, ink, tap } from '../lib/design';
 import { supabase } from '../lib/supabase';
 
 type Mode = 'login' | 'register';
@@ -12,37 +12,41 @@ export default function AuthScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+
+  function fail(text: string) {
+    setMessage({ text, ok: false });
+  }
 
   async function submit() {
     setMessage(null);
     if (!email.trim() || password.length < 8) {
-      setMessage('Enter an email and a password of at least 8 characters.');
+      fail('Enter an email and a password of at least 8 characters.');
       return;
     }
     setBusy(true);
     const creds = { email: email.trim(), password };
     if (mode === 'login') {
       const { error } = await supabase.auth.signInWithPassword(creds);
-      if (error) setMessage(error.message);
+      if (error) fail(error.message);
     } else {
       if (!name.trim()) {
-        setMessage('Enter your name.');
+        fail('Enter your name.');
         setBusy(false);
         return;
       }
       const { data, error } = await supabase.auth.signUp({ ...creds, options: { data: { name: name.trim() } } });
-      if (error) setMessage(error.message);
-      else if (!data.session) setMessage('Check your email to confirm your account, then log in.');
+      if (error) fail(error.message);
+      else if (!data.session) setMessage({ text: 'Check your email to confirm your account, then log in.', ok: true });
     }
     setBusy(false);
   }
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} role="main">
       <View style={styles.card}>
       <View style={styles.logo}><Text style={styles.logoMark}>✿</Text></View>
-      <Text style={styles.title}>Student Companion</Text>
+      <Text accessibilityRole="header" style={styles.title}>Student Companion</Text>
       {mode === 'register' && (
         <Field label="Name" placeholder="Your name" autoComplete="name" value={name} onChangeText={setName} />
       )}
@@ -61,10 +65,17 @@ export default function AuthScreen() {
         placeholder="Password"
         secureTextEntry
         autoCapitalize="none"
+        autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+        returnKeyType="go"
+        onSubmitEditing={submit}
         value={password}
         onChangeText={setPassword}
       />
-      {message && <Text style={styles.message}>{message}</Text>}
+      {message && (
+        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={message.ok ? styles.success : styles.error}>
+          {message.text}
+        </Text>
+      )}
       <Pressable accessibilityRole="button" style={[styles.button, busy && styles.disabled]} onPress={submit} disabled={busy}>
         {busy ? (
           <ActivityIndicator color="#fff" />
@@ -72,7 +83,7 @@ export default function AuthScreen() {
           <Text style={styles.buttonText}>{mode === 'login' ? 'Log in' : 'Register'}</Text>
         )}
       </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => { setMode(mode === 'login' ? 'register' : 'login'); setMessage(null); }}>
+      <Pressable accessibilityRole="button" style={tap} onPress={() => { setMode(mode === 'login' ? 'register' : 'login'); setMessage(null); }}>
         <Text style={styles.link}>
           {mode === 'login' ? 'No account? Register' : 'Have an account? Log in'}
         </Text>
@@ -89,7 +100,8 @@ const styles = StyleSheet.create({
   logoMark: { color: '#fff', fontSize: 26 },
   title: { fontSize: 26, fontWeight: '800', textAlign: 'center', color: ink, marginBottom: 8 },
   input: { borderWidth: 1, borderColor: '#ece7de', borderRadius: 14, padding: 12, fontSize: 16, backgroundColor: cream },
-  message: { color: '#b00020' },
+  error: { color: '#b00020' },
+  success: { color: green },
   button: { backgroundColor: accent, borderRadius: 999, padding: 14, alignItems: 'center' },
   disabled: { opacity: 0.6 },
   buttonText: { color: '#fff', fontWeight: '700', fontSize: 16 },

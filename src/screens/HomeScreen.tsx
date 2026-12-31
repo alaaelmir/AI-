@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, SafeAreaView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { accent, card, coral, cream, initials, ink, muted } from '../lib/design';
 import { supabase } from '../lib/supabase';
 import CoursesScreen from './CoursesScreen';
@@ -109,12 +109,12 @@ export default function HomeScreen({ email }: { email: string }) {
         </Pressable>
       </View>
       </View>}
-      <View style={styles.main}>
+      <View style={styles.main} role="main">
         {tab === 'dashboard' ? (
           <DashboardScreen name={name} email={email} onOpen={setTab} />
         ) : (
           <View style={[styles.page, phone && styles.pagePhone]}>
-            <Text style={[styles.pageTitle, phone && styles.pageTitlePhone]}>
+            <Text accessibilityRole="header" style={[styles.pageTitle, phone && styles.pageTitlePhone]}>
               {NAV.find((item) => item.id === tab)?.label ?? 'Profile'}
             </Text>
             <View style={styles.pageBody}>
@@ -123,7 +123,7 @@ export default function HomeScreen({ email }: { email: string }) {
               {tab === 'plan' && <PlanScreen />}
               {tab === 'documents' && <DocumentsScreen />}
               {tab === 'groups' && <GroupsScreen />}
-              {tab === 'notifications' && <NotificationsScreen onChanged={refreshUnread} />}
+              {tab === 'notifications' && <NotificationsScreen onChanged={refreshUnread} onOpen={setTab} />}
               {tab === 'profile' && <ProfileScreen email={email} />}
             </View>
           </View>
@@ -131,30 +131,32 @@ export default function HomeScreen({ email }: { email: string }) {
       </View>
       {phone && (
         <View accessibilityRole="tablist" style={styles.phoneBar}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.phoneNav}>
-            {NAV.map((item) => {
-              const on = tab === item.id;
-              return (
-                <Pressable
-                  key={item.id}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: on }}
-                  accessibilityLabel={item.id === 'notifications' && unread > 0 ? `${item.label}, ${unread} unread` : item.label}
-                  onPress={() => setTab(item.id)}
-                  style={[styles.navBtn, on && styles.navOn]}
-                >
-                  <View style={styles.navIcon}>
-                    <NavIcon id={item.id} on={on} />
-                    {item.id === 'notifications' && unread > 0 && <View style={styles.badge} />}
-                  </View>
-                </Pressable>
-              );
-            })}
-            <Pressable accessibilityRole="tab" accessibilityState={{ selected: tab === 'profile' }} accessibilityLabel="Profile"
-              onPress={() => setTab('profile')} style={[styles.navBtn, tab === 'profile' && styles.navOn]}>
-              <View style={styles.avatar}><Text style={styles.avatarText}>{initials(name, email)}</Text></View>
-            </Pressable>
-          </ScrollView>
+          {NAV.map((item) => {
+            const on = tab === item.id;
+            return (
+              <Pressable
+                key={item.id}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={item.id === 'notifications' && unread > 0 ? `${item.label}, ${unread} unread` : item.label}
+                onPress={() => setTab(item.id)}
+                style={styles.phoneTab}
+              >
+                <View style={[styles.navIcon, on && styles.navOn]}>
+                  <NavIcon id={item.id} on={on} />
+                  {item.id === 'notifications' && unread > 0 && <View style={styles.badge} />}
+                </View>
+                <Text numberOfLines={1} style={[styles.phoneLabel, on && styles.phoneLabelOn]}>{item.label}</Text>
+              </Pressable>
+            );
+          })}
+          <Pressable accessibilityRole="tab" accessibilityState={{ selected: tab === 'profile' }} accessibilityLabel="Profile"
+            onPress={() => setTab('profile')} style={styles.phoneTab}>
+            <View style={[styles.avatar, tab === 'profile' && styles.navOn]}>
+              <Text style={[styles.avatarText, tab === 'profile' && styles.avatarOn]}>{initials(name, email)}</Text>
+            </View>
+            <Text numberOfLines={1} style={[styles.phoneLabel, tab === 'profile' && styles.phoneLabelOn]}>Profile</Text>
+          </Pressable>
         </View>
       )}
     </SafeAreaView>
@@ -276,8 +278,11 @@ function Flower() {
 const styles = StyleSheet.create({
   container: { flex: 1, flexDirection: 'row', backgroundColor: cream },
   containerPhone: { flexDirection: 'column' },
-  phoneBar: { backgroundColor: card, borderTopWidth: 1, borderTopColor: '#ece7de', paddingVertical: 8 },
-  phoneNav: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12 },
+  phoneBar: { backgroundColor: card, borderTopWidth: 1, borderTopColor: '#ece7de', flexDirection: 'row', flexWrap: 'wrap', paddingVertical: 4 },
+  phoneTab: { width: '25%', minHeight: 64, alignItems: 'center', justifyContent: 'center', paddingVertical: 4, gap: 2 },
+  phoneLabel: { color: muted, fontSize: 11, fontWeight: '700' },
+  phoneLabelOn: { color: accent },
+  avatarOn: { color: '#fff' },
   pagePhone: { padding: 16 },
   pageTitlePhone: { fontSize: 22 },
   // Fixed-width slot keeps the page still; the rail floats over it when it widens.

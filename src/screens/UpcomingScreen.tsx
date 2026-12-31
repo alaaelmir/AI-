@@ -4,7 +4,8 @@ import CourseChip from '../components/CourseChip';
 import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { ErrorNotice, Field, FoldingForm } from '../components/Form';
 import { daysLeft, formatDue, parseDueDate } from '../lib/dates';
-import { card, cardShadow, CHIP_TONES, chipTone, coral, courseMark, green, ink, muted } from '../lib/design';
+import { openUpcoming } from '../lib/upcoming';
+import { card, cardShadow, CHIP_TONES, chipTone, coral, courseMark, green, ink, muted, tap } from '../lib/design';
 import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course, ITEM_COLUMNS, Item } from '../lib/types';
 
@@ -141,12 +142,8 @@ export default function UpcomingScreen() {
   }
 
   const liveCourses = courses.filter((c) => !c.archived);
-  const liveIds = new Set(liveCourses.map((c) => c.id));
   const codeOf = (id: string) => courses.find((c) => c.id === id)?.code ?? '';
-  // Open items first (soonest due), done items last. Archived courses are hidden.
-  const sorted = items
-    .filter((i) => liveIds.has(i.course_id))
-    .sort((a, b) => Number(a.done) - Number(b.done) || a.due_at.localeCompare(b.due_at));
+  const sorted = openUpcoming(items, courses);
 
   return (
     <View style={styles.container}>
@@ -194,7 +191,7 @@ export default function UpcomingScreen() {
         <Pressable accessibilityRole="button" style={[styles.button, saving && styles.disabled]} disabled={saving} onPress={() => submitSave(save)}>
           <Text style={styles.buttonText}>{saving ? 'Saving…' : editingId ? 'Save changes' : 'Add'}</Text>
         </Pressable>
-        {editingId && <Pressable accessibilityRole="button" onPress={reset}><Text style={styles.link}>Cancel edit</Text></Pressable>}
+        {editingId && <Pressable accessibilityRole="button" onPress={reset} style={tap}><Text style={styles.link}>Cancel edit</Text></Pressable>}
         {error && <Text style={styles.error}>{error}</Text>}
       </FoldingForm>
       {listError && <ErrorNotice message={listError} onRetry={load} />}
@@ -244,19 +241,19 @@ export default function UpcomingScreen() {
                 )}
                 {percent != null && <Text style={styles.percent}>{percent}%</Text>}
                 <View style={styles.actions}>
-                  <Pressable accessibilityRole="button" onPress={() => edit(item)}><Text style={styles.link}>Edit</Text></Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => edit(item)} style={tap}><Text style={styles.link}>Edit</Text></Pressable>
                   {item.type === 'assignment' && (
-                    <Pressable accessibilityRole="button" onPress={() => { setLogId(logId === item.id ? null : item.id); setLogText(''); }}>
+                    <Pressable accessibilityRole="button" style={tap} onPress={() => { setLogId(logId === item.id ? null : item.id); setLogText(''); }}>
                       <Text style={styles.link}>Log hours</Text>
                     </Pressable>
                   )}
                   {deleteId === item.id ? (
                     <>
-                      <Pressable accessibilityRole="button" onPress={() => remove(item.id)}><Text style={styles.error}>Confirm delete</Text></Pressable>
-                      <Pressable accessibilityRole="button" onPress={() => setDeleteId(null)}><Text style={styles.link}>Cancel</Text></Pressable>
+                      <Pressable accessibilityRole="button" style={tap} onPress={() => remove(item.id)}><Text style={styles.error}>Confirm delete</Text></Pressable>
+                      <Pressable accessibilityRole="button" style={tap} onPress={() => setDeleteId(null)}><Text style={styles.link}>Cancel</Text></Pressable>
                     </>
                   ) : (
-                    <Pressable accessibilityRole="button" onPress={() => setDeleteId(item.id)}><Text style={styles.error}>Delete</Text></Pressable>
+                    <Pressable accessibilityRole="button" style={tap} onPress={() => setDeleteId(item.id)}><Text style={styles.error}>Delete</Text></Pressable>
                   )}
                 </View>
                 {logId === item.id && (
@@ -281,7 +278,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   label: { color: ink, fontWeight: '700', fontSize: 13 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  choice: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10 },
+  choice: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
   input: { backgroundColor: '#f4f1ea', borderRadius: 16, padding: 14, fontSize: 16, color: ink },
   half: { flex: 1, minWidth: 120 },
   button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
@@ -294,7 +291,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', gap: 12, alignItems: 'flex-start',
     backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow,
   },
-  badge: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  badge: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   actions: { flexDirection: 'row', gap: 14, alignItems: 'center', marginTop: 4 },
   itemTitle: { fontWeight: '800', color: ink },
   done: { textDecorationLine: 'line-through', color: muted },

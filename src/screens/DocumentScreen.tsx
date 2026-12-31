@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { card, cardShadow, coral, green, ink, muted } from '../lib/design';
+import { card, cardShadow, coral, green, ink, muted, tap } from '../lib/design';
+import { downloadTextFile, summaryExport, type SummaryKind } from '../lib/export-summary';
 import { scoreQuiz } from '../lib/quiz';
 import { supabase } from '../lib/supabase';
 import { Doc } from '../lib/types';
@@ -11,6 +12,7 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
   const [answers, setAnswers] = useState<(number | null)[]>(() => quiz.map(() => null));
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [choosingFormat, setChoosingFormat] = useState(false);
 
   const score = scoreQuiz(quiz, answers);
   const allAnswered = answers.every((a) => a !== null);
@@ -33,16 +35,42 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
     setError(null);
   }
 
+  function saveSummary(kind: SummaryKind) {
+    if (!doc.summary?.trim()) {
+      setError('This lecture has no summary to export.');
+      return;
+    }
+    const file = summaryExport(doc.title, doc.summary, kind);
+    setChoosingFormat(false);
+    if (!downloadTextFile(file.name, file.body, file.mime)) {
+      setError('Open the app in a browser to download the summary.');
+    }
+  }
+
   return (
     <ScrollView contentContainerStyle={styles.pad}>
-      <Pressable accessibilityRole="button" onPress={onBack}><Text style={styles.link}>‹ Back</Text></Pressable>
-      <Text style={styles.title}>{doc.title}</Text>
+      <Pressable accessibilityRole="button" style={tap} onPress={onBack}><Text style={styles.link}>‹ Back</Text></Pressable>
+      <Text accessibilityRole="header" style={styles.title}>{doc.title}</Text>
       {doc.page_count != null && <Text style={styles.meta}>{doc.page_count} page(s)</Text>}
 
-      <Text style={styles.heading}>Summary</Text>
+      <Text accessibilityRole="header" style={styles.heading}>Summary</Text>
       <Text>{doc.summary}</Text>
+      <Pressable accessibilityRole="button" style={styles.button} onPress={() => { setError(null); setChoosingFormat((open) => !open); }}>
+        <Text style={styles.buttonText}>Save</Text>
+      </Pressable>
+      {choosingFormat && (
+        <View style={styles.exports}>
+          <Text style={styles.meta}>Choose a file type</Text>
+          <Pressable accessibilityRole="button" style={styles.choice} onPress={() => saveSummary('md')}>
+            <Text style={styles.choiceText}>.md</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" style={styles.choice} onPress={() => saveSummary('txt')}>
+            <Text style={styles.choiceText}>.txt</Text>
+          </Pressable>
+        </View>
+      )}
 
-      <Text style={styles.heading}>Quiz</Text>
+      <Text accessibilityRole="header" style={styles.heading}>Quiz</Text>
       {quiz.map((q, qi) => (
         <View key={qi} accessibilityRole="radiogroup" style={styles.question}>
           <Text style={styles.q}>{qi + 1}. {q.question}</Text>
@@ -98,12 +126,15 @@ const styles = StyleSheet.create({
   link: { color: coral, fontWeight: '700' },
   question: { gap: 8, marginTop: 8, backgroundColor: card, borderRadius: 18, padding: 14, boxShadow: cardShadow },
   q: { fontWeight: '800', color: ink },
-  option: { backgroundColor: '#f4f1ea', borderRadius: 14, padding: 12 },
+  option: { backgroundColor: '#f4f1ea', borderRadius: 14, padding: 12, minHeight: 44, justifyContent: 'center' },
   optionOn: { backgroundColor: '#efe4ff' },
   correct: { backgroundColor: '#e5f6d8' },
   wrong: { backgroundColor: '#ffe8df' },
   score: { fontSize: 18, fontWeight: '800', marginTop: 12, color: green },
   mark: { color: ink, fontWeight: '700', fontSize: 12, marginTop: 4 },
+  exports: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
+  choice: { backgroundColor: '#f4f1ea', borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10 },
+  choiceText: { color: ink, fontWeight: '700' },
   button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center', marginTop: 8 },
   disabled: { opacity: 0.5 },
   buttonText: { color: '#fff', fontWeight: '700' },

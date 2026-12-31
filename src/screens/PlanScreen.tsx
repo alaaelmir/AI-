@@ -3,8 +3,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { Field, FoldingForm } from '../components/Form';
+import { replaceConfirmText, sessionsToReplace } from '../lib/plan';
 import { validateReschedule } from '../lib/reschedule';
-import { card, cardShadow, chipTone, coral, green, ink, muted, toneGreen } from '../lib/design';
+import { card, cardShadow, chipTone, coral, green, ink, muted, tap, toneGreen } from '../lib/design';
 import { supabase } from '../lib/supabase';
 import { ITEM_COLUMNS, Item, StudySession as Session } from '../lib/types';
 
@@ -30,6 +31,7 @@ export default function PlanScreen() {
   const [moveText, setMoveText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [replaceCount, setReplaceCount] = useState(0);
 
   const load = useCallback(async () => {
     const [e, s] = await Promise.all([
@@ -38,7 +40,7 @@ export default function PlanScreen() {
       supabase.from('study_sessions').select('id, exam_id, topic, starts_at, duration_minutes, done')
         .order('starts_at'),
     ]);
-    if (e.error || s.error) { setError((e.error ?? s.error)!.message); return; }
+    if (e.error || s.error) { setError('Could not load your plan. Check your connection and try again.'); return; }
     setExams((e.data ?? []) as Item[]);
     setSessions(s.data ?? []);
   }, []);
@@ -46,19 +48,47 @@ export default function PlanScreen() {
   const loaded = useFirstLoad(load);
   const [moving, submitMove] = useSubmit();
 
-  const toggleExam = (id: string) =>
+  const toggleExam = (id: string) => {
+    setReplaceCount(0);
     setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  };
 
-  async function generate(rebalance = false) {
-    setError(null);
+  function readPlanInputs(): { weekly: number; start: number; end: number } | null {
     const weekly = Number(hours);
-    if (selected.length === 0) return setError('Select at least one exam.');
-    if (!(weekly > 0) || weekly > 80) return setError('Weekly hours must be between 1 and 80.');
+    if (selected.length === 0) {
+      setError('Select at least one exam.');
+      return null;
+    }
+    if (!(weekly > 0) || weekly > 80) {
+      setError('Weekly hours must be between 1 and 80.');
+      return null;
+    }
     const start = Number(startHour);
     const end = Number(endHour);
     if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end > 24 || end - start < 2) {
-      return setError('Study window must be whole hours, at least 2 hours long (e.g. 8 to 22).');
+      setError('Study window must be whole hours, at least 2 hours long (e.g. 8 to 22).');
+      return null;
     }
+    return { weekly, start, end };
+  }
+
+  function askGenerate() {
+    setError(null);
+    if (!readPlanInputs()) return;
+    const count = sessionsToReplace(sessions, selected).length;
+    if (count > 0) {
+      setReplaceCount(count);
+      return;
+    }
+    generate(false);
+  }
+
+  async function generate(rebalance = false) {
+    setError(null);
+    const inputs = readPlanInputs();
+    if (!inputs) return;
+    const { weekly, start, end } = inputs;
+    setReplaceCount(0);
     setBusy(true);
     const { error: fnError } = await supabase.functions.invoke('generate-plan', {
       body: {
@@ -144,8 +174,8 @@ export default function PlanScreen() {
 
   const titleOf = (id: string) => exams.find((e) => e.id === id)?.title ?? 'Exam';
 
-  return (
-    <View style={styles.container}>
+  const settings = (
+    <>
       <FoldingForm
         open={formOpen || (loaded && sessions.length === 0)}
         onToggle={setFormOpen}
@@ -172,18 +202,33 @@ export default function PlanScreen() {
         <Field label="Study hours per week" placeholder="10" hint="1 to 80" keyboardType="numeric"
           value={hours} onChangeText={setHours} />
         <Text style={styles.label}>Daily study window</Text>
-        <View style={styles.window}>
-          <Text>From</Text>
-          <TextInput accessibilityLabel="Study window start hour" style={[styles.input, styles.hour]} keyboardType="numeric" value={startHour} onChangeText={setStartHour} />
-          <Text>to</Text>
-          <TextInput accessibilityLabel="Study window end hour" style={[styles.input, styles.hour]} keyboardType="numeric" value={endHour} onChangeText={setEndHour} />
-          <Text>o'clock (0 to 24)</Text>
+        <Text style={styles.meta}>
+          Sessions can start at or after the earliest hour and must end by the latest hour. Use whole hours, at least 2 hours apart.
+        </Text>
+        <View style={styles.windowFields}>
+          <Field label="Earliest start hour" hint="0 to 23" keyboardType="numeric"
+            value={startHour} onChangeText={setStartHour} style={styles.hourField} />
+          <Field label="Latest end hour" hint="1 to 24" keyboardType="numeric"
+            value={endHour} onChangeText={setEndHour} style={styles.hourField} />
         </View>
         <Field label="Topics (optional)" placeholder="recursion, graphs, sorting"
           value={topics} onChangeText={setTopics} maxLength={500} />
-        <Pressable accessibilityRole="button" style={[styles.button, busy && styles.disabled]} onPress={() => generate()} disabled={busy}>
-          {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Generate plan</Text>}
-        </Pressable>
+        {replaceCount > 0 ? (
+          <View style={styles.confirm}>
+            <Text style={styles.confirmText}>{replaceConfirmText(replaceCount)}</Text>
+            <Pressable accessibilityRole="button" style={[styles.button, busy && styles.disabled]}
+              onPress={() => generate()} disabled={busy}>
+              {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Replace unfinished sessions</Text>}
+            </Pressable>
+            <Pressable accessibilityRole="button" style={styles.secondary} onPress={() => setReplaceCount(0)} disabled={busy}>
+              <Text style={styles.link}>Cancel</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <Pressable accessibilityRole="button" style={[styles.button, busy && styles.disabled]} onPress={askGenerate} disabled={busy}>
+            {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Generate plan</Text>}
+          </Pressable>
+        )}
         <Pressable accessibilityRole="button" style={[styles.secondary, busy && styles.disabled]} onPress={() => generate(true)} disabled={busy}>
           <Text style={styles.link}>Rebalance remaining sessions</Text>
         </Pressable>
@@ -196,12 +241,19 @@ export default function PlanScreen() {
         </Pressable>
       )}
       {error && <Text style={styles.error}>{error}</Text>}
+    </>
+  );
+
+  return (
+    <View style={styles.container}>
       <SectionList
         sections={days}
         scrollEventThrottle={100}
+        ListHeaderComponent={settings}
         onScroll={(e) => {
           // Fold the settings away once the user scrolls into the plan.
-          if (formOpen && !busy && e.nativeEvent.contentOffset.y > 24) setFormOpen(false);
+          // Keep them open while the replace confirmation is showing.
+          if (formOpen && !busy && replaceCount === 0 && e.nativeEvent.contentOffset.y > 24) setFormOpen(false);
         }}
         keyExtractor={(s) => s.id}
         ListEmptyComponent={loaded ? <Text style={styles.empty}>No study sessions yet.</Text> : <Loading />}
@@ -221,11 +273,12 @@ export default function PlanScreen() {
                 {titleOf(item.exam_id)} · {new Date(item.starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {item.duration_minutes} min
               </Text>
               {!item.done && (
-                <Pressable accessibilityRole="button" onPress={() => { setMoveId(moveId === item.id ? null : item.id); setMoveText(''); }}>
+                <Pressable accessibilityRole="button" style={tap} onPress={() => { setMoveId(moveId === item.id ? null : item.id); setMoveText(''); }}>
                   <Text style={styles.link}>Reschedule</Text>
                 </Pressable>
               )}
               {moveId === item.id && (
+                <>
                 <View style={styles.window}>
                   <TextInput accessibilityLabel="New date and time" style={[styles.input, { flex: 1 }]} placeholder="YYYY-MM-DD HH:MM"
                     value={moveText} onChangeText={setMoveText} />
@@ -233,6 +286,8 @@ export default function PlanScreen() {
                     <Text style={styles.buttonText}>{moving ? 'Moving…' : 'Move'}</Text>
                   </Pressable>
                 </View>
+                <Text style={styles.meta}>Format: YYYY-MM-DD HH:MM, for example 2026-12-15 14:00.</Text>
+                </>
               )}
             </View>
           </View>
@@ -251,9 +306,12 @@ const styles = StyleSheet.create({
   moveButton: { backgroundColor: coral, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12 },
   label: { fontWeight: '700', fontSize: 13, color: ink },
   window: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  hour: { width: 64, textAlign: 'center' },
+  windowFields: { flexDirection: 'row', gap: 10 },
+  hourField: { flex: 1 },
+  confirm: { gap: 8 },
+  confirmText: { color: ink, fontWeight: '600' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10 },
+  chip: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
   input: { backgroundColor: '#f4f1ea', borderRadius: 16, padding: 14, fontSize: 16, color: ink },
   button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
   disabled: { opacity: 0.6 },
@@ -265,7 +323,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', gap: 12, alignItems: 'flex-start',
     backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow,
   },
-  badge: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  badge: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   itemTitle: { fontWeight: '800', color: ink },
   done: { textDecorationLine: 'line-through', color: muted },
   meta: { color: muted },

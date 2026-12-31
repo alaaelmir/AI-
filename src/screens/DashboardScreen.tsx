@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import { ErrorNotice } from '../components/Form';
 import { CalendarEntry, dayKey, groupByDay, monthGrid, shiftMonth } from '../lib/calendar';
 import { buildDashboard } from '../lib/dashboard';
-import { accent, card, cardShadow, CHIP_TONES, coral, cream, firstName, green, greetingFor, ink, line, muted, teal } from '../lib/design';
+import { accent, card, cardShadow, CHIP_TONES, coral, cream, firstName, green, greetingFor, ink, line, muted, tap, teal } from '../lib/design';
 import { daysLeft } from '../lib/dates';
 import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course, ITEM_COLUMNS, Item, StudySession, TASK_COLUMNS, Task } from '../lib/types';
@@ -108,7 +108,7 @@ export default function DashboardScreen({ name, email, onOpen }: {
   return (
     <ScrollView style={styles.body} contentContainerStyle={[styles.page, phone && styles.pagePhone]}>
       <View>
-        <Text style={styles.greeting}>{greetingFor(today)}, {firstName(name, email)}</Text>
+        <Text accessibilityRole="header" style={styles.greeting}>{greetingFor(today)}, {firstName(name, email)}</Text>
         <Text style={styles.meta}>{today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
       </View>
 
@@ -173,7 +173,7 @@ export default function DashboardScreen({ name, email, onOpen }: {
 
         <View style={[styles.side, wide && { flex: 2 }]}>
         <View style={styles.panel}>
-          <Text style={styles.section}>
+          <Text accessibilityRole="header" style={styles.section}>
             {new Date(`${shownDay}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
           </Text>
           {shownEntries.length === 0 ? (
@@ -197,8 +197,8 @@ export default function DashboardScreen({ name, email, onOpen }: {
 
         <View style={styles.panel}>
         <View style={styles.sectionHead}>
-          <Text style={styles.section}>Next up</Text>
-          <Pressable accessibilityRole="button" onPress={() => onOpen('upcoming')}>
+          <Text accessibilityRole="header" style={styles.section}>Next up</Text>
+          <Pressable accessibilityRole="button" style={tap} onPress={() => onOpen('upcoming')}>
             <Text style={styles.link}>View all</Text>
           </Pressable>
         </View>

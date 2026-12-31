@@ -5,15 +5,15 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from '
 import CourseChip from '../components/CourseChip';
 import { Loading, useFirstLoad } from '../components/Busy';
 import { FoldingForm } from '../components/Form';
-import { card, cardShadow, chipTone, coral, courseMark, ink, muted, toneGreen, toneOrange, tonePurple } from '../lib/design';
+import { card, cardShadow, chipTone, coral, courseMark, ink, muted, tap, toneGreen, toneOrange, tonePurple } from '../lib/design';
 import { isStale, MAX_UPLOAD_BYTES, validateUpload } from '../lib/quiz';
 import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course, DOC_COLUMNS, Doc } from '../lib/types';
 import DocumentScreen from './DocumentScreen';
 
 const MESSAGES: Record<string, string> = {
-  RateLimited: 'Daily limit reached (20 documents). Try again tomorrow.',
-  AlreadyProcessing: 'This document is already being processed.',
+  RateLimited: 'Daily limit reached (20 lectures). Try again tomorrow.',
+  AlreadyProcessing: 'This lecture is already being processed.',
   LlmNotConfigured: 'The AI service is not set up yet.',
 };
 const POLL_MS = 3000;
@@ -33,7 +33,7 @@ export default function DocumentsScreen() {
       supabase.from('documents').select(DOC_COLUMNS).order('created_at', { ascending: false }),
       supabase.from('courses').select(COURSE_COLUMNS).eq('archived', false).order('code'),
     ]);
-    if (d.error || c.error) { setError((d.error ?? c.error)!.message); return; }
+    if (d.error || c.error) { setError('Could not load your lectures. Check your connection and try again.'); return; }
     setDocs((d.data ?? []) as Doc[]);
     setCourses(c.data ?? []);
   }, []);
@@ -142,7 +142,7 @@ export default function DocumentsScreen() {
           if (formOpen && !busy && e.nativeEvent.contentOffset.y > 24) setFormOpen(false);
         }}
         keyExtractor={(d) => d.id}
-        ListEmptyComponent={loaded ? <Text style={styles.empty}>No documents yet.</Text> : <Loading />}
+        ListEmptyComponent={loaded ? <Text style={styles.empty}>No lectures yet.</Text> : <Loading />}
         renderItem={({ item }) => {
           const stale = isStale(item.status, item.claimed_at, item.created_at);
           const failed = item.status === 'FAILED' || stale;
@@ -158,7 +158,7 @@ export default function DocumentsScreen() {
                 <Text style={styles.docTitle}>{item.title}</Text>
                 <Text style={[styles.meta, { color: tone.fg }]}>{codeOf(item.course_id)}{course?.professor ? ` · ${course.professor}` : ''} · {new Date(item.created_at).toLocaleDateString()}</Text>
                 {item.status === 'READY' && (
-                  <Pressable accessibilityRole="button" onPress={() => setOpenId(item.id)}><Text style={styles.link}>Open summary and quiz</Text></Pressable>
+                  <Pressable accessibilityRole="button" style={tap} onPress={() => setOpenId(item.id)}><Text style={styles.link}>Open summary and quiz</Text></Pressable>
                 )}
                 {item.status === 'PROCESSING' && !stale && <Text style={styles.meta}>Processing…</Text>}
                 {failed && (
@@ -166,17 +166,17 @@ export default function DocumentsScreen() {
                     <Text style={styles.error}>
                       Failed: {stale ? 'processing timed out.' : item.fail_reason ?? 'unknown error.'}
                     </Text>
-                    <Pressable accessibilityRole="button" onPress={() => retry(item)}><Text style={styles.link}>Retry</Text></Pressable>
+                    <Pressable accessibilityRole="button" style={tap} onPress={() => retry(item)}><Text style={styles.link}>Retry</Text></Pressable>
                   </>
                 )}
               </View>
               {deleteId === item.id ? (
                 <View style={{ gap: 4 }}>
-                  <Pressable accessibilityRole="button" onPress={() => remove(item)}><Text style={styles.error}>Confirm delete</Text></Pressable>
-                  <Pressable accessibilityRole="button" onPress={() => setDeleteId(null)}><Text style={styles.link}>Cancel</Text></Pressable>
+                  <Pressable accessibilityRole="button" style={tap} onPress={() => remove(item)}><Text style={styles.error}>Confirm delete</Text></Pressable>
+                  <Pressable accessibilityRole="button" style={tap} onPress={() => setDeleteId(null)}><Text style={styles.link}>Cancel</Text></Pressable>
                 </View>
               ) : (
-                <Pressable accessibilityRole="button" onPress={() => setDeleteId(item.id)}><Text style={styles.error}>Delete</Text></Pressable>
+                <Pressable accessibilityRole="button" style={tap} onPress={() => setDeleteId(item.id)}><Text style={styles.error}>Delete</Text></Pressable>
               )}
             </View>
           );

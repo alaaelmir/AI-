@@ -90,7 +90,7 @@ is not built and remains the intended later replacement (FR-2.8).
 | FR-2.11 | The function makes up to 2 attempts. If none passes it returns `PlanGenerationFailed` and changes nothing. A passing plan replaces the student's unfinished sessions for those exams in one database transaction (`replace_study_sessions`); completed sessions are kept as history. If the unfinished sessions changed meanwhile (for example a parallel request) it returns `PlanChanged` and writes nothing. |
 | FR-2.12 | Each student is limited to **20** `generate-plan` runs (generate and rebalance together) per rolling 24 hours (NFR-12). Each run is recorded in `plan_jobs` before the count is taken, inside one locked database call (`claim_plan_run`), so parallel requests cannot slip past the limit. Over the limit the function returns `RateLimited` and does not call the LLM. Refused calls, and requests rejected by the input checks before the LLM step, do not use up quota. The Plan screen shows a daily-limit message. |
 
-### FR-3 Lecture assistance (Must) — MVP except FR-3.10
+### FR-3 Lecture assistance (Must) — MVP
 
 The LLM is used here and for study plans (FR-2). Processing runs in the
 `process-document` Edge Function, not in a separate worker (ADR 0008).
@@ -106,7 +106,7 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | FR-3.7 | LLM timeouts/errors are retried with back-off (1 s, then 3 s) up to 3 attempts, then `FAILED`. A student can retry a failed document. |
 | FR-3.8 | Malformed LLM output is rejected by schema validation (`validate-doc.ts`) and treated as a failure, never shown as a result. |
 | FR-3.9 | A student can take the quiz, submit answers and see the score and correct answers. Attempts are stored. |
-| FR-3.10 | A student can export a summary as Markdown or plain text (Could; not built). |
+| FR-3.10 | A student can export a summary as Markdown or plain text (Could). |
 | FR-3.11 | A student can delete a document, its file, and its generated results. |
 | FR-3.12 | Each student is limited to **20** document-processing runs per rolling 24 hours (NFR-12). Runs are counted in `document_jobs`, which survives document deletion, so deleting and re-uploading does not reset the limit. Over the limit the function returns `RateLimited`. |
 
@@ -251,7 +251,7 @@ There is no Express API, Node worker, job queue, local-disk storage or Redis.
 | --- | --- | --- | --- |
 | FR-1 | Courses and Upcoming screens, `courses` / `items` tables | UC-3 | MVP |
 | FR-2 | Plan screen, `generate-plan`, `reschedule-session`, `_shared/validate.ts` | UC-2 | MVP |
-| FR-3 | Documents screens, `process-document`, `_shared/validate-doc.ts` | UC-5, UC-6 | MVP (FR-3.10 Could, not built) |
+| FR-3 | Documents screens, `process-document`, `_shared/validate-doc.ts` | UC-5, UC-6 | MVP, including summary export (FR-3.10, Could) |
 | FR-4 | Groups and Project screens, `group_projects` / `project_members` / `tasks` | UC-7 | MVP |
 | FR-5 | Dashboard screen, `lib/dashboard.ts` | UC-4 | MVP |
 | FR-6 | Auth and Profile screens, Supabase Auth | UC-1 | MVP |
@@ -259,11 +259,11 @@ There is no Express API, Node worker, job queue, local-disk storage or Redis.
 
 ## 11. MVP vs later
 
-1. **MVP (built):** everything in §3 except FR-3.10, FR-2.8 and the gaps in §12.
+1. **MVP (built):** everything in §3 except FR-2.8 and the gaps in §12. Summary export (FR-3.10, Could) is built.
 2. **Next:** semester on courses, limiting the Upcoming list to open items,
    a test script for the screens. (The
    deployment is done: CI/CD to Supabase and GitHub Pages, see `docs/setup.md`.)
-3. **Could / later:** summary export (FR-3.10), WCAG 2.1 AA, email/push, OCR,
+3. **Could / later:** WCAG 2.1 AA, email/push, OCR,
    the algorithmic scheduling strategy (earliest-deadline-first, balanced load,
    spaced repetition) as a replacement for the LLM planner (FR-2.8).
 
@@ -293,7 +293,7 @@ noted; **Not built** = no code.
 | FR-1.3 | Done | Add, edit, delete exams with duration and topics. |
 | FR-1.4 | Done | Mark done/open; overdue and days left shown. |
 | FR-1.5 | Done | Log hours on an item (0 to 24 per entry). |
-| FR-1.6 | Partial | Upcoming tab: open items first by due date, done items last, archived courses hidden. It is not limited to open items. |
+| FR-1.6 | Done | Upcoming tab lists open items only, soonest due date first. Done items stay on the course page. Archived courses stay hidden. |
 | FR-1.7 | Done | `create_deadline_notifications()` runs every 15 minutes via `pg_cron` (needs the extension enabled); skips archived courses. |
 | FR-2.1 | Done | As specified (hours, window, topics, time-zone offset). |
 | FR-2.2, FR-2.3 | Done | `NoUpcomingExams` returns 422 and creates nothing. |
@@ -305,7 +305,7 @@ noted; **Not built** = no code.
 | FR-2.9 to FR-2.11 | Done | As specified; `validate.test.ts` and `reschedule.test.ts` cover the rules. |
 | FR-2.12 | Done | `plan_jobs` and `claim_plan_run` (migration 0010); `RateLimited` over 20 in 24 hours; 12 SQL assertions in `plan_jobs.sql`. |
 | FR-3.1 to FR-3.9 | Done | Documents tab (picker, status, retry), `process-document`, quiz screen with stored attempts. |
-| FR-3.10 | Not built | No export. |
+| FR-3.10 | Done | A READY lecture has Save, then a choice of Markdown or plain text. The file name is the document title. |
 | FR-3.11 | Done | Deleting a document removes the row and its results. |
 | FR-3.12 | Done | Counted in `document_jobs`; `RateLimited` over 20 in 24 hours. |
 | FR-4.1 to FR-4.7 | Done | Groups and Project screens (owner can delete tasks and the project); membership RLS with 28 SQL assertions; assignment notifies the assignee. |
@@ -330,6 +330,6 @@ Groups (and a project view), Alerts, Profile, plus sign in / register.
 | NFR-7 | Exam titles, due dates and topics, and lecture text, go to the LLM provider. Groq's terms were reviewed (see [groq-data-retention.md](groq-data-retention.md)): no training on inputs or outputs, not retained by default, but logs may be kept up to 30 days for abuse and reliability checks, and data is stored in the US. Acceptable for the MVP. Open action: the owner enables Zero Data Retention in the Groq console before real students use the app. The Data Processing Addendum was not read in full. |
 | NFR-8 | Met by the 5-minute stale rule and retry. |
 | NFR-9 | Provider set by environment variables; the call is inline in each function, not a shared adapter. |
-| NFR-10 | Partial. Phone-width Chrome (390px): the side rail becomes a bottom bar with 44px tabs, and the add-item, plan and lecture screens keep their forms. Contrast ratios and control labels are guarded by unit tests (#55, #56). Not checked on a physical phone, and a Lighthouse score was not recorded. |
+| NFR-10 | Partial. Checked in a 390px-wide browser (not a physical phone): the side rail becomes a labelled bottom bar. Add item, generate plan, and upload PDF (lecture reached READY) worked on that width. Contrast ratios and control labels are guarded by unit tests (#55, #56), and Lighthouse accessibility on the login page scored 100 (Edge, mobile). |
 | NFR-11 | `npm test` in `src/` runs unit tests (validators, dashboard maths, quiz scoring) and SQL RLS tests in PGlite. `npm run test:e2e` runs an end-to-end check (Playwright login + add course in the web build, and a script that calls each Edge Function with a test account). It needs a Supabase project and a dedicated test account, so it is not part of `npm test` or CI. |
 | NFR-12 | Met: 20 runs per student per rolling 24 hours for documents (FR-3.12) and for plans (FR-2.12). |

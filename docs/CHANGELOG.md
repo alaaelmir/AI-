@@ -9,10 +9,17 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 
 ### Added
 - `generate-plan` allows 20 runs (generate and rebalance) per student per rolling 24 hours. Over the limit it returns `RateLimited` (429) and does not call the LLM; the Plan screen shows a daily-limit message. New `plan_jobs` table and `claim_plan_run` function (migration 0010) with SQL tests (#45).
+- A finished lecture has a Save button. The student then chooses Markdown (.md) or plain text (.txt). The file name is the document title (#49).
 
 ### Fixed
+- Upcoming lists only open exams and assignments, soonest due date first. Done items stay on the course page (#47).
+- Polish pass (#62): Project errors show next to the invite or new-task form, and every delete confirm (project, task, member) has Cancel. Lectures use one term in empty states and limit messages. Tapping an alert opens the Upcoming, Groups or Lectures tab, and unread alerts carry a NEW label as well as colour. Course lecture rows open the lecture and show Processing, Ready or Failed instead of the raw status. Page titles and section headings have the header role. Reschedule shows its date format hint (other date fields already validate and hint).
+- Sign-in and register show success in green and errors in red, and screen readers announce both. Enter in the password field submits, and the password field is named for the current or new password (#59).
+- On a narrow screen the bottom tabs show section names, and text links, form fields and small controls are at least 44px (#60).
+- Generate plan asks before it replaces unfinished sessions for the selected exams, and names how many will be replaced. The daily study window uses labelled earliest-start and latest-end hours (#61).
 - Deploy skips a commit that is no longer the latest on `main`, so a CI run that finishes late cannot deploy older code over newer.
 - On a phone-width browser the side rail becomes a bottom bar of 44px tabs, so Upcoming, Plan and Lectures keep the full width. Calendar month buttons are 44px (#52).
+- Phone tabs show section names, text links and form fields are at least 44px, focused controls get a visible outline, and the page has a main landmark. Lighthouse accessibility on the login page is 100 (#52).
 - Lists show a spinner until the first load finishes, so "Nothing upcoming" and "No courses yet" no longer flash and the add form no longer auto-opens early (Upcoming, Courses, Plan, Lectures, Groups, Notifications, Course, Project). Save, Add, Create, Move, Log hours and Add task are disabled while the request runs, so a double tap creates one record; a unit test covers the guard (#58).
 - Screen readers get proper semantics: every touchable has a role, inputs have labels (sign-in and Profile now use labelled fields), and nav tabs, course chips, exam/assignment toggles, Plan exam chips, task status and assignee chips and quiz options expose their selected state. The done badges on Upcoming and Plan are labelled checkboxes. Courses: Edit and Archive are separate buttons beside the row, and Archive asks to confirm. A unit test fails if a new Pressable lacks a role or a TextInput lacks a label (#56).
 - Failures are no longer silent or dead ends: Upcoming shows list errors (load, done, delete, log hours) outside the folded form with Retry; a failed session load and a failed Dashboard load show a friendly message with Retry; unread count and name keep their last value when a fetch fails (#57).

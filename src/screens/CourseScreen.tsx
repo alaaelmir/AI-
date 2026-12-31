@@ -2,11 +2,12 @@ import { useFirstLoad } from '../components/Busy';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { daysLeft, formatDue } from '../lib/dates';
-import { card, cardShadow, chipTone, coral, courseMark, ink, line, muted } from '../lib/design';
+import { card, cardShadow, chipTone, coral, courseMark, ink, line, muted, tap } from '../lib/design';
 import { supabase } from '../lib/supabase';
-import { Course, ITEM_COLUMNS, Item } from '../lib/types';
+import { statusLabel } from '../lib/labels';
+import { Course, DOC_COLUMNS, Doc, ITEM_COLUMNS, Item } from '../lib/types';
+import DocumentScreen from './DocumentScreen';
 
-type DocRow = { id: string; title: string; status: string; created_at: string };
 
 export default function CourseScreen({ course, index, onBack, onEdit }: {
   course: Course;
@@ -15,18 +16,19 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
   onEdit: () => void;
 }) {
   const [items, setItems] = useState<Item[]>([]);
-  const [docs, setDocs] = useState<DocRow[]>([]);
+  const [docs, setDocs] = useState<Doc[]>([]);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [i, d] = await Promise.all([
       supabase.from('items').select(ITEM_COLUMNS).eq('course_id', course.id).order('due_at'),
-      supabase.from('documents').select('id, title, status, created_at').eq('course_id', course.id)
+      supabase.from('documents').select(DOC_COLUMNS).eq('course_id', course.id)
         .order('created_at', { ascending: false }),
     ]);
     if (i.error || d.error) { setError((i.error ?? d.error)!.message); return; }
     setItems((i.data ?? []) as Item[]);
-    setDocs(d.data ?? []);
+    setDocs((d.data ?? []) as Doc[]);
   }, [course.id]);
 
   const loaded = useFirstLoad(load);
@@ -36,9 +38,12 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
   const done = items.length - open.length;
   const exams = items.filter((i) => i.type === 'exam').length;
 
+  const openDoc = docs.find((d) => d.id === openId);
+  if (openDoc && openDoc.status === 'READY') return <DocumentScreen doc={openDoc} onBack={() => setOpenId(null)} />;
+
   return (
     <ScrollView contentContainerStyle={styles.pad}>
-      <Pressable accessibilityRole="button" onPress={onBack}><Text style={styles.link}>‹ All courses</Text></Pressable>
+      <Pressable accessibilityRole="button" style={tap} onPress={onBack}><Text style={styles.link}>‹ All courses</Text></Pressable>
 
       <View style={styles.card}>
         <View style={styles.head}>
@@ -47,11 +52,11 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[styles.code, { color: tone.fg }]}>{course.code}{course.archived ? ' · archived' : ''}</Text>
-            <Text style={styles.title}>{course.name}</Text>
+            <Text accessibilityRole="header" style={styles.title}>{course.name}</Text>
             <Text style={styles.meta}>{course.professor ? `Taught by ${course.professor}` : 'No professor added'}</Text>
             {course.semester ? <Text style={styles.meta}>Semester: {course.semester}</Text> : null}
           </View>
-          <Pressable accessibilityRole="button" onPress={onEdit}><Text style={styles.link}>Edit</Text></Pressable>
+          <Pressable accessibilityRole="button" style={tap} onPress={onEdit}><Text style={styles.link}>Edit</Text></Pressable>
         </View>
         <Text style={styles.label}>About this course</Text>
         <Text style={course.description ? styles.body : styles.meta}>
@@ -69,7 +74,7 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
       {error && <Text style={styles.error}>{error}</Text>}
 
       <View style={styles.card}>
-        <Text style={styles.section}>Deadlines</Text>
+        <Text accessibilityRole="header" style={styles.section}>Deadlines</Text>
         {loaded && items.length === 0 && <Text style={styles.meta}>No exams or assignments for this course.</Text>}
         {items.map((item) => {
           const left = daysLeft(item.due_at);
@@ -88,13 +93,15 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.section}>Lectures</Text>
+        <Text accessibilityRole="header" style={styles.section}>Lectures</Text>
         {loaded && docs.length === 0 && <Text style={styles.meta}>No lecture PDFs uploaded for this course.</Text>}
         {docs.map((d) => (
-          <View key={d.id} style={styles.row}>
+          <Pressable key={d.id} accessibilityRole="button" accessibilityLabel={`${d.title}, ${statusLabel(d.status)}`}
+            accessibilityState={{ disabled: d.status !== 'READY' }} disabled={d.status !== 'READY'}
+            style={styles.row} onPress={() => setOpenId(d.id)}>
             <Text style={[styles.rowTitle, { flex: 1 }]} numberOfLines={1}>{d.title}</Text>
-            <Text style={styles.meta}>{d.status === 'READY' ? new Date(d.created_at).toLocaleDateString() : d.status.toLowerCase()}</Text>
-          </View>
+            <Text style={styles.meta}>{d.status === 'READY' ? new Date(d.created_at).toLocaleDateString() : statusLabel(d.status)}</Text>
+          </Pressable>
         ))}
       </View>
     </ScrollView>

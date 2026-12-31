@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { Field } from '../components/Form';
 import { formatDue, parseDueDate } from '../lib/dates';
-import { card, cardShadow, CHIP_TONES, coral, ink, muted } from '../lib/design';
+import { card, cardShadow, CHIP_TONES, coral, ink, muted, tap } from '../lib/design';
 import { canCreateTasks, displayName, memberError, progress } from '../lib/projects';
 import { supabase } from '../lib/supabase';
 import { Profile, Project, TASK_COLUMNS, Task, TaskStatus } from '../lib/types';
@@ -22,7 +22,12 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
   const [due, setDue] = useState('');
   const [assignee, setAssignee] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null); // 'project' | 'task:<id>' | 'member:<id>'
-  const [error, setError] = useState<string | null>(null);
+  // Errors show next to the control that failed (issue #62): 'member' = invite form,
+  // 'task' = new-task form, 'page' = everything else (load, status, deletes).
+  const [err, setErr] = useState<{ where: 'member' | 'task' | 'page'; msg: string } | null>(null);
+  const setError = (msg: string | null, where: 'member' | 'task' | 'page' = 'page') => setErr(msg ? { where, msg } : null);
+  const errorFor = (where: 'member' | 'task' | 'page') =>
+    err?.where === where ? <Text accessibilityRole="alert" style={styles.error}>{err.msg}</Text> : null;
 
   const load = useCallback(async () => {
     const [m, t] = await Promise.all([
@@ -46,9 +51,9 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
 
   async function addMember() {
     setError(null);
-    if (!email.trim()) return setError('Enter the email of a registered user.');
+    if (!email.trim()) return setError('Enter the email of a registered user.', 'member');
     const { error } = await supabase.rpc('add_project_member', { p_project: project.id, p_email: email });
-    if (error) return setError(memberError(error.message));
+    if (error) return setError(memberError(error.message), 'member');
     setEmail('');
     load();
   }
@@ -63,16 +68,16 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
   async function addTask() {
     setError(null);
     const dueAt = parseDueDate(due);
-    if (!canCreateTasks(members.length)) return setError('Add at least one more member before creating tasks.');
-    if (!description.trim()) return setError('Enter a task description.');
-    if (!dueAt) return setError('Due date must be a real date like 2026-12-15.');
+    if (!canCreateTasks(members.length)) return setError('Add at least one more member before creating tasks.', 'task');
+    if (!description.trim()) return setError('Enter a task description.', 'task');
+    if (!dueAt) return setError('Due date must be a real date like 2026-12-15.', 'task');
     const { error } = await supabase.from('tasks').insert({
       project_id: project.id,
       description: description.trim(),
       due_at: dueAt.toISOString(),
       assignee_id: assignee,
     });
-    if (error) return setError(error.message);
+    if (error) return setError(error.message, 'task');
     setDescription('');
     setDue('');
     setAssignee(null);
@@ -100,24 +105,27 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
 
   return (
     <ScrollView contentContainerStyle={styles.pad}>
-      <Pressable accessibilityRole="button" onPress={onBack}><Text style={styles.link}>‹ Back</Text></Pressable>
-      <Text style={styles.title}>{project.title}</Text>
+      <Pressable accessibilityRole="button" style={tap} onPress={onBack}><Text style={styles.link}>‹ Back</Text></Pressable>
+      <Text accessibilityRole="header" style={styles.title}>{project.title}</Text>
       <Text style={styles.meta}>
         {project.course_label ? `${project.course_label} · ` : ''}due {formatDue(project.deadline)}
       </Text>
       <View style={styles.bar}><View style={[styles.barFill, { width: `${prog.pct}%` }]} /></View>
       <Text style={styles.meta}>{prog.done} of {prog.total} tasks done ({prog.pct}%)</Text>
-      {error && <Text style={styles.error}>{error}</Text>}
+      {errorFor('page')}
 
-      <Text style={styles.heading}>Members ({members.length})</Text>
+      <Text accessibilityRole="header" style={styles.heading}>Members ({members.length})</Text>
       {members.map((m) => (
         <View key={m.id} style={styles.line}>
           <Text style={{ flex: 1 }}>{displayName(m)}{m.id === project.owner_id ? ' (owner)' : ''}</Text>
           {isOwner && m.id !== meId && (
             confirm === `member:${m.id}` ? (
-              <Pressable accessibilityRole="button" onPress={() => removeMember(m.id)}><Text style={styles.error}>Confirm remove</Text></Pressable>
+              <>
+                <Pressable accessibilityRole="button" style={tap} onPress={() => removeMember(m.id)}><Text style={styles.error}>Confirm remove</Text></Pressable>
+                <Pressable accessibilityRole="button" style={tap} onPress={() => setConfirm(null)}><Text style={styles.link}>Cancel</Text></Pressable>
+              </>
             ) : (
-              <Pressable accessibilityRole="button" onPress={() => setConfirm(`member:${m.id}`)}><Text style={styles.error}>Remove</Text></Pressable>
+              <Pressable accessibilityRole="button" style={tap} onPress={() => setConfirm(`member:${m.id}`)}><Text style={styles.error}>Remove</Text></Pressable>
             )
           )}
         </View>
@@ -130,8 +138,9 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
           <Pressable accessibilityRole="button" style={[styles.smallButton, addingMember && styles.disabled]} disabled={addingMember} onPress={() => submitMember(addMember)}><Text style={styles.buttonText}>{addingMember ? 'Adding…' : 'Add'}</Text></Pressable>
         </View>
       )}
+      {isOwner && errorFor('member')}
 
-      <Text style={styles.heading}>Tasks</Text>
+      <Text accessibilityRole="header" style={styles.heading}>Tasks</Text>
       {!loaded ? <Loading /> : tasks.length === 0 && <Text style={styles.meta}>No tasks yet.</Text>}
       {tasks.map((t) => {
         const canSetStatus = isOwner || t.assignee_id === meId;
@@ -149,9 +158,12 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
               ))}
               {isOwner && (
                 confirm === `task:${t.id}` ? (
-                  <Pressable accessibilityRole="button" onPress={() => deleteTask(t.id)}><Text style={styles.error}>Confirm delete</Text></Pressable>
+                  <>
+                    <Pressable accessibilityRole="button" style={tap} onPress={() => deleteTask(t.id)}><Text style={styles.error}>Confirm delete</Text></Pressable>
+                    <Pressable accessibilityRole="button" style={tap} onPress={() => setConfirm(null)}><Text style={styles.link}>Cancel</Text></Pressable>
+                  </>
                 ) : (
-                  <Pressable accessibilityRole="button" onPress={() => setConfirm(`task:${t.id}`)}><Text style={styles.error}>Delete</Text></Pressable>
+                  <Pressable accessibilityRole="button" style={tap} onPress={() => setConfirm(`task:${t.id}`)}><Text style={styles.error}>Delete</Text></Pressable>
                 )
               )}
             </View>
@@ -160,7 +172,7 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
       })}
 
       <View style={styles.box}>
-      <Text style={styles.heading}>New task</Text>
+      <Text accessibilityRole="header" style={styles.heading}>New task</Text>
       {!canCreateTasks(members.length) && (
         <Text style={styles.meta}>Tasks unlock once the project has at least two members.</Text>
       )}
@@ -181,6 +193,7 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
           </Pressable>
         ))}
       </View>
+      {errorFor('task')}
       <Pressable accessibilityRole="button" accessibilityState={{ disabled: addingTask || !canCreateTasks(members.length) }}
         style={[styles.button, (addingTask || !canCreateTasks(members.length)) && styles.disabled]}
         onPress={() => submitTask(addTask)}>
@@ -191,9 +204,12 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
       {isOwner && (
         <View style={{ marginTop: 24 }}>
           {confirm === 'project' ? (
-            <Pressable accessibilityRole="button" onPress={deleteProject}><Text style={styles.error}>Confirm: delete project and all its tasks</Text></Pressable>
+            <View style={styles.line}>
+              <Pressable accessibilityRole="button" style={tap} onPress={deleteProject}><Text style={styles.error}>Confirm: delete project and all its tasks</Text></Pressable>
+              <Pressable accessibilityRole="button" style={tap} onPress={() => setConfirm(null)}><Text style={styles.link}>Cancel</Text></Pressable>
+            </View>
           ) : (
-            <Pressable accessibilityRole="button" onPress={() => setConfirm('project')}><Text style={styles.error}>Delete project</Text></Pressable>
+            <Pressable accessibilityRole="button" style={tap} onPress={() => setConfirm('project')}><Text style={styles.error}>Delete project</Text></Pressable>
           )}
         </View>
       )}
@@ -216,7 +232,7 @@ const styles = StyleSheet.create({
   smallButton: { backgroundColor: coral, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12, marginTop: 20 },
   buttonText: { color: '#fff', fontWeight: '700' },
   disabled: { opacity: 0.5 },
-  chip: { backgroundColor: CHIP_TONES[1].bg, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  chip: { backgroundColor: CHIP_TONES[1].bg, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, minHeight: 44, justifyContent: 'center' },
   chipOn: { backgroundColor: CHIP_TONES[1].fg },
   chipOnText: { color: '#fff', fontWeight: '700' },
   task: { gap: 6, backgroundColor: card, borderRadius: 18, padding: 14, boxShadow: cardShadow },

@@ -36,6 +36,33 @@ test('every Pressable declares an accessibilityRole', () => {
   }
 });
 
+test('phone nav shows section names and the web app draws a focus ring', () => {
+  const home = readFileSync(new URL('../screens/HomeScreen.tsx', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+  assert.match(home, /styles\.phoneLabel/);
+  assert.match(home, />Profile</);
+  assert.match(app, /:focus\{outline:2px solid #5c4dff/);
+});
+
+test('sign-in announces messages, submits on Enter, and names password fields', () => {
+  const src = readFileSync(new URL('../screens/AuthScreen.tsx', import.meta.url), 'utf8');
+  assert.match(src, /accessibilityRole="alert"/);
+  assert.match(src, /accessibilityLiveRegion="polite"/);
+  assert.match(src, /onSubmitEditing=\{submit\}/);
+  assert.match(src, /current-password/);
+  assert.match(src, /new-password/);
+  assert.match(src, /styles\.success/);
+  assert.match(src, /styles\.error/);
+});
+
+test('plan settings label the study window and confirm before replacing sessions', () => {
+  const plan = readFileSync(new URL('../screens/PlanScreen.tsx', import.meta.url), 'utf8');
+  assert.match(plan, /Earliest start hour/);
+  assert.match(plan, /Latest end hour/);
+  assert.match(plan, /replaceConfirmText/);
+  assert.doesNotMatch(plan, /o'clock/);
+});
+
 test('every raw TextInput has an accessibilityLabel or is spread from Field', () => {
   for (const { f, src } of files) {
     for (const tag of openingTags(src, 'TextInput')) {
