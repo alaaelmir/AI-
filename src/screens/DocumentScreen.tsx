@@ -14,24 +14,27 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
   const [error, setError] = useState<string | null>(null);
   const [choosingFormat, setChoosingFormat] = useState(false);
 
-  const score = scoreQuiz(quiz, answers);
+  // The stored score comes from the database (#105); the local one covers the wait and a failed save.
+  const [savedScore, setSavedScore] = useState<number | null>(null);
+  const score = savedScore ?? scoreQuiz(quiz, answers);
   const allAnswered = answers.every((a) => a !== null);
 
   async function submit() {
     setError(null);
     setSubmitted(true);
-    const { error } = await supabase.from('quiz_attempts').insert({
-      document_id: doc.id,
-      answers,
-      score,
-      total: quiz.length,
-    });
+    const { data, error } = await supabase
+      .from('quiz_attempts')
+      .insert({ document_id: doc.id, answers })
+      .select('score')
+      .single();
     if (error) setError(`Score shown, but it was not saved: ${error.message}`);
+    else setSavedScore(data.score);
   }
 
   function retake() {
     setAnswers(quiz.map(() => null));
     setSubmitted(false);
+    setSavedScore(null);
     setError(null);
   }
 

@@ -68,14 +68,12 @@ insert into public.documents (id, user_id, course_id, title, storage_path, statu
      {"question":"q","options":["a","b","c","d"],"correct_index":3},
      {"question":"q","options":["a","b","c","d"],"correct_index":0}]');
 select public._t_as('00000000-0000-0000-0000-0000000000a1');
-select public._t_assert(public._t_rows($q$insert into public.quiz_attempts (document_id, answers, score, total)
-  values ('00000000-0000-0000-0000-0000000000f1', '[0,1,2,3,0]', 5, 5)$q$) = 1, 'a matching attempt is accepted');
-select public._t_assert(public._t_fails($q$insert into public.quiz_attempts (document_id, answers, score, total)
-  values ('00000000-0000-0000-0000-0000000000f1', '[0]', 1, 1)$q$), 'a total that is not the quiz length is rejected');
-select public._t_assert(public._t_fails($q$insert into public.quiz_attempts (document_id, answers, score, total)
-  values ('00000000-0000-0000-0000-0000000000f1', '[0,1]', 5, 5)$q$), 'answers must have one entry per question');
-select public._t_assert(public._t_fails($q$insert into public.quiz_attempts (document_id, answers, score, total)
-  values ('00000000-0000-0000-0000-0000000000f1', '{}', 5, 5)$q$), 'answers must be an array');
+select public._t_assert(public._t_rows($q$insert into public.quiz_attempts (document_id, answers)
+  values ('00000000-0000-0000-0000-0000000000f1', '[0,1,2,3,0]')$q$) = 1, 'a matching attempt is accepted');
+select public._t_assert(public._t_fails($q$insert into public.quiz_attempts (document_id, answers)
+  values ('00000000-0000-0000-0000-0000000000f1', '[0,1]')$q$), 'answers must have one entry per question');
+select public._t_assert(public._t_fails($q$insert into public.quiz_attempts (document_id, answers)
+  values ('00000000-0000-0000-0000-0000000000f1', '{}')$q$), 'answers must be an array');
 reset role;
 
 -- ---- atomic plan replacement --------------------------------------------------------------

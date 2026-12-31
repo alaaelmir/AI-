@@ -8,6 +8,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ## [Unreleased]
 
 ### Changed
+- The database now calculates the quiz score from the saved answers and the document's quiz; the app can no longer send its own. Earlier attempts are unchanged. Migration 0012 with SQL tests (#105).
 - Scope: AI lecture chat, push notifications and read-only offline study material are now planned after the MVP (#108, #118, #121). None is built.
 
 ### Added
