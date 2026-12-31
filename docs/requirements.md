@@ -31,7 +31,8 @@ quiz, retry, delete, export), FR-4 (group projects and tasks), FR-5
 **Out of scope (v1):** store releases of native mobile apps, LMS integration,
 real-time chat between students, OCR for scanned PDFs, email delivery.
 
-**Added after the MVP:** AI chat about a lecture (#108, FR-3.17).
+**Added after the MVP:** AI chat about a lecture (#108, FR-3.17) and study
+rewards (#116, FR-8).
 
 **Planned after the MVP (not built):** push notifications (#118) and read-only
 offline study material (#121).
@@ -143,6 +144,14 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | FR-5.4 | It highlights overdue `OPEN` items. |
 | FR-5.5 | A "Study today" list shows at most five entries with the reason for each: today's unfinished study sessions, then overdue items (two, or more if places are left over), then the most urgent exams and assignments due within 14 days (by due date, weight and remaining hours). Rules only, no LLM. |
 
+### FR-8 Study rewards (Could), added after the MVP
+
+| ID | Requirement |
+| --- | --- |
+| FR-8.1 | A student earns XP for finishing a study session (10), an assignment or exam (20), a group task assigned to them (15) and the first quiz attempt on a lecture (10). Only the database awards points, once per event. Work finished before the feature, or created already finished, earns nothing. |
+| FR-8.2 | The dashboard shows total XP, the streak (days in a row with points), progress to a weekly goal (Monday to Sunday, default 100 XP, 10 to 1000) and badges. |
+| FR-8.3 | A student can switch rewards off. While off, nothing is shown and no points are recorded. |
+
 ### FR-7 Notifications (Should) — MVP
 
 In Lab 5 notifications appeared only inside FR-1.7, FR-4.6 and the document
@@ -193,7 +202,7 @@ design; the flows as built are in ADR 0007 and ADR 0008.
 As built, persistence is Supabase Postgres, every table protected by row-level
 security. Tables: `courses`, `items` (`type` = `exam` or `assignment`),
 `study_sessions`, `documents`, `document_pages`, `quiz_attempts`, `document_jobs`, `profiles`,
-`group_projects`, `project_members`, `tasks`, `notifications`. Lab 5's
+`group_projects`, `project_members`, `tasks`, `notifications`, `reward_settings`, `xp_events`. Lab 5's
 `StudyPlan` and `ProcessingJob` entities are not tables: a plan is the set of a
 student's sessions, and job state lives on `documents` and `document_jobs`.
 Lecture PDFs are in the private `lectures` Storage bucket under `<user_id>/`.
@@ -224,7 +233,7 @@ object is not used.
 | LLM API | Study plans, lecture summaries and quizzes | OpenAI-compatible HTTP API; Groq `openai/gpt-oss-120b`; set by `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` as Edge Function secrets |
 | Supabase Auth | Accounts and sessions | Email and password |
 | Supabase Storage | Lecture PDFs | Private `lectures` bucket, PDF only, 10 MB, per-user folder policies |
-| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0018` in `supabase/migrations/` |
+| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0019` in `supabase/migrations/` |
 | Supabase Edge Functions | LLM and privileged work | `generate-plan`, `process-document`, `reschedule-session` |
 | `pg_cron` | Deadline reminders | Scans every 15 minutes (migration `0007`; the extension must be enabled) |
 | Notifications | Reminders | In-app `notifications` rows; no email in v1; push planned after the MVP (#118) |
@@ -325,6 +334,7 @@ noted; **Not built** = no code.
 | FR-3.17 | Done | `ask-lecture`, Study Buddy on the lecture screen (ADR 0012). |
 | FR-4.1 to FR-4.7 | Done | Groups and Project screens (owner can delete tasks and the project); membership RLS with 28 SQL assertions; assignment notifies the assignee. |
 | FR-5.1 to FR-5.5 | Done | Dashboard: "Study today" list (`lib/today.ts`), next 7 days, overdue, today's sessions, week hours, progress, assigned group tasks. |
+| FR-8.1 to FR-8.3 | Done | "Your progress" card on the Dashboard, settings in Profile, `lib/rewards.ts`; migration 0019, `study_rewards.sql`. |
 | FR-7.1 to FR-7.3 | Done | Alerts tab; triggers on tasks and documents; dedupe key per event. |
 
 ### 12.1 Screens
