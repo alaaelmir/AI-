@@ -67,7 +67,7 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | Path | Contents |
 | --- | --- |
 | `src/` | Expo app: `App.tsx`, `screens/`, `components/`, `lib/` |
-| `supabase/migrations/` | `0001` to `0012`: schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text |
+| `supabase/migrations/` | `0001` to `0013`: schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring |
 | `supabase/functions/` | `generate-plan`, `reschedule-session`, `process-document`, and `_shared/` validators with tests |
 | `supabase/tests/` | SQL tests run on PGlite by `npm test` |
 
@@ -83,7 +83,7 @@ defaulting to `auth.uid()`.
 | `study_sessions` | One scheduled study block | Belongs to an exam item. A "study plan" is the set of a student's sessions; there is no `StudyPlan` table. |
 | `documents` | Lecture PDF | Status `PROCESSING`/`READY`/`FAILED`, `summary`, `quiz` (JSON array of questions) live here. Clients cannot update it. |
 | `document_pages` | Text of one lecture page | Page number and text (ADR 0009). Owner reads; only `process-document` writes. |
-| `quiz_attempts` | A submitted quiz | Answers, score, total. |
+| `quiz_attempts` | A submitted quiz | Answers, score, total. A trigger calculates score and total; clients send only the answers. |
 | `document_jobs` | One row per processing run | Rate limit (20 per 24 h). Service role only. |
 | `profiles` | Name and email | Written by triggers on `auth.users`; visible to people sharing a project. |
 | `group_projects`, `project_members`, `tasks` | Group work | Access by membership. Members are added only through `add_project_member`. `group_projects.course_label` copies the course code for display, because members cannot read the owner's courses. Only the owner can delete a task or the project. |
@@ -179,7 +179,8 @@ through `reschedule-session`.
 6. The client polls the document until it is terminal, then shows the summary
    and quiz. A `PROCESSING` row older than 5 minutes is shown as failed and can
    be retried.
-7. The student takes the quiz; the attempt is stored in `quiz_attempts`.
+7. The student takes the quiz; the attempt is stored in `quiz_attempts`, where the
+   database calculates the score.
 
 ```mermaid
 sequenceDiagram
