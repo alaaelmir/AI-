@@ -18,6 +18,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Text contrast reaches WCAG AA 4.5:1: coral, muted grey, green, teal and chip colours are darker, and a unit test guards the ratios. Lecture quiz answers now carry text markers ("Selected", "Correct answer", "Your answer, wrong") instead of colour alone (#55).
 
 ### Changed
+- CI runs on a self-hosted GitHub Actions runner instead of GitHub's machines. Runs wait while that machine is offline.
 - CI runs only the real checks (app typecheck, unit tests, SQL tests, docs reminder); the unused template Node 20 and Python steps are removed (#32).
 - Sidebar shows icons only and expands on hover to show section names; it floats over the page so nothing shifts.
 - Dashboard simplified: greeting, month calendar (hover or tap a day to see its exams, assignments, study sessions and group tasks) and a short "Next up" list. Course chips, activity ring and profile card removed.
