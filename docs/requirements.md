@@ -159,9 +159,12 @@ flow. They are listed here because the app has an Alerts tab for them.
 
 | ID | Requirement |
 | --- | --- |
-| FR-7.1 | A student can see their notifications (`DEADLINE`, `TASK_ASSIGNED`, `DOCUMENT_READY`) with an unread count, and mark them read. |
+| FR-7.1 | A student can see their notifications (`DEADLINE`, `TASK_ASSIGNED`, `DOCUMENT_READY`, `EXAM_SOON`, `MISSED_SESSION`, `BEHIND`) with an unread count, and mark them read. |
 | FR-7.2 | A student receives a `DOCUMENT_READY` notification when a document first becomes `READY`. |
 | FR-7.3 | The same event never notifies the same student twice. Clients cannot create notifications; only database triggers and the deadline scan can. |
+| FR-7.4 | A student is reminded once of an open exam 1 to 3 days away, and once of a study session that ended unfinished in the last 24 hours. |
+| FR-7.5 | A student with 3 or more unfinished study sessions in the last 7 days, or 2 or more overdue items, is told they are falling behind, at most once a week (UTC). |
+| FR-7.6 | A student can switch each notification type off; no notification of that type is then created. |
 
 ## 4. Use cases (key)
 
@@ -202,7 +205,7 @@ design; the flows as built are in ADR 0007 and ADR 0008.
 As built, persistence is Supabase Postgres, every table protected by row-level
 security. Tables: `courses`, `items` (`type` = `exam` or `assignment`),
 `study_sessions`, `documents`, `document_pages`, `quiz_attempts`, `document_jobs`, `profiles`,
-`group_projects`, `project_members`, `tasks`, `notifications`, `reward_settings`, `xp_events`. Lab 5's
+`group_projects`, `project_members`, `tasks`, `notifications`, `reward_settings`, `xp_events`, `notification_settings`. Lab 5's
 `StudyPlan` and `ProcessingJob` entities are not tables: a plan is the set of a
 student's sessions, and job state lives on `documents` and `document_jobs`.
 Lecture PDFs are in the private `lectures` Storage bucket under `<user_id>/`.
@@ -233,7 +236,7 @@ object is not used.
 | LLM API | Study plans, lecture summaries and quizzes | OpenAI-compatible HTTP API; Groq `openai/gpt-oss-120b`; set by `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` as Edge Function secrets |
 | Supabase Auth | Accounts and sessions | Email and password |
 | Supabase Storage | Lecture PDFs | Private `lectures` bucket, PDF only, 10 MB, per-user folder policies |
-| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0019` in `supabase/migrations/` |
+| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0020` in `supabase/migrations/` |
 | Supabase Edge Functions | LLM and privileged work | `generate-plan`, `process-document`, `reschedule-session` |
 | `pg_cron` | Deadline reminders | Scans every 15 minutes (migration `0007`; the extension must be enabled) |
 | Notifications | Reminders | In-app `notifications` rows; no email in v1; push planned after the MVP (#118) |
@@ -336,6 +339,7 @@ noted; **Not built** = no code.
 | FR-5.1 to FR-5.5 | Done | Dashboard: "Study today" list (`lib/today.ts`), next 7 days, overdue, today's sessions, week hours, progress, assigned group tasks. |
 | FR-8.1 to FR-8.3 | Done | "Your progress" card on the Dashboard, settings in Profile, `lib/rewards.ts`; migration 0019, `study_rewards.sql`. |
 | FR-7.1 to FR-7.3 | Done | Alerts tab; triggers on tasks and documents; dedupe key per event. |
+| FR-7.4 to FR-7.6 | Done | Migration 0020, run by the 15-minute deadline scan; switches in Profile; `reminders.sql`. |
 
 ### 12.1 Screens
 
