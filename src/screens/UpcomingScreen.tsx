@@ -4,6 +4,8 @@ import CourseChip from '../components/CourseChip';
 import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { ErrorNotice, Field, FoldingForm } from '../components/Form';
 import { daysLeft, formatDue, parseDueDate } from '../lib/dates';
+import { downloadTextFile } from '../lib/export-summary';
+import { buildCalendar, calendarEvents } from '../lib/ics';
 import { openUpcoming } from '../lib/upcoming';
 import { card, cardShadow, CHIP_TONES, chipTone, coral, courseMark, green, ink, muted, tap } from '../lib/design';
 import { supabase } from '../lib/supabase';
@@ -40,6 +42,7 @@ export default function UpcomingScreen() {
   const [error, setError] = useState<string | null>(null); // form: validation and save failures
   const [listError, setListError] = useState<string | null>(null); // list: load, done, delete, log hours
   const [formOpen, setFormOpen] = useState(false);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setListError(null);
@@ -55,6 +58,24 @@ export default function UpcomingScreen() {
   const loaded = useFirstLoad(load);
   const [saving, submitSave] = useSubmit();
   const [logging, submitLog] = useSubmit();
+  const [exporting, submitExport] = useSubmit();
+
+  // Sessions and tasks are not shown on this tab, so they are read when the file is asked for.
+  async function exportCalendar() {
+    setExportNotice(null);
+    if (typeof document === 'undefined') return setExportNotice('Open the app in a browser to download the calendar.');
+    const failed = 'Could not export your calendar. Check your connection and try again.';
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return setExportNotice(failed);
+    const [s, t] = await Promise.all([
+      supabase.from('study_sessions').select('id, exam_id, topic, starts_at, duration_minutes, done'),
+      supabase.from('tasks').select('id, description, due_at, status').eq('assignee_id', auth.user.id),
+    ]);
+    if (s.error || t.error) return setExportNotice(failed);
+    const events = calendarEvents(items, courses, s.data ?? [], t.data ?? []);
+    if (events.length === 0) return setExportNotice('There is nothing to export yet.');
+    downloadTextFile('study-companion.ics', buildCalendar(events), 'text/calendar;charset=utf-8');
+  }
 
   function reset() {
     setEditingId(null);
@@ -195,6 +216,11 @@ export default function UpcomingScreen() {
         {error && <Text style={styles.error}>{error}</Text>}
       </FoldingForm>
       {listError && <ErrorNotice message={listError} onRetry={load} />}
+      <Pressable accessibilityRole="button" style={[tap, exporting && styles.disabled]} disabled={exporting || !loaded}
+        onPress={() => submitExport(exportCalendar)}>
+        <Text style={styles.link}>{exporting ? 'Exporting…' : 'Export calendar (.ics)'}</Text>
+      </Pressable>
+      {exportNotice && <Text style={styles.meta}>{exportNotice}</Text>}
       <FlatList
         data={sorted}
         scrollEventThrottle={100}
