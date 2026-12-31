@@ -5,6 +5,7 @@ import { CalendarEntry, dayKey, groupByDay, monthGrid, shiftMonth } from '../lib
 import { buildDashboard } from '../lib/dashboard';
 import { accent, card, cardShadow, CHIP_TONES, coral, cream, firstName, green, greetingFor, ink, line, muted, tap, teal } from '../lib/design';
 import { daysLeft } from '../lib/dates';
+import { studyToday, TodayEntry } from '../lib/today';
 import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course, ITEM_COLUMNS, Item, StudySession, TASK_COLUMNS, Task } from '../lib/types';
 
@@ -102,6 +103,11 @@ export default function DashboardScreen({ name, email, onOpen }: {
   const monthTitle = new Date(view.year, view.month, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   const todayKey = dayKey(today);
   const studyHours = Math.round(dash.weekSessionHours * 10) / 10;
+  const focus = studyToday(items, sessions, today);
+  // Course code for items; exam title and start time for sessions.
+  const contextOf = (e: TodayEntry) => e.kind === 'session'
+    ? `${new Date(e.startsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${items.find((i) => i.id === e.examId)?.title ?? 'Exam'}`
+    : courses.find((c) => c.id === e.courseId)?.code ?? '';
   const totalItems = dash.doneCount + dash.openCount;
   const progressPct = totalItems === 0 ? 0 : Math.round((dash.doneCount / totalItems) * 100);
 
@@ -110,6 +116,20 @@ export default function DashboardScreen({ name, email, onOpen }: {
       <View>
         <Text accessibilityRole="header" style={styles.greeting}>{greetingFor(today)}, {firstName(name, email)}</Text>
         <Text style={styles.meta}>{today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
+      </View>
+
+      <View style={styles.panel}>
+        <Text accessibilityRole="header" style={styles.section}>Study today</Text>
+        {focus.length === 0 && <Text style={styles.meta}>Nothing to do today. No sessions, overdue work or deadlines in the next two weeks.</Text>}
+        {focus.map((e) => (
+          <Pressable key={e.id} accessibilityRole="button" onPress={() => onOpen(KIND[e.kind].dest)} style={[styles.entry, tap]}>
+            <View style={[styles.bar, { backgroundColor: KIND[e.kind].color }]} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.focusTitle} numberOfLines={1}>{e.title}</Text>
+              <Text style={styles.small}>{e.reason}{contextOf(e) ? ` · ${contextOf(e)}` : ''}</Text>
+            </View>
+          </Pressable>
+        ))}
       </View>
 
       <View style={styles.statRow}>
@@ -316,6 +336,7 @@ const styles = StyleSheet.create({
   entry: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 6 },
   bar: { width: 4, alignSelf: 'stretch', borderRadius: 2 },
   entryTitle: { flex: 1, fontWeight: '700', color: ink },
+  focusTitle: { fontWeight: '700', color: ink },
   done: { textDecorationLine: 'line-through', color: muted },
   nextRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: line },
   link: { color: coral, fontWeight: '700' },
