@@ -3,6 +3,8 @@
 // LLM for a summary + 5-question quiz, validates it, and ends the document READY or FAILED
 // (FR-3.3 .. FR-3.8, NFR-8). The LLM runs after the response, never inside the request path.
 // Results are written with the service role: clients cannot update documents (see 0003).
+// The text of each page is stored too (ADR 0009). For a READY lecture that has none, a call
+// only extracts and stores it: no LLM call, no daily-limit slot, no change to the document.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { extractText, getDocumentProxy } from 'npm:unpdf@1.9.1';
 import {
@@ -17,6 +19,7 @@ import {
   type DocumentResult,
   stripLectureTags,
 } from '../_shared/validate-doc.ts';
+import { pageRows } from '../_shared/pages.ts';
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 
@@ -58,6 +61,17 @@ Deno.serve(async (req) => {
   if (docErr) return json({ error: 'DbError' }, 500);
   if (!doc) return json({ error: 'NotFound' }, 404);
 
+  if (doc.status === 'READY') {
+    const { count, error } = await db
+      .from('document_pages')
+      .select('page_number', { count: 'exact', head: true })
+      .eq('document_id', doc.id);
+    if (error) return json({ error: 'DbError' }, 500);
+    if (count) return json({ document_id: doc.id });
+    EdgeRuntime.waitUntil(fillPages(adminClient(), doc.id, doc.storage_path));
+    return json({ document_id: doc.id }, 202);
+  }
+
   const now = new Date();
   if (!canProcess(doc.status as Status, doc.claimed_at, now)) return json({ error: 'AlreadyProcessing' }, 409);
 
@@ -66,7 +80,7 @@ Deno.serve(async (req) => {
   const model = Deno.env.get('LLM_MODEL');
   if (!baseUrl || !apiKey || !model) return json({ error: 'LlmNotConfigured' }, 500);
 
-  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const admin = adminClient();
 
   // FR-3.12: 20 runs per rolling 24 h, counted from document_jobs (it outlives deleted documents).
   // Record this run first, then count: parallel requests all see each other's rows, so the limit
@@ -107,24 +121,9 @@ Deno.serve(async (req) => {
     const fail = (reason: string) => finish({ status: 'FAILED', fail_reason: reason });
 
     try {
-      const file = await admin.storage.from('lectures').download(doc.storage_path);
-      if (file.error || !file.data) return await fail('The uploaded file could not be found.');
-      if (file.data.size > MAX_BYTES) return await fail('The PDF is larger than 10 MB.');
-      const bytes = new Uint8Array(await file.data.arrayBuffer());
-      // The client claims a type; check the file itself.
-      if (new TextDecoder().decode(bytes.slice(0, 5)) !== '%PDF-') return await fail('The file is not a PDF.');
-
-      let pageCount = 0;
-      let text = '';
-      try {
-        const pdf = await getDocumentProxy(bytes);
-        pageCount = pdf.numPages;
-        if (pageCount > MAX_PAGES) return await fail(`The PDF has more than ${MAX_PAGES} pages.`);
-        text = (await extractText(pdf, { mergePages: true })).text;
-      } catch {
-        return await fail('The PDF could not be read.');
-      }
-      text = text.replace(/\s+/g, ' ').trim();
+      const read = await readPages(admin, doc.storage_path);
+      if ('error' in read) return await fail(read.error);
+      const text = read.pages.join(' ').replace(/\s+/g, ' ').trim();
       if (text.length < MIN_TEXT_CHARS) {
         return await fail('No readable text found. Scanned PDFs are not supported.');
       }
@@ -132,10 +131,14 @@ Deno.serve(async (req) => {
       const result = await askLlm(text.slice(0, MAX_PROMPT_CHARS), baseUrl, apiKey, model);
       if (!result) return await fail('The AI could not produce a valid summary and quiz. Try again.');
 
+      // Before READY, so a READY lecture normally has its pages. A failure here does not fail
+      // the lecture: the next time it is opened, the pages are filled in.
+      await savePages(admin, doc.id, read.pages);
+
       await finish({
         status: 'READY',
         fail_reason: null,
-        page_count: pageCount,
+        page_count: read.pages.length,
         summary: result.summary,
         quiz: result.quiz,
       });
@@ -149,6 +152,46 @@ Deno.serve(async (req) => {
   EdgeRuntime.waitUntil(run());
   return json({ document_id: doc.id }, 202);
 });
+
+const adminClient = () => createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+type Admin = ReturnType<typeof adminClient>;
+
+// Downloads the PDF, checks it, and returns the text of each page. The limits are re-checked
+// every time: the owner can replace the stored file.
+async function readPages(admin: Admin, path: string): Promise<{ pages: string[] } | { error: string }> {
+  const file = await admin.storage.from('lectures').download(path);
+  if (file.error || !file.data) return { error: 'The uploaded file could not be found.' };
+  if (file.data.size > MAX_BYTES) return { error: 'The PDF is larger than 10 MB.' };
+  const bytes = new Uint8Array(await file.data.arrayBuffer());
+  // The client claims a type; check the file itself.
+  if (new TextDecoder().decode(bytes.slice(0, 5)) !== '%PDF-') return { error: 'The file is not a PDF.' };
+  try {
+    const pdf = await getDocumentProxy(bytes);
+    if (pdf.numPages > MAX_PAGES) return { error: `The PDF has more than ${MAX_PAGES} pages.` };
+    return { pages: (await extractText(pdf, { mergePages: false })).text };
+  } catch {
+    return { error: 'The PDF could not be read.' };
+  }
+}
+
+// Duplicates are ignored, so two runs at once are harmless. Never log page text.
+async function savePages(admin: Admin, documentId: string, pages: string[]): Promise<void> {
+  const { error } = await admin
+    .from('document_pages')
+    .upsert(pageRows(documentId, pages), { onConflict: 'document_id,page_number', ignoreDuplicates: true });
+  if (error) console.error('saving pages failed', documentId, error.code);
+}
+
+// Backfill for a lecture processed before pages were stored.
+async function fillPages(admin: Admin, documentId: string, path: string): Promise<void> {
+  try {
+    const read = await readPages(admin, path);
+    if ('error' in read) console.error('page backfill failed', documentId, read.error);
+    else await savePages(admin, documentId, read.pages);
+  } catch (e) {
+    console.error('page backfill failed', documentId, (e as Error)?.name);
+  }
+}
 
 // FR-3.7: retry timeouts, API errors and invalid output with back-off, then give up.
 async function askLlm(text: string, baseUrl: string, apiKey: string, model: string): Promise<DocumentResult | null> {

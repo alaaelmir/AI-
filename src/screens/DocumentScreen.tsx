@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { card, cardShadow, coral, green, ink, muted, tap } from '../lib/design';
 import { downloadTextFile, summaryExport, type SummaryKind } from '../lib/export-summary';
@@ -13,6 +13,20 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [choosingFormat, setChoosingFormat] = useState(false);
+
+  // Lectures processed before page text was stored get it filled in quietly (ADR 0009).
+  // Nothing on this screen depends on it, so a failure is retried on the next visit.
+  useEffect(() => {
+    void (async () => {
+      const { count, error } = await supabase
+        .from('document_pages')
+        .select('page_number', { count: 'exact', head: true })
+        .eq('document_id', doc.id);
+      if (!error && count === 0) {
+        await supabase.functions.invoke('process-document', { body: { document_id: doc.id } });
+      }
+    })();
+  }, [doc.id]);
 
   const score = scoreQuiz(quiz, answers);
   const allAnswered = answers.every((a) => a !== null);
