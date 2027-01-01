@@ -1,11 +1,13 @@
 // POST { exam_ids: string[], weekly_hours: number, rebalance?: boolean }
-// Reads the caller's exams (RLS-scoped via their JWT), asks the LLM for sessions,
+// Reads the caller's exams (RLS-scoped via their JWT), plans with the LLM or with rules (#53),
 // validates the output, then replaces the caller's unfinished sessions for those exams.
 // With rebalance, the same unfinished work is redistributed over the time left (FR-2.7).
 // Each student gets 20 runs per rolling 24 h (NFR-12); over that it answers RateLimited 429.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { parseModelPlan } from '../_shared/plan-json.ts';
-import { MAX_PLAN_RUNS_PER_DAY, MIN_OWED_RATIO, validatePlan, type Exam } from '../_shared/validate.ts';
+import { llmPlan } from '../_shared/llm-plan.ts';
+import { rulePlan } from '../_shared/rule-plan.ts';
+import { strategyName } from '../_shared/strategy.ts';
+import { MAX_PLAN_RUNS_PER_DAY } from '../_shared/validate.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -14,8 +16,6 @@ const cors = {
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
-
-const ATTEMPTS = 2;
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
@@ -72,20 +72,22 @@ Deno.serve(async (req) => {
   const replaced = (all ?? []).filter((s) => chosen.has(s.exam_id) && !s.done);
   const kept = (all ?? []).filter((s) => !(chosen.has(s.exam_id) && !s.done));
   if (rebalance && replaced.length === 0) return json({ error: 'NothingToRebalance' }, 422);
-  const owedMinutes = rebalance ? replaced.reduce((n, s) => n + s.duration_minutes, 0) : undefined;
 
-  // Weekly classes and other busy times (RLS: the caller's own). Labels are never sent to the model.
+  // Weekly classes and other busy times (RLS: the caller's own). Labels are not read.
   const { data: busy, error: busyErr } = await db.from('busy_times').select('weekday, start_minute, end_minute');
   if (busyErr) return json({ error: 'DbError' }, 500);
-  const clock = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
-  const busyText = (busy ?? [])
-    .map((b) => `${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][b.weekday]} ${clock(b.start_minute)}-${clock(b.end_minute)}`)
-    .join(', ');
 
-  const baseUrl = Deno.env.get('LLM_BASE_URL');
-  const apiKey = Deno.env.get('LLM_API_KEY');
-  const model = Deno.env.get('LLM_MODEL');
-  if (!baseUrl || !apiKey || !model) return json({ error: 'LlmNotConfigured' }, 500);
+  // #53, ADR 0015: PLAN_STRATEGY picks the planner. Rules need no LLM settings.
+  const strategy = strategyName(Deno.env.get('PLAN_STRATEGY'));
+  if (!strategy) return json({ error: 'BadPlanStrategy' }, 500);
+  let plan = rulePlan;
+  if (strategy === 'llm') {
+    const baseUrl = Deno.env.get('LLM_BASE_URL');
+    const apiKey = Deno.env.get('LLM_API_KEY');
+    const model = Deno.env.get('LLM_MODEL');
+    if (!baseUrl || !apiKey || !model) return json({ error: 'LlmNotConfigured' }, 500);
+    plan = llmPlan({ baseUrl, apiKey, model });
+  }
 
   // NFR-12: 20 runs per rolling 24 h. claim_plan_run records this run first, then counts, and
   // refuses (rolling the row back) over the limit. It sits after every cheap check so bad
@@ -96,90 +98,17 @@ Deno.serve(async (req) => {
     return limitErr.message.includes('RateLimited') ? json({ error: 'RateLimited' }, 429) : json({ error: 'DbError' }, 500);
   }
 
-  // getTimezoneOffset sign: UTC+1 is -60. Show the model "UTC+01:00".
-  const sign = tz <= 0 ? '+' : '-';
-  const abs = Math.abs(tz);
-  const utcLabel = `UTC${sign}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`;
-  const prompt = [
-    `Today is ${now.toISOString()}. The student's timezone is ${utcLabel}.`,
-    `Weekly limit: at most ${weeklyHours} hours per calendar week (Mon-Sun, student-local). Daily limit: at most ${maxDayMinutes / 60} hours per day.`,
-    `Only schedule sessions that start at or after ${dayStart}:00 and end by ${dayEnd}:00 student-local time. Never schedule at night.`,
-    ...(busyText
-      ? [`Busy every week, student-local time: ${busyText}. No session may overlap these. They do not count toward the limits.`]
-      : []),
-    'Create dated study sessions for these exams. Every session must END before its exam time. Use only future times. Output starts_at in UTC.',
-    `Already booked (do not overlap, and count toward the limits): ${JSON.stringify(
-      kept.filter((s) => Date.parse(s.starts_at) > now.getTime()).slice(0, 60)
-        .map((s) => ({ starts_at: s.starts_at, duration_minutes: s.duration_minutes })),
-    )}`,
-    ...(rebalance
-      ? [
-          'REBALANCE: the student fell behind. Reschedule exactly this unfinished work (some sessions may be in the past):',
-          JSON.stringify(replaced.map((s) => ({ exam_id: s.exam_id, topic: s.topic, duration_minutes: s.duration_minutes }))),
-          `Cover every one of those topics; you may split or merge sessions. Total session time must be between ${Math.ceil(owedMinutes! * MIN_OWED_RATIO)} and ${owedMinutes} minutes. Do not add new topics.`,
-          `Topics already finished (do not repeat): ${JSON.stringify([...new Set((all ?? []).filter((s) => chosen.has(s.exam_id) && s.done).map((s) => s.topic))].slice(0, 40))}`,
-        ]
-      : []),
-    ...(rebalance
-      ? []
-      : [
-          topics
-            ? `Topics to cover (spread them across sessions, one specific topic per session): ${topics}`
-            : 'Give each session a specific, descriptive topic (not just the exam title).',
-        ]),
-    'Exams (JSON): ' + JSON.stringify(exams.map((e) => ({ exam_id: e.id, title: e.title, due_at: e.due_at }))),
-    'Reply with JSON only: {"sessions":[{"exam_id":string,"topic":string,"starts_at":ISO-8601 UTC,"duration_minutes":integer 5-480}]}',
-  ].join('\n');
-
-  let sessions = null;
-  let reason = 'response was not JSON';
-  for (let attempt = 0; attempt < ATTEMPTS && !sessions; attempt++) {
-    const attemptPrompt = attempt === 0
-      ? prompt
-      : `${prompt}\nYour previous answer was rejected: ${reason}. Return a corrected JSON object.`;
-    try {
-      const res = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model,
-          temperature: 0.2,
-          max_completion_tokens: 4096,
-          // This model spends tokens on reasoning. Keep that short so the JSON fits.
-          reasoning_effort: 'low',
-          include_reasoning: false,
-          response_format: { type: 'json_object' },
-          messages: [
-            { role: 'user', content: `You are a study planner. Output valid JSON only.\n${attemptPrompt}` },
-          ],
-        }),
-        signal: AbortSignal.timeout(45_000),
-      });
-      if (!res.ok) {
-        reason = `the AI service returned ${res.status}`;
-        continue;
-      }
-      const content = (await res.json())?.choices?.[0]?.message?.content;
-      const parsed = parseModelPlan(content);
-      if (!parsed) {
-        reason = 'response was not JSON';
-        continue;
-      }
-      const result = validatePlan(
-        parsed,
-        exams as Exam[],
-        { weeklyHours, tzOffsetMinutes: tz, dayStartHour: dayStart, dayEndHour: dayEnd, maxDayMinutes, busy: busy ?? [] },
-        new Date(),
-        kept,
-        owedMinutes,
-      );
-      if (result.ok) sessions = result.sessions;
-      else reason = result.error;
-    } catch {
-      reason = 'the AI service did not respond';
-    }
-  }
-  if (!sessions) return json({ error: 'PlanGenerationFailed', reason }, 502);
+  const result = await plan({
+    exams,
+    rules: { weeklyHours, tzOffsetMinutes: tz, dayStartHour: dayStart, dayEndHour: dayEnd, maxDayMinutes, busy: busy ?? [] },
+    now,
+    kept,
+    owed: rebalance ? replaced : null,
+    finishedTopics: [...new Set((all ?? []).filter((s) => chosen.has(s.exam_id) && s.done).map((s) => s.topic))],
+    topics,
+  });
+  if (!result.ok) return json({ error: 'PlanGenerationFailed', reason: result.error }, 502);
+  const { sessions } = result;
 
   // Replace only unfinished sessions; finished ones stay as history. One transaction: it either
   // swaps the plan or changes nothing, and refuses ('PlanChanged') if the unfinished sessions are

@@ -76,12 +76,13 @@ to one of the owner's courses.
 | FR-1.6 | A student can list upcoming `OPEN` items across their courses, sorted by due date. |
 | FR-1.7 | The system creates an in-app notification when an open item is due within the next 24 hours (Should). |
 | FR-1.8 | A student can download unfinished study sessions, open deadlines and their open group tasks as a calendar file (`.ics`) (Could). |
+| FR-1.9 | Each open exam shows a readiness score: 60% finished study minutes out of those planned for the exam, plus 40% the mean latest quiz score over the course's ready lectures (a quiz not taken counts as 0). With fewer than 3 planned sessions or no quiz taken in the course, it says there is not enough data and what is missing. Lectures belong to a course, so exams of one course share the quiz part. (Could) |
 
 ### FR-2 Study plan generation (Must) — MVP
 
 Study plans are proposed by an LLM and accepted only if deterministic rules pass
-(ADR 0007). Lab 5 specified an algorithmic `SchedulingStrategy` (ADR 0004); it
-is not built and remains the intended later replacement (FR-2.8).
+(ADR 0007). Lab 5 specified an algorithmic `SchedulingStrategy` (ADR 0004); a
+rule-based strategy can now be chosen instead of the LLM (FR-2.8, ADR 0015).
 
 | ID | Requirement |
 | --- | --- |
@@ -92,7 +93,7 @@ is not built and remains the intended later replacement (FR-2.8).
 | FR-2.5 | A student can view the plan by day. |
 | FR-2.6 | A student can mark a session done, or move an unfinished session to a new time. The move is checked on the server: in the future, ends before the exam, inside the daily window, no overlap with other sessions, at most 3 hours of study that day and, when the client sends its weekly hours (the Plan screen does), no more than those hours that week. |
 | FR-2.7 | A student can trigger a rebalance: the selected exams' unfinished sessions are regenerated over the time left. With nothing unfinished the system returns `NothingToRebalance`. (Should) |
-| FR-2.8 | Scheduling strategy is replaceable without changing the client or API (Could; not built, see §11). |
+| FR-2.8 | Scheduling strategy is replaceable without changing the client or API (Could): the LLM (default) or rules, chosen by the `PLAN_STRATEGY` secret (ADR 0015). |
 | FR-2.9 | Plans are generated server-side by the `generate-plan` Edge Function through an OpenAI-compatible LLM API (Groq, `openai/gpt-oss-120b`). The client never calls the LLM and the LLM key is never in the app. |
 | FR-2.10 | The whole plan is rejected, never repaired, if the LLM output is not valid JSON or if any session: is not for a selected upcoming exam, has an empty topic, lasts under 5 or over 480 minutes, starts in the past, ends after its exam, falls outside the daily window, or overlaps another session; or if the plan has more than 60 sessions, more than 3 hours on one day, or more than the weekly hours in one calendar week (Monday to Sunday). Logic: `supabase/functions/_shared/validate.ts`. |
 | FR-2.11 | The function makes up to 2 attempts. If none passes it returns `PlanGenerationFailed` and changes nothing. A passing plan replaces the student's unfinished sessions for those exams in one database transaction (`replace_study_sessions`); completed sessions are kept as history. If the unfinished sessions changed meanwhile (for example a parallel request) it returns `PlanChanged` and writes nothing. |
@@ -123,6 +124,7 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | FR-3.15 | A student studies due cards and marks each known or not. A missed card is due again at once; each correct answer in a row waits 1, 3, 7, 14, then 30 days. |
 | FR-3.16 | After submitting a quiz, a student can ask why the correct answer of a wrongly answered question is correct. The explanation is cached per question; making a new one counts against the FR-3.12 limit. |
 | FR-3.17 | A student can ask questions about a `READY` lecture. Only matching pages are sent to the model, an answer cites those pages or says the lecture does not cover the question, and each student has **10** questions per rolling 24 hours. The conversation is not stored. |
+| FR-3.18 | The summary and quiz are written with background from the same course: its name, its syllabus, and the titles and summaries of earlier `READY` lectures, newest first. The background is size-capped inside the text limit (NFR-12), and the summary and quiz stay about the new lecture. (Could) |
 
 ### FR-9 Offline reading (Could), added after the MVP
 
@@ -133,6 +135,15 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | FR-9.3 | Logging out, or signing in to another account, deletes the saved copies. |
 | FR-9.4 | Web: after one online visit the app opens without a connection (service worker). Only the app's own files are cached there, never data from Supabase. Private windows and cleared browser data lose the copies. |
 
+### FR-10 Focus and study rooms (Could), added after the MVP
+
+| ID | Requirement |
+| --- | --- |
+| FR-10.1 | A student runs a focus timer with a chosen focus length, break length, number of rounds and an optional objective. Time is computed from the clock, so a background tab or a closed screen does not change it. |
+| FR-10.2 | Finished or stopped sessions of at least one minute are saved, visible only to their owner, with totals for today and this week. |
+| FR-10.3 | A student creates a study room and invites classmates by email. Only members see it. Members share goals they can add and tick. |
+| FR-10.4 | Any member starts, pauses or stops one timer for the room; every member sees the same time. |
+
 ### FR-4 Group projects (Should) — MVP
 
 | ID | Requirement |
@@ -142,6 +153,9 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | FR-4.3 | Members can create tasks (description, due date) and assign each to at most one member. |
 | FR-4.4 | The assignee or owner can update task status (`TODO`, `IN_PROGRESS`, `DONE`). |
 | FR-4.5 | The system computes project progress as `DONE` tasks / total tasks (0% if none). |
+| FR-4.6 | The owner can reassign a task that is not done to another member or to nobody. |
+| FR-4.7 | Each member's done, open and overdue task counts are shown, and overdue tasks are marked. |
+| FR-4.8 | The owner can get suggested tasks and due dates, and edits and confirms them before anything is saved. A suggestion counts against the FR-3.12 limit. |
 | FR-4.6 | An assignee receives an in-app notification when another member assigns a task to them. |
 | FR-4.7 | The owner can delete a task or the whole project; deleting a project removes its members and tasks. |
 
@@ -154,6 +168,7 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | FR-5.3 | It shows today's study sessions and group tasks assigned to the student. |
 | FR-5.4 | It highlights overdue `OPEN` items. |
 | FR-5.5 | A "Study today" list shows at most five entries with the reason for each: today's unfinished study sessions, then overdue items (two, or more if places are left over), then the most urgent exams and assignments due within 14 days (by due date, weight and remaining hours). Rules only, no LLM. |
+| FR-5.6 | A student can ask what to study. The answer uses only their open deadlines, sessions and latest quiz scores, names what it relied on, changes nothing and is limited to 10 questions per rolling 24 hours. |
 
 ### FR-8 Study rewards (Could), added after the MVP
 
@@ -205,7 +220,7 @@ design; the flows as built are in ADR 0007 and ADR 0008.
 | NFR-4 | Security | All traffic over HTTPS in deployed environments; passwords hashed by Supabase Auth; sessions use short-lived tokens (FR-6.3). |
 | NFR-5 | Security | All inputs validated; per-user authorization on every table (row-level security) and every Edge Function. |
 | NFR-6 | Security | Secrets live in environment variables or Edge Function secrets, never in the repo. The app holds only the Supabase URL and anon key. |
-| NFR-7 | Privacy | Lecture content and student-typed exam data are sent only to the configured LLM provider, are not logged in full, and lecture content is deleted when the student deletes the document. Review the chosen provider's retention terms before first production use. |
+| NFR-7 | Privacy | Lecture content and student-typed exam and course data are sent only to the configured LLM provider, are not logged in full, and lecture content is deleted when the student deletes the document. Review the chosen provider's retention terms before first production use. |
 | NFR-8 | Reliability | Failed jobs never leave a document stuck in `PROCESSING`; each run ends `READY` or `FAILED`. A run killed by the platform time limit is shown as failed after 5 minutes and can be retried. |
 | NFR-9 | Portability | LLM provider swappable by changing `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. |
 | NFR-10 | Usability | Core flows (add item, generate plan, upload PDF) usable on desktop and phone browsers; WCAG 2.1 AA as a target (Could). |
@@ -249,7 +264,7 @@ object is not used.
 | LLM API | Study plans, lecture summaries and quizzes | OpenAI-compatible HTTP API; Groq `openai/gpt-oss-120b`; set by `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` as Edge Function secrets |
 | Supabase Auth | Accounts and sessions | Email and password |
 | Supabase Storage | Lecture PDFs | Private `lectures` bucket, PDF only, 10 MB, per-user folder policies |
-| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0021` in `supabase/migrations/` |
+| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0026` in `supabase/migrations/` |
 | Supabase Edge Functions | LLM and privileged work | `generate-plan`, `process-document`, `reschedule-session` |
 | `pg_cron` | Deadline reminders | Scans every 15 minutes (migration `0007`; the extension must be enabled) |
 | Notifications | Reminders | In-app `notifications` rows; no email in v1; push planned after the MVP (#118) |
@@ -296,7 +311,7 @@ There is no Express API, Node worker, job queue, local-disk storage or Redis.
 
 ## 11. MVP vs later
 
-1. **MVP (built):** everything in §3 except FR-2.8 and the gaps in §12. Summary export (FR-3.10, Could) is built.
+1. **MVP (built):** everything in §3 except the gaps in §12. Summary export (FR-3.10, Could) is built.
 2. **Next:** a test script for the screens. (The deployment is done: CI/CD to Supabase and GitHub Pages, see `docs/setup.md`.)
 3. **Could / later:** WCAG 2.1 AA, email, push (#118), OCR,
    the algorithmic scheduling strategy (earliest-deadline-first, balanced load,
@@ -331,13 +346,14 @@ noted; **Not built** = no code.
 | FR-1.6 | Done | Upcoming tab lists open items only, soonest due date first. Done items stay on the course page. Archived courses stay hidden. |
 | FR-1.7 | Done | `create_deadline_notifications()` runs every 15 minutes via `pg_cron` (needs the extension enabled); skips archived courses. |
 | FR-1.8 | Done | "Export calendar" on the Upcoming tab, web only. Sessions are timed (UTC), deadlines are all-day. One-time copy, not a subscription. Logic: `src/lib/ics.ts`. |
+| FR-1.9 | Done | Shown on the Upcoming tab. Formula: `src/lib/readiness.ts`, tested in `readiness.test.ts`. |
 | FR-2.1 | Done | As specified (hours, window, topics, time-zone offset). |
 | FR-2.2, FR-2.3 | Done | `NoUpcomingExams` returns 422 and creates nothing. |
 | FR-2.4 | Done | Enforced by the validator. |
 | FR-2.5 | Done | Sessions grouped by local calendar day. |
 | FR-2.6 | Done | Mark done; reschedule through `reschedule-session` (clients cannot update `starts_at`, migration `0004`). |
 | FR-2.7 | Done | "Rebalance remaining sessions" calls `generate-plan` with `rebalance`. |
-| FR-2.8 | Not built | No strategy interface; logic is in the Edge Function and validator. |
+| FR-2.8 | Done | `SchedulingStrategy` in `_shared/strategy.ts` with `llm-plan.ts` and `rule-plan.ts` (ADR 0015). |
 | FR-2.9 to FR-2.11 | Done | As specified; `validate.test.ts` and `reschedule.test.ts` cover the rules. |
 | FR-2.12 | Done | `plan_jobs` and `claim_plan_run` (migration 0010); `RateLimited` over 20 in 24 hours; 12 SQL assertions in `plan_jobs.sql`. |
 | FR-2.13 | Done | "Busy times" on the Plan screen; `_shared/busy.ts`; migration 0021, `busy_times_rls.sql`. Times use the offset the device has when the plan is made, so a clock change can shift them by an hour. |
@@ -349,9 +365,13 @@ noted; **Not built** = no code.
 | FR-3.14 to FR-3.15 | Done | `generate-flashcards`, flashcards on the lecture screen, `lib/flashcards.ts` (ADR 0010). |
 | FR-3.16 | Done | `explain-answer`, button under a wrong quiz answer (ADR 0011). |
 | FR-3.17 | Done | `ask-lecture`, Study Buddy on the lecture screen (ADR 0012). |
+| FR-3.18 | Done | `_shared/course-context.ts`, used by `process-document`. Lectures processed before keep their summary and quiz. |
 | FR-4.1 to FR-4.7 | Done | Groups and Project screens (owner can delete tasks and the project); membership RLS with 28 SQL assertions; assignment notifies the assignee. |
 | FR-5.1 to FR-5.5 | Done | Dashboard: "Study today" list (`lib/today.ts`), next 7 days, overdue, today's sessions, week hours, progress, assigned group tasks. |
+| FR-5.6 | Done | `ask-copilot`, card on the dashboard (ADR 0018). |
 | FR-8.1 to FR-8.3 | Done | "Your progress" card on the Dashboard, settings in Profile, `lib/rewards.ts`; migration 0019, `study_rewards.sql`. |
+| FR-10.1, FR-10.2 | Done | Focus timer on the Plan screen, `lib/focus.ts`, `focus_logs`. |
+| FR-10.3, FR-10.4 | Done | Study rooms under Groups, `StudyRooms.tsx`, migration 0026 (ADR 0019). |
 | FR-9.1 to FR-9.4 | Done (web) | `lib/offline-cache.ts`, Offline screen, `public/sw.js`. Offline is detected in the browser only; a native build shows saved lectures only when loading the session fails. |
 | FR-7.1 to FR-7.3 | Done | Alerts tab; triggers on tasks and documents; dedupe key per event. |
 | FR-7.4 to FR-7.6 | Done | Migration 0020, run by the 15-minute deadline scan; switches in Profile; `reminders.sql`. |

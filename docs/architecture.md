@@ -55,12 +55,15 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | Expo client (`src/`) | Screens (Home, Courses, Upcoming, Plan, Lectures (tab id `documents`), Groups, Alerts, Profile, Dashboard), forms, PDF picker, quiz, polling. Reads and writes simple data through `supabase-js`. Pure helpers in `src/lib/` (dashboard, reschedule preview, quiz scoring). Never calls the LLM. |
 | Supabase Auth | Registration, login, sessions, password hashing. No auth code in the app. |
 | Postgres + RLS | Persistence and authorization: one owner per row, membership checks for group projects. Security-definer functions for membership, `add_project_member`, notifications. |
-| `generate-plan` | Checks the caller, reads their upcoming exams and sessions, asks the LLM for sessions, validates with `_shared/validate.ts`, then swaps the plan in one transaction (`replace_study_sessions`). Also handles rebalance. |
+| `generate-plan` | Checks the caller, reads their upcoming exams and sessions, asks the planner for sessions (the LLM, or rules if `PLAN_STRATEGY=rules`, ADR 0015), validates with `_shared/validate.ts`, then swaps the plan in one transaction (`replace_study_sessions`). Also handles rebalance. |
 | `reschedule-session` | Validates a session move (future, before the exam, daily window, no overlap, day and week caps) and writes it with the service role, because clients cannot update `starts_at`. |
-| `process-document` | Checks ownership, rate limit and claim, answers `202`, then in the background: download, `%PDF-` / size / page checks, text extraction, LLM summary + quiz with up to 3 attempts, validation with `_shared/validate-doc.ts`, ends `READY` or `FAILED`. |
+| `process-document` | Checks ownership, rate limit and claim, answers `202`, then in the background: download, `%PDF-` / size / page checks, text extraction, LLM summary + quiz (with capped course background) with up to 3 attempts, validation with `_shared/validate-doc.ts`, ends `READY` or `FAILED`. |
 | `generate-flashcards` | Checks ownership and the daily lecture limit, makes cards from the stored page text, validates them with `_shared/validate-cards.ts`, saves them (ADR 0010). |
 | `explain-answer` | Checks ownership, returns the cached explanation of a quiz question or makes one within the daily lecture limit, validates it with `_shared/validate-explanation.ts` (ADR 0011). |
 | `ask-lecture` | Checks ownership, picks the pages matching the question (`_shared/pick-pages.ts`), applies the daily question limit, validates the cited pages with `_shared/validate-chat.ts`. Stores no text (ADR 0012). |
+| `ask-copilot` | Reads the caller's open work and quiz scores with their JWT, applies the daily limit, validates the cited keys (`_shared/copilot.ts`). Read-only, stores no text (ADR 0018). |
+| `suggest-tasks` | Owner only: drafts a task split within the daily limit, validates it with `_shared/validate-tasks.ts`, saves nothing (ADR 0014). |
+| `translate-text` | Checks ownership, returns a saved translation or translates the stored summary or explanation within the daily lecture limit, validates with `_shared/validate-translation.ts` (ADR 0016). |
 | Storage | Private `lectures` bucket, PDF only, 10 MB, objects under `<user_id>/`. |
 | Notifications | `notifications` rows created only by triggers and `create_deadline_notifications()` (`pg_cron`). The app polls and lets the student mark them read. |
 | Dashboard | Computed in the client from the student's own rows (`src/lib/dashboard.ts`); no server module. |
@@ -70,7 +73,9 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | Path | Contents |
 | --- | --- |
 | `src/` | Expo app: `App.tsx`, `screens/`, `components/`, `lib/` |
-| `supabase/migrations/` | `0001` to `0021`: schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations, syllabus, chat limit, study rewards, reminders, busy times |
+| `supabase/migrations/` | `0001` to `0025`: schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations, syllabus, chat limit, study rewards, reminders, busy times |
+| `supabase/migrations/` | `0001` to `0024`: schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations, syllabus, chat limit, study rewards, copilot limit, reminders, busy times |
+| `supabase/migrations/` | `0001` to `0026`: schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations, syllabus, chat limit, study rewards, reminders, busy times, translations, task reassignment, focus timer, study rooms |
 | `supabase/functions/` | `generate-plan`, `reschedule-session`, `process-document`, and `_shared/` validators with tests |
 | `supabase/tests/` | SQL tests run on PGlite by `npm test` |
 
@@ -89,8 +94,12 @@ defaulting to `auth.uid()`.
 | `flashcards`, `flashcard_reviews` | Cards of a lecture and the answers to them | Owner reads, rewords and deletes cards and adds reviews; only `generate-flashcards` creates cards. |
 | `quiz_explanations` | Why a quiz answer is correct | Cached per question. Owner reads; only `explain-answer` writes. |
 | `chat_messages` | One row per chat question sent to the model | Limit of 10 per 24 h. No text. Service role only. |
+| `copilot_questions` | One row per copilot question sent to the model | Limit of 10 per 24 h. No text. Service role only. |
+| `translations` | French or Arabic summary and explanations | Cached per lecture, text and language. Owner reads; only `translate-text` writes. |
 | `reward_settings`, `xp_events` | Reward on/off and weekly goal; points earned | Owner reads both and edits settings. Only triggers write points, once per event. |
 | `busy_times` | Weekly times with no study | Owner adds and deletes. Read by `generate-plan` and `reschedule-session`; labels are not sent to the LLM. |
+| `focus_logs` | Saved focus sessions | Owner reads, adds and deletes; no updates. The running timer is kept on the device. |
+| `study_rooms`, `study_room_members`, `study_room_goals` | Shared timer and goals | Membership RLS. The timer is written only by `control_room_timer()` (ADR 0019). Realtime reloads open rooms. |
 | `quiz_attempts` | A submitted quiz | Answers, score, total. A trigger calculates score and total; clients send only the answers. |
 | `document_jobs` | One row per processing run | Rate limit (20 per 24 h). Service role only. |
 | `profiles` | Name and email | Written by triggers on `auth.users`; visible to people sharing a project. |
@@ -181,7 +190,7 @@ through `reschedule-session`.
    `%PDF-`, 10 MB and 40 pages, extract text. Under 200 characters: `FAILED`
    ("scanned PDFs are not supported").
 4. Ask the LLM for a summary and 5 questions, up to 3 attempts with 1 s and 3 s
-   back-off. The text is capped at 18,000 characters, taken from the start of every page of a long lecture, and wrapped as untrusted.
+   back-off. The text is capped at 18,000 characters, taken from the start of every page of a long lecture, and wrapped as untrusted. The limit includes the course background (`_shared/course-context.ts`): course name, syllabus (1,500) and earlier `READY` lecture titles and summaries of that course (1,500).
 5. `validate-doc.ts` accepts the result or the document ends `FAILED`. On
    success the text of each page is saved (ADR 0009), the row becomes `READY` and a trigger writes a `DOCUMENT_READY`
    notification.
@@ -223,7 +232,8 @@ sequenceDiagram
 
 ## 6. The AI-assisted components
 
-Five features call the LLM, both only from Edge Functions, both through an
+Six features call the LLM, both only from Edge Functions, both through an
+Seven features call the LLM, all only from Edge Functions, through an
 OpenAI-compatible `chat/completions` call configured by `LLM_BASE_URL`,
 `LLM_API_KEY` and `LLM_MODEL` (Groq `openai/gpt-oss-120b`):
 
@@ -234,6 +244,9 @@ OpenAI-compatible `chat/completions` call configured by `LLM_BASE_URL`,
 - **Flashcards** (`generate-flashcards`, ADR 0010): on request, inside the request path.
 - **Quiz explanations** (`explain-answer`, ADR 0011): on request, cached.
 - **Lecture chat** (`ask-lecture`, ADR 0012): per question, nothing stored.
+- **Academic Copilot** (`ask-copilot`, ADR 0018): read-only, per question.
+- **Task suggestions** (`suggest-tasks`, ADR 0014): drafts for the project owner.
+- **Translation** (`translate-text`, ADR 0016): on request, cached.
 
 LLM output is untrusted: parsed into a schema, rejected on any violation,
 never executed. Lecture text is never logged. There is no shared adapter
@@ -271,6 +284,9 @@ RLS) and these functions, all `POST` with the user's JWT:
 | `generate-flashcards` | `document_id` | `200 { created }` | `NotReady` 409, `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
 | `explain-answer` | `document_id`, `question_index` | `200 { explanation }` | `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
 | `ask-lecture` | `document_id`, `question`, `history?` | `200 { covered, answer, pages }` | `NotReady` 409, `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
+| `ask-copilot` | `question`, `tz_offset_minutes?` | `200 { answer, refs }` | `NothingToStudy` 422, `RateLimited` 429, `GenerationFailed` 502 |
+| `suggest-tasks` | `project_id`, `goal?` | `200 { tasks }` | `TooFewMembers`, `DeadlinePassed` 409, `RateLimited` 429, `NotFound` 404 |
+| `translate-text` | `document_id`, `language`, `question_index?` | `200 { translation }` | `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
 
 All three also return `Unauthorized` 401, `MethodNotAllowed` 405, `DbError` 500
 and 400 with a message for bad input; the two LLM functions return
@@ -292,7 +308,7 @@ notification scheduler. It remains the target if the MVP outgrows Supabase.
 | Job queue and Node worker | `EdgeRuntime.waitUntil` in `process-document`; run bounded by the platform time limit |
 | Pdf Parser, AI Service as separate components | `unpdf` and a `fetch` call inside the functions |
 | Local-disk storage behind an interface | Supabase Storage bucket |
-| Algorithmic study plan, `SchedulingStrategy` and its three strategies | LLM-generated plan plus a validator; no strategy interface (FR-2.8 not built) |
+| Algorithmic study plan, `SchedulingStrategy` and its three strategies | A strategy type with an LLM (default) and a rule-based planner, both validated (ADR 0015) |
 | `AcademicItemFactory`, `AcademicItem` hierarchy | One `items` table with a `type` column |
 | Notification scheduler, Observer events | DB triggers and `pg_cron` |
 | Email / push in the architecture figure | In-app only |
@@ -308,7 +324,7 @@ diagrams in §2 (components), §4 (data model) and §5 (the two flows).
 | Figure | Shows | Where the MVP differs |
 | --- | --- | --- |
 | [Figure 1](figure-1-architecture.png) | Component / architecture | Next.js, Express, worker, local storage and email/push are not built (see the table above). |
-| [Figure 2a](figure-2a-class-academic.png) | Classes: academic items and study plans | No `StudyPlan`, `SchedulingStrategy`, `AcademicItemFactory` or `AcademicItem` hierarchy; no `semester`; no `getReadiness()`. |
+| [Figure 2a](figure-2a-class-academic.png) | Classes: academic items and study plans | No `StudyPlan`, `AcademicItemFactory` or `AcademicItem` hierarchy; no `semester`; no `getReadiness()`. |
 | [Figure 2b](figure-2b-class-lectures-groups.png) | Classes: lectures and group projects | `Summary`, `Quiz`, `Question` are columns on `documents`; no `semester` or `difficulty`. |
 | [Figure 3](figure-3-sequence-study-plan.png) | UC-2 generate study plan | The LLM plus validator replaces the strategy; `generate-plan` replaces `POST /study-plans`; `NoUpcomingExams` is 422, not 400. See §5. |
 | [Figure 4](figure-4-sequence-lecture-pdf.png) | UC-5 upload PDF, summary + quiz | No queue, worker or separate parser; the file is stored before it is validated. Limits, 202 and retries are as drawn. See §5. |
