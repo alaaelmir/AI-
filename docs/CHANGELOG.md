@@ -14,6 +14,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Upcoming cards fill the screen width on a phone instead of running off the edge (#88).
 
 ### Changed
+- FR-6.3 accepts the Supabase Auth default session lifetimes (1-hour access token, single-use refresh token without expiry) and is marked Done (#194).
 - Zero Data Retention was turned on in the Groq console on 2027-01-01; the retention review and NFR-7 status record it (#192).
 - Upcoming improvements (#84 to #87) checked in a browser against a fake backend: new, edit, log hours and delete work with filters on (#88).
 - Upcoming is grouped into Overdue, This week and Later with a count each, and overdue items have a small badge instead of red text (#87).
