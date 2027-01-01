@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { card, cardShadow, coral, ink, muted, tap } from '../lib/design';
 import { dueCards, Flashcard, Review } from '../lib/flashcards';
+import { offlineCache } from '../lib/offline';
 import { supabase } from '../lib/supabase';
 import { ErrorNotice, Field } from './Form';
 
@@ -30,6 +31,7 @@ export default function Flashcards({ documentId }: { documentId: string }) {
     if (r.error) return setError('Could not load flashcards.');
     setError(null);
     setCards(c.data);
+    offlineCache.save({ id: documentId, flashcards: c.data }).catch(() => {});
     setReviews(r.data);
   }, [documentId]);
 

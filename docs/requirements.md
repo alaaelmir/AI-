@@ -34,8 +34,9 @@ real-time chat between students, OCR for scanned PDFs, email delivery.
 **Added after the MVP:** AI chat about a lecture (#108, FR-3.17) and study
 rewards (#116, FR-8).
 
-**Planned after the MVP (not built):** push notifications (#118) and read-only
-offline study material (#121).
+**Planned after the MVP (not built):** push notifications (#118).
+
+**Also added after the MVP:** read-only offline study material (#121, FR-9).
 
 ## 2. Users and roles
 
@@ -124,6 +125,15 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | FR-3.17 | A student can ask questions about a `READY` lecture. Only matching pages are sent to the model, an answer cites those pages or says the lecture does not cover the question, and each student has **10** questions per rolling 24 hours. The conversation is not stored. |
 | FR-3.18 | The summary and quiz are written with background from the same course: its name, its syllabus, and the titles and summaries of earlier `READY` lectures, newest first. The background is size-capped inside the text limit (NFR-12), and the summary and quiz stay about the new lecture. (Could) |
 
+### FR-9 Offline reading (Could), added after the MVP
+
+| ID | Requirement |
+| --- | --- |
+| FR-9.1 | The summary and flashcards of a lecture the student opened are kept on the device and can be read without a connection. Nothing can be changed offline. |
+| FR-9.2 | The app shows that it is offline. |
+| FR-9.3 | Logging out, or signing in to another account, deletes the saved copies. |
+| FR-9.4 | Web: after one online visit the app opens without a connection (service worker). Only the app's own files are cached there, never data from Supabase. Private windows and cleared browser data lose the copies. |
+
 ### FR-4 Group projects (Should) — MVP
 
 | ID | Requirement |
@@ -167,6 +177,8 @@ flow. They are listed here because the app has an Alerts tab for them.
 | FR-7.4 | A student is reminded once of an open exam 1 to 3 days away, and once of a study session that ended unfinished in the last 24 hours. |
 | FR-7.5 | A student with 3 or more unfinished study sessions in the last 7 days, or 2 or more overdue items, is told they are falling behind, at most once a week (UTC). |
 | FR-7.6 | A student can switch each notification type off; no notification of that type is then created. |
+| FR-7.7 | (Could, planned, not built) A student can turn phone notifications on in the Android app. The app asks for permission then, and stores the device token for that account only; signing out removes it. |
+| FR-7.8 | (Could, planned, not built) While the app is closed, a new notification is pushed to the student's registered phones with generic text: no course, title or name (ADR 0017). |
 
 ## 4. Use cases (key)
 
@@ -287,7 +299,7 @@ There is no Express API, Node worker, job queue, local-disk storage or Redis.
 
 1. **MVP (built):** everything in §3 except FR-2.8 and the gaps in §12. Summary export (FR-3.10, Could) is built.
 2. **Next:** a test script for the screens. (The deployment is done: CI/CD to Supabase and GitHub Pages, see `docs/setup.md`.)
-3. **Could / later:** WCAG 2.1 AA, email, push (#118), offline study material (#121), OCR,
+3. **Could / later:** WCAG 2.1 AA, email, push (#118), OCR,
    the algorithmic scheduling strategy (earliest-deadline-first, balanced load,
    spaced repetition) as a replacement for the LLM planner (FR-2.8).
 
@@ -342,8 +354,10 @@ noted; **Not built** = no code.
 | FR-4.1 to FR-4.7 | Done | Groups and Project screens (owner can delete tasks and the project); membership RLS with 28 SQL assertions; assignment notifies the assignee. |
 | FR-5.1 to FR-5.5 | Done | Dashboard: "Study today" list (`lib/today.ts`), next 7 days, overdue, today's sessions, week hours, progress, assigned group tasks. |
 | FR-8.1 to FR-8.3 | Done | "Your progress" card on the Dashboard, settings in Profile, `lib/rewards.ts`; migration 0019, `study_rewards.sql`. |
+| FR-9.1 to FR-9.4 | Done (web) | `lib/offline-cache.ts`, Offline screen, `public/sw.js`. Offline is detected in the browser only; a native build shows saved lectures only when loading the session fails. |
 | FR-7.1 to FR-7.3 | Done | Alerts tab; triggers on tasks and documents; dedupe key per event. |
 | FR-7.4 to FR-7.6 | Done | Migration 0020, run by the 15-minute deadline scan; switches in Profile; `reminders.sql`. |
+| FR-7.7 to FR-7.8 | Not built | Decided in ADR 0017 (proposed); no code yet. |
 
 ### 12.1 Screens
 
