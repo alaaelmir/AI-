@@ -77,6 +77,7 @@ to one of the owner's courses.
 | FR-1.7 | The system creates an in-app notification when an open item is due within the next 24 hours (Should). |
 | FR-1.8 | A student can download unfinished study sessions, open deadlines and their open group tasks as a calendar file (`.ics`) (Could). |
 | FR-1.9 | Each open exam shows a readiness score: 60% finished study minutes out of those planned for the exam, plus 40% the mean latest quiz score over the course's ready lectures (a quiz not taken counts as 0). With fewer than 3 planned sessions or no quiz taken in the course, it says there is not enough data and what is missing. Lectures belong to a course, so exams of one course share the quiz part. (Could) |
+| FR-1.10 | A student can have exams and assignments proposed from a course syllabus, edit them and save the ones they want. A date or weight is filled in only when the quoted syllabus line states it in full. Nothing is saved before the student confirms, an item with the same course, type and title is not added twice, and a run counts against the FR-3.12 limit. (Could) |
 
 ### FR-2 Study plan generation (Must) — MVP
 
@@ -347,6 +348,7 @@ noted; **Not built** = no code.
 | FR-1.7 | Done | `create_deadline_notifications()` runs every 15 minutes via `pg_cron` (needs the extension enabled); skips archived courses. |
 | FR-1.8 | Done | "Export calendar" on the Upcoming tab, web only. Sessions are timed (UTC), deadlines are all-day. One-time copy, not a subscription. Logic: `src/lib/ics.ts`. |
 | FR-1.9 | Done | Shown on the Upcoming tab. Formula: `src/lib/readiness.ts`, tested in `readiness.test.ts`. |
+| FR-1.10 | Done | `extract-deadlines`, "Import from syllabus" on the course screen, `lib/deadline-import.ts` (ADR 0020). |
 | FR-2.1 | Done | As specified (hours, window, topics, time-zone offset). |
 | FR-2.2, FR-2.3 | Done | `NoUpcomingExams` returns 422 and creates nothing. |
 | FR-2.4 | Done | Enforced by the validator. |

@@ -63,6 +63,7 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | `ask-lecture` | Checks ownership, picks the pages matching the question (`_shared/pick-pages.ts`), applies the daily question limit, validates the cited pages with `_shared/validate-chat.ts`. Stores no text (ADR 0012). |
 | `ask-copilot` | Reads the caller's open work and quiz scores with their JWT, applies the daily limit, validates the cited keys (`_shared/copilot.ts`). Read-only, stores no text (ADR 0018). |
 | `suggest-tasks` | Owner only: drafts a task split within the daily limit, validates it with `_shared/validate-tasks.ts`, saves nothing (ADR 0014). |
+| `extract-deadlines` | Proposes exams and assignments from a course syllabus within the daily limit; dates are read from the quoted line by `_shared/validate-deadlines.ts`; saves nothing (ADR 0020). |
 | `translate-text` | Checks ownership, returns a saved translation or translates the stored summary or explanation within the daily lecture limit, validates with `_shared/validate-translation.ts` (ADR 0016). |
 | Storage | Private `lectures` bucket, PDF only, 10 MB, objects under `<user_id>/`. |
 | Notifications | `notifications` rows created only by triggers and `create_deadline_notifications()` (`pg_cron`). The app polls and lets the student mark them read. |
@@ -286,6 +287,7 @@ RLS) and these functions, all `POST` with the user's JWT:
 | `ask-lecture` | `document_id`, `question`, `history?` | `200 { covered, answer, pages }` | `NotReady` 409, `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
 | `ask-copilot` | `question`, `tz_offset_minutes?` | `200 { answer, refs }` | `NothingToStudy` 422, `RateLimited` 429, `GenerationFailed` 502 |
 | `suggest-tasks` | `project_id`, `goal?` | `200 { tasks }` | `TooFewMembers`, `DeadlinePassed` 409, `RateLimited` 429, `NotFound` 404 |
+| `extract-deadlines` | `course_id` | `200 { items }` | `NoSyllabus` 409, `RateLimited` 429, `NotFound` 404, `GenerationFailed` 502 |
 | `translate-text` | `document_id`, `language`, `question_index?` | `200 { translation }` | `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
 
 All three also return `Unauthorized` 401, `MethodNotAllowed` 405, `DbError` 500
