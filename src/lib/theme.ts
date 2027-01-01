@@ -18,56 +18,64 @@ export type Colors = {
   wash: string;
   photo: string;
   shadow: string;
+  // Pastel card backgrounds; ink and muted text sit on them.
+  tint: { yellow: string; pink: string; olive: string; blue: string };
+  // The side rail and bottom bar stay dark in both themes.
+  side: { bg: string; text: string; muted: string; on: string; onText: string; brand: string };
   chips: ChipTone[];
 };
 
 export const light: Colors = {
-  ink: '#1c1b19',
-  muted: '#6b665d',
-  cream: '#f4f1ea',
-  card: '#ffffff',
-  line: '#ece7de',
-  accent: '#5c4dff',
-  coral: '#c43418',
-  green: '#2f7a22',
-  teal: '#17766e',
-  danger: '#b00020',
-  onAccent: '#ffffff',
-  warm: '#fff4f0',
-  wash: '#f8f6f1',
-  photo: '#f3d7c4',
+  ink: '#161616',
+  muted: '#524f47',
+  cream: '#f5eedb',
+  card: '#fffbef',
+  line: '#e5dcc4',
+  accent: '#4b3a86',
+  coral: '#161616',
+  green: '#2c6321',
+  teal: '#14645d',
+  danger: '#a3001c',
+  onAccent: '#fffbef',
+  warm: '#fdeee6',
+  wash: '#f1e9d4',
+  photo: '#f0bde4',
   shadow: '0 8px 24px rgba(28, 25, 21, 0.06)',
+  tint: { yellow: '#f6d978', pink: '#f0bde4', olive: '#c3d184', blue: '#bfd3ea' },
+  side: { bg: '#141414', text: '#f5eedb', muted: '#b1ac9b', on: '#f5eedb', onText: '#141414', brand: '#f0bde4' },
   chips: [
-    { bg: '#ffe8df', fg: '#b8431a' },
-    { bg: '#efe4ff', fg: '#6a3df0' },
-    { bg: '#e5f6d8', fg: '#2f7a22' },
-    { bg: '#dff6f2', fg: '#17766e' },
-    { bg: '#e5f0ff', fg: '#2f5fc4' },
+    { bg: '#ffdfc9', fg: '#93370f' },
+    { bg: '#eadcff', fg: '#5a31c9' },
+    { bg: '#e0edb4', fg: '#3f5a10' },
+    { bg: '#d3efe9', fg: '#14645d' },
+    { bg: '#dae7f8', fg: '#2a549f' },
   ],
 };
 
 export const dark: Colors = {
-  ink: '#f4f1ea',
-  muted: '#c8c2b6',
-  cream: '#12110f',
-  card: '#1e1c19',
-  line: '#3d3933',
-  accent: '#c4beff',
-  coral: '#ff9b84',
-  green: '#9be08a',
+  ink: '#f5eedb',
+  muted: '#c9c2af',
+  cream: '#121110',
+  card: '#1e1c18',
+  line: '#3b372e',
+  accent: '#cbbcff',
+  coral: '#f5eedb',
+  green: '#a6d98c',
   teal: '#7eddd3',
   danger: '#ffb4ab',
-  onAccent: '#12110f',
+  onAccent: '#161616',
   warm: '#3a2420',
-  wash: '#26231f',
-  photo: '#5a4034',
+  wash: '#26231d',
+  photo: '#5a2f50',
   shadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
+  tint: { yellow: '#453a12', pink: '#47213e', olive: '#2e3515', blue: '#1c2d43' },
+  side: { bg: '#050505', text: '#f5eedb', muted: '#b1ac9b', on: '#f5eedb', onText: '#141414', brand: '#f0bde4' },
   chips: [
-    { bg: '#3d2a24', fg: '#ffb199' },
+    { bg: '#3d2a1c', fg: '#ffbd94' },
     { bg: '#2c2740', fg: '#d2c6ff' },
-    { bg: '#243322', fg: '#b6e6a8' },
+    { bg: '#2c3318', fg: '#d2e59b' },
     { bg: '#1d3330', fg: '#9ee6dc' },
-    { bg: '#243044', fg: '#b7ccff' },
+    { bg: '#222f44', fg: '#b7ccff' },
   ],
 };
 

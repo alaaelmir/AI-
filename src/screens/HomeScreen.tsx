@@ -4,6 +4,7 @@ import { initials } from '../lib/design';
 import { useTheme } from '../lib/ThemeProvider';
 import type { Colors } from '../lib/theme';
 import { supabase } from '../lib/supabase';
+import { canPush, disablePush, enablePush, isPushOn } from '../lib/push';
 import CoursesScreen from './CoursesScreen';
 import DashboardScreen from './DashboardScreen';
 import DocumentsScreen from './DocumentsScreen';
@@ -35,7 +36,11 @@ export default function HomeScreen({ email }: { email: string }) {
   const [expanded, setExpanded] = useState(false);
   const [hoverTab, setHoverTab] = useState<Tab | null>(null);
   // A side rail eats the page on a phone. Below 720px the same tabs sit in a bottom bar.
-  const phone = useWindowDimensions().width < 720;
+  const { width } = useWindowDimensions();
+  const phone = width < 720;
+  // Wide screens have room to keep the section names showing.
+  const pinned = width >= 1100;
+  const open = pinned || expanded;
 
   const refreshUnread = useCallback(async () => {
     const { count, error } = await supabase
@@ -65,19 +70,25 @@ export default function HomeScreen({ email }: { email: string }) {
     if (tab === 'dashboard' || tab === 'profile') refreshName();
   }, [tab, refreshName]);
 
+  async function logOut() {
+    // Before signing out: removing the phone needs the session. It never blocks logging out.
+    await disablePush().catch(() => {});
+    await supabase.auth.signOut();
+  }
+
   return (
     <SafeAreaView style={[styles.container, phone && styles.containerPhone]}>
-      {!phone && <View style={styles.railSlot}>
+      {!phone && <View style={[styles.railSlot, pinned && styles.railSlotPinned]}>
       {/* pointerenter/leave do not fire when moving between children, unlike Pressable hover,
           which flickered open/closed over the nav buttons. Mouse only, so a tap never expands it. */}
       <View
         onPointerEnter={(e) => { if (e.nativeEvent.pointerType === 'mouse') setExpanded(true); }}
         onPointerLeave={(e) => { if (e.nativeEvent.pointerType === 'mouse') { setExpanded(false); setHoverTab(null); } }}
-        style={[styles.rail, expanded && styles.railOpen]}
+        style={[styles.rail, open && styles.railOpen]}
       >
         <Pressable accessibilityRole="button" accessibilityLabel="Dashboard" onPress={() => setTab('dashboard')} style={styles.brand}>
           <View style={styles.logo}><Flower /></View>
-          {expanded && <Text style={styles.brandText}>Companion</Text>}
+          {open && <Text style={styles.brandText}>Companion</Text>}
         </Pressable>
         <View accessibilityRole="tablist" style={styles.nav}>
           {NAV.map((item) => {
@@ -91,13 +102,13 @@ export default function HomeScreen({ email }: { email: string }) {
                 onPress={() => setTab(item.id)}
                 onPointerEnter={() => setHoverTab(item.id)}
                 onPointerLeave={() => setHoverTab((cur) => (cur === item.id ? null : cur))}
-                style={[styles.navBtn, expanded && styles.navBtnOpen, !on && hoverTab === item.id && styles.navHover, on && styles.navOn]}
+                style={[styles.navBtn, open && styles.navBtnOpen, !on && hoverTab === item.id && styles.navHover, on && styles.navOn]}
               >
                 <View style={styles.navIcon}>
                   <NavIcon id={item.id} on={on} />
                   {item.id === 'notifications' && unread > 0 && <View style={styles.badge} />}
                 </View>
-                {expanded && (
+                {open && (
                   <Text numberOfLines={1} style={[styles.navLabel, on && styles.navLabelOn]}>
                     {item.label}{item.id === 'notifications' && unread > 0 ? ` (${unread})` : ''}
                   </Text>
@@ -107,9 +118,14 @@ export default function HomeScreen({ email }: { email: string }) {
           })}
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Profile" onPress={() => setTab('profile')}
-          style={[styles.brand, expanded && styles.navBtnOpen]}>
+          style={[styles.brand, open && styles.navBtnOpen]}>
           <View style={styles.avatar}><Text style={styles.avatarText}>{initials(name, email)}</Text></View>
-          {expanded && <Text numberOfLines={1} style={styles.navLabel}>Profile</Text>}
+          {open && <Text numberOfLines={1} style={styles.navLabel}>Profile</Text>}
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Log out" onPress={logOut}
+          style={[styles.brand, styles.logout, open && styles.navBtnOpen]}>
+          <View style={styles.navIcon}><LogoutIcon color={c.side.muted} /></View>
+          {open && <Text style={styles.navLabel}>Log out</Text>}
         </Pressable>
       </View>
       </View>}
@@ -167,11 +183,21 @@ export default function HomeScreen({ email }: { email: string }) {
   );
 }
 
+function LogoutIcon({ color }: { color: string }) {
+  return (
+    <View style={{ width: 18, height: 16, flexDirection: 'row', alignItems: 'center' }}>
+      <View style={{ width: 8, height: 16, borderWidth: 2, borderRightWidth: 0, borderColor: color, borderTopLeftRadius: 3, borderBottomLeftRadius: 3 }} />
+      <View style={{ width: 7, height: 2, marginLeft: -2, backgroundColor: color }} />
+      <View style={{ width: 6, height: 6, marginLeft: -4, borderTopWidth: 2, borderRightWidth: 2, borderColor: color, transform: [{ rotate: '45deg' }] }} />
+    </View>
+  );
+}
+
 function NavIcon({ id, on }: { id: Tab; on: boolean }) {
   const { colors: c } = useTheme();
   const styles = makeStyles(c);
-  const color = on ? c.onAccent : c.muted;
-  if (id === 'dashboard') return <HomeIcon color={color} cut={on ? c.accent : c.card} />;
+  const color = on ? c.side.onText : c.side.muted;
+  if (id === 'dashboard') return <HomeIcon color={color} cut={on ? c.side.on : c.side.bg} />;
   if (id === 'upcoming') return <CalendarIcon color={color} />;
   if (id === 'courses') return <BookIcon color={color} />;
   if (id === 'plan') return <PlanIcon color={color} />;
@@ -303,22 +329,24 @@ function makeStyles(c: Colors) {
   return StyleSheet.create({
   container: { flex: 1, flexDirection: 'row', backgroundColor: c.cream },
   containerPhone: { flexDirection: 'column' },
-  phoneBar: { backgroundColor: c.card, borderTopWidth: 1, borderTopColor: c.line, flexDirection: 'row', flexWrap: 'wrap', paddingVertical: 4 },
+  phoneBar: { backgroundColor: c.side.bg, flexDirection: 'row', flexWrap: 'wrap', paddingVertical: 4 },
   phoneTab: { width: '25%', minHeight: 64, alignItems: 'center', justifyContent: 'center', paddingVertical: 4, gap: 2 },
-  phoneLabel: { color: c.muted, fontSize: 11, fontWeight: '700' },
-  phoneLabelOn: { color: c.accent },
-  avatarOn: { color: c.onAccent },
+  phoneLabel: { color: c.side.muted, fontSize: 11, fontWeight: '700' },
+  phoneLabelOn: { color: c.side.text },
+  avatarOn: { color: c.side.onText },
   pagePhone: { padding: 16 },
   pageTitlePhone: { fontSize: 22 },
   // Fixed-width slot keeps the page still; the rail floats over it when it widens.
   railSlot: { width: 96, zIndex: 10 },
+  railSlotPinned: { width: 228 },
+  logout: { marginTop: 8 },
   rail: {
     position: 'absolute',
     top: 12,
     bottom: 12,
     left: 12,
     width: 84,
-    backgroundColor: c.card,
+    backgroundColor: c.side.bg,
     borderRadius: 28,
     alignItems: 'center',
     paddingVertical: 16,
@@ -326,25 +354,25 @@ function makeStyles(c: Colors) {
   },
   railOpen: { width: 216, alignItems: 'stretch', paddingHorizontal: 12, boxShadow: '0 12px 32px rgba(28, 25, 21, 0.14)' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  brandText: { fontWeight: '800', fontSize: 16, color: c.ink },
+  brandText: { fontWeight: '800', fontSize: 18, color: c.side.text },
   logo: {
     width: 44,
     height: 44,
     borderRadius: 16,
-    backgroundColor: c.coral,
+    backgroundColor: c.side.brand,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  petal: { position: 'absolute', width: 8, height: 8, borderRadius: 4, backgroundColor: c.onAccent },
-  petalCore: { width: 6, height: 6, borderRadius: 3, backgroundColor: c.warm },
+  petal: { position: 'absolute', width: 8, height: 8, borderRadius: 4, backgroundColor: c.side.bg },
+  petalCore: { width: 6, height: 6, borderRadius: 3, backgroundColor: c.side.text },
   nav: { flex: 1, justifyContent: 'center', gap: 8 },
   navBtn: { width: 44, height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center' },
   navBtnOpen: { width: '100%' },
-  navIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  navHover: { backgroundColor: c.cream },
-  navOn: { backgroundColor: c.accent },
-  navLabel: { color: c.ink, fontWeight: '600', fontSize: 15, paddingRight: 12, flexShrink: 1 },
-  navLabelOn: { color: c.onAccent, fontWeight: '700' },
+  navIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  navHover: { borderWidth: 1, borderColor: c.side.muted },
+  navOn: { backgroundColor: c.side.on },
+  navLabel: { color: c.side.text, fontWeight: '600', fontSize: 15, paddingRight: 12, flexShrink: 1 },
+  navLabelOn: { color: c.side.onText, fontWeight: '700' },
   badge: {
     position: 'absolute',
     top: 8,
