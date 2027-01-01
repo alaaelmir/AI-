@@ -80,8 +80,8 @@ to one of the owner's courses.
 ### FR-2 Study plan generation (Must) — MVP
 
 Study plans are proposed by an LLM and accepted only if deterministic rules pass
-(ADR 0007). Lab 5 specified an algorithmic `SchedulingStrategy` (ADR 0004); it
-is not built and remains the intended later replacement (FR-2.8).
+(ADR 0007). Lab 5 specified an algorithmic `SchedulingStrategy` (ADR 0004); a
+rule-based strategy can now be chosen instead of the LLM (FR-2.8, ADR 0015).
 
 | ID | Requirement |
 | --- | --- |
@@ -92,7 +92,7 @@ is not built and remains the intended later replacement (FR-2.8).
 | FR-2.5 | A student can view the plan by day. |
 | FR-2.6 | A student can mark a session done, or move an unfinished session to a new time. The move is checked on the server: in the future, ends before the exam, inside the daily window, no overlap with other sessions, at most 3 hours of study that day and, when the client sends its weekly hours (the Plan screen does), no more than those hours that week. |
 | FR-2.7 | A student can trigger a rebalance: the selected exams' unfinished sessions are regenerated over the time left. With nothing unfinished the system returns `NothingToRebalance`. (Should) |
-| FR-2.8 | Scheduling strategy is replaceable without changing the client or API (Could; not built, see §11). |
+| FR-2.8 | Scheduling strategy is replaceable without changing the client or API (Could): the LLM (default) or rules, chosen by the `PLAN_STRATEGY` secret (ADR 0015). |
 | FR-2.9 | Plans are generated server-side by the `generate-plan` Edge Function through an OpenAI-compatible LLM API (Groq, `openai/gpt-oss-120b`). The client never calls the LLM and the LLM key is never in the app. |
 | FR-2.10 | The whole plan is rejected, never repaired, if the LLM output is not valid JSON or if any session: is not for a selected upcoming exam, has an empty topic, lasts under 5 or over 480 minutes, starts in the past, ends after its exam, falls outside the daily window, or overlaps another session; or if the plan has more than 60 sessions, more than 3 hours on one day, or more than the weekly hours in one calendar week (Monday to Sunday). Logic: `supabase/functions/_shared/validate.ts`. |
 | FR-2.11 | The function makes up to 2 attempts. If none passes it returns `PlanGenerationFailed` and changes nothing. A passing plan replaces the student's unfinished sessions for those exams in one database transaction (`replace_study_sessions`); completed sessions are kept as history. If the unfinished sessions changed meanwhile (for example a parallel request) it returns `PlanChanged` and writes nothing. |
@@ -310,7 +310,7 @@ There is no Express API, Node worker, job queue, local-disk storage or Redis.
 
 ## 11. MVP vs later
 
-1. **MVP (built):** everything in §3 except FR-2.8 and the gaps in §12. Summary export (FR-3.10, Could) is built.
+1. **MVP (built):** everything in §3 except the gaps in §12. Summary export (FR-3.10, Could) is built.
 2. **Next:** a test script for the screens. (The deployment is done: CI/CD to Supabase and GitHub Pages, see `docs/setup.md`.)
 3. **Could / later:** WCAG 2.1 AA, email, push (#118), OCR,
    the algorithmic scheduling strategy (earliest-deadline-first, balanced load,
@@ -351,7 +351,7 @@ noted; **Not built** = no code.
 | FR-2.5 | Done | Sessions grouped by local calendar day. |
 | FR-2.6 | Done | Mark done; reschedule through `reschedule-session` (clients cannot update `starts_at`, migration `0004`). |
 | FR-2.7 | Done | "Rebalance remaining sessions" calls `generate-plan` with `rebalance`. |
-| FR-2.8 | Not built | No strategy interface; logic is in the Edge Function and validator. |
+| FR-2.8 | Done | `SchedulingStrategy` in `_shared/strategy.ts` with `llm-plan.ts` and `rule-plan.ts` (ADR 0015). |
 | FR-2.9 to FR-2.11 | Done | As specified; `validate.test.ts` and `reschedule.test.ts` cover the rules. |
 | FR-2.12 | Done | `plan_jobs` and `claim_plan_run` (migration 0010); `RateLimited` over 20 in 24 hours; 12 SQL assertions in `plan_jobs.sql`. |
 | FR-2.13 | Done | "Busy times" on the Plan screen; `_shared/busy.ts`; migration 0021, `busy_times_rls.sql`. Times use the offset the device has when the plan is made, so a clock change can shift them by an hour. |

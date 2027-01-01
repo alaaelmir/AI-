@@ -55,7 +55,7 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | Expo client (`src/`) | Screens (Home, Courses, Upcoming, Plan, Lectures (tab id `documents`), Groups, Alerts, Profile, Dashboard), forms, PDF picker, quiz, polling. Reads and writes simple data through `supabase-js`. Pure helpers in `src/lib/` (dashboard, reschedule preview, quiz scoring). Never calls the LLM. |
 | Supabase Auth | Registration, login, sessions, password hashing. No auth code in the app. |
 | Postgres + RLS | Persistence and authorization: one owner per row, membership checks for group projects. Security-definer functions for membership, `add_project_member`, notifications. |
-| `generate-plan` | Checks the caller, reads their upcoming exams and sessions, asks the LLM for sessions, validates with `_shared/validate.ts`, then swaps the plan in one transaction (`replace_study_sessions`). Also handles rebalance. |
+| `generate-plan` | Checks the caller, reads their upcoming exams and sessions, asks the planner for sessions (the LLM, or rules if `PLAN_STRATEGY=rules`, ADR 0015), validates with `_shared/validate.ts`, then swaps the plan in one transaction (`replace_study_sessions`). Also handles rebalance. |
 | `reschedule-session` | Validates a session move (future, before the exam, daily window, no overlap, day and week caps) and writes it with the service role, because clients cannot update `starts_at`. |
 | `process-document` | Checks ownership, rate limit and claim, answers `202`, then in the background: download, `%PDF-` / size / page checks, text extraction, LLM summary + quiz with up to 3 attempts, validation with `_shared/validate-doc.ts`, ends `READY` or `FAILED`. |
 | `generate-flashcards` | Checks ownership and the daily lecture limit, makes cards from the stored page text, validates them with `_shared/validate-cards.ts`, saves them (ADR 0010). |
@@ -307,7 +307,7 @@ notification scheduler. It remains the target if the MVP outgrows Supabase.
 | Job queue and Node worker | `EdgeRuntime.waitUntil` in `process-document`; run bounded by the platform time limit |
 | Pdf Parser, AI Service as separate components | `unpdf` and a `fetch` call inside the functions |
 | Local-disk storage behind an interface | Supabase Storage bucket |
-| Algorithmic study plan, `SchedulingStrategy` and its three strategies | LLM-generated plan plus a validator; no strategy interface (FR-2.8 not built) |
+| Algorithmic study plan, `SchedulingStrategy` and its three strategies | A strategy type with an LLM (default) and a rule-based planner, both validated (ADR 0015) |
 | `AcademicItemFactory`, `AcademicItem` hierarchy | One `items` table with a `type` column |
 | Notification scheduler, Observer events | DB triggers and `pg_cron` |
 | Email / push in the architecture figure | In-app only |
@@ -323,7 +323,7 @@ diagrams in §2 (components), §4 (data model) and §5 (the two flows).
 | Figure | Shows | Where the MVP differs |
 | --- | --- | --- |
 | [Figure 1](figure-1-architecture.png) | Component / architecture | Next.js, Express, worker, local storage and email/push are not built (see the table above). |
-| [Figure 2a](figure-2a-class-academic.png) | Classes: academic items and study plans | No `StudyPlan`, `SchedulingStrategy`, `AcademicItemFactory` or `AcademicItem` hierarchy; no `semester`; no `getReadiness()`. |
+| [Figure 2a](figure-2a-class-academic.png) | Classes: academic items and study plans | No `StudyPlan`, `AcademicItemFactory` or `AcademicItem` hierarchy; no `semester`; no `getReadiness()`. |
 | [Figure 2b](figure-2b-class-lectures-groups.png) | Classes: lectures and group projects | `Summary`, `Quiz`, `Question` are columns on `documents`; no `semester` or `difficulty`. |
 | [Figure 3](figure-3-sequence-study-plan.png) | UC-2 generate study plan | The LLM plus validator replaces the strategy; `generate-plan` replaces `POST /study-plans`; `NoUpcomingExams` is 422, not 400. See §5. |
 | [Figure 4](figure-4-sequence-lecture-pdf.png) | UC-5 upload PDF, summary + quiz | No queue, worker or separate parser; the file is stored before it is validated. Limits, 202 and retries are as drawn. See §5. |
