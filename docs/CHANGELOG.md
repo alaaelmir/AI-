@@ -18,7 +18,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Scope: AI lecture chat, push notifications and read-only offline study material are now planned after the MVP (#108, #118, #121). None is built.
 
 ### Added
-- Emergency study mode: opt in on the Plan screen for up to 5 hours a day, with a 10 minute break between sessions. Planning and rescheduling both use it, and the study window still protects sleep. Migration 0031 with SQL tests (#110).
+- An assignment can be broken into steps with suggested dates. The steps are edited and saved only after confirmation, and no step can be due after the assignment. Migration 0032 with SQL tests (#111, ADR 0022).
 - Plan has a Week view (Monday to Sunday, with previous and next week) next to the list, and each day shows its study hours (#103).
 - A course can start a mock exam from its ready lectures. Answers stay hidden until submit. Multiple choice and true/false are marked exactly; short-answer marks are AI estimates. Migration 0030 with SQL tests (#109, ADR 0021).
 - Push notifications, server side only: `push_tokens` table, migration 0029 with SQL tests, and a `send-push` function with generic text. The app cannot register a phone yet (#118, ADR 0017).
