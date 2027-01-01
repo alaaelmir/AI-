@@ -8,7 +8,6 @@ import { buildDashboard } from '../lib/dashboard';
 import { firstName, greetingFor, tap } from '../lib/design';
 import { useTheme } from '../lib/ThemeProvider';
 import type { Colors } from '../lib/theme';
-import { daysLeft } from '../lib/dates';
 import { badges, currentStreak, DEFAULT_WEEKLY_GOAL, totalXp, weekXp, XpEvent } from '../lib/rewards';
 import { studyToday, TodayEntry } from '../lib/today';
 import { supabase } from '../lib/supabase';
@@ -126,10 +125,6 @@ export default function DashboardScreen({ name, email, onOpen }: {
   const dash = buildDashboard(items, sessions);
   const shownDay = hoverDay ?? pickedDay;
   const shownEntries = byDay.get(shownDay) ?? [];
-  const next = items
-    .filter((i) => !i.done)
-    .sort((a, b) => a.due_at.localeCompare(b.due_at))
-    .slice(0, 5);
   const cells = monthGrid(view.year, view.month);
   const monthTitle = new Date(view.year, view.month, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   const todayKey = dayKey(today);
@@ -250,29 +245,6 @@ export default function DashboardScreen({ name, email, onOpen }: {
           )}
         </View>
 
-        <View style={styles.panel}>
-        <View style={styles.sectionHead}>
-          <Text accessibilityRole="header" style={styles.section}>Next up</Text>
-          <Pressable accessibilityRole="button" style={tap} onPress={() => onOpen('upcoming')}>
-            <Text style={styles.link}>View all</Text>
-          </Pressable>
-        </View>
-        {next.length === 0 && <Text style={styles.meta}>No open deadlines.</Text>}
-        {next.map((item) => {
-          const left = daysLeft(item.due_at);
-          return (
-            <View key={item.id} style={styles.nextRow}>
-              <View style={[styles.dot, { backgroundColor: KIND[item.type].color }]} />
-              <Text style={styles.entryTitle} numberOfLines={1}>{item.title}</Text>
-              <View style={[styles.pill, { backgroundColor: (left < 0 ? c.chips[0] : c.chips[1]).bg }]}>
-                <Text style={[styles.pillText, { color: (left < 0 ? c.chips[0] : c.chips[1]).fg }]}>
-                  {left < 0 ? 'Overdue' : left === 0 ? 'Today' : left === 1 ? 'Tomorrow' : `in ${left} days`}
-                </Text>
-              </View>
-            </View>
-          );
-        })}
-        </View>
         {wide && <Copilot />}
         </View>
       </View>
@@ -416,11 +388,8 @@ function makeStyles(c: Colors) {
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   entry: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 6 },
   bar: { width: 4, alignSelf: 'stretch', borderRadius: 2 },
-  entryTitle: { flex: 1, fontWeight: '700', color: c.ink },
   focusTitle: { fontWeight: '700', color: c.ink },
   done: { textDecorationLine: 'line-through', color: c.muted },
-  nextRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: c.line },
-  link: { color: c.coral, fontWeight: '700' },
   small: { color: c.muted, fontSize: 12 },
   pill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   pillText: { fontSize: 12, fontWeight: '700' },
