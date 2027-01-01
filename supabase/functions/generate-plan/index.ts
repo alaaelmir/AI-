@@ -74,6 +74,14 @@ Deno.serve(async (req) => {
   if (rebalance && replaced.length === 0) return json({ error: 'NothingToRebalance' }, 422);
   const owedMinutes = rebalance ? replaced.reduce((n, s) => n + s.duration_minutes, 0) : undefined;
 
+  // Weekly classes and other busy times (RLS: the caller's own). Labels are never sent to the model.
+  const { data: busy, error: busyErr } = await db.from('busy_times').select('weekday, start_minute, end_minute');
+  if (busyErr) return json({ error: 'DbError' }, 500);
+  const clock = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+  const busyText = (busy ?? [])
+    .map((b) => `${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][b.weekday]} ${clock(b.start_minute)}-${clock(b.end_minute)}`)
+    .join(', ');
+
   const baseUrl = Deno.env.get('LLM_BASE_URL');
   const apiKey = Deno.env.get('LLM_API_KEY');
   const model = Deno.env.get('LLM_MODEL');
@@ -96,6 +104,9 @@ Deno.serve(async (req) => {
     `Today is ${now.toISOString()}. The student's timezone is ${utcLabel}.`,
     `Weekly limit: at most ${weeklyHours} hours per calendar week (Mon-Sun, student-local). Daily limit: at most ${maxDayMinutes / 60} hours per day.`,
     `Only schedule sessions that start at or after ${dayStart}:00 and end by ${dayEnd}:00 student-local time. Never schedule at night.`,
+    ...(busyText
+      ? [`Busy every week, student-local time: ${busyText}. No session may overlap these. They do not count toward the limits.`]
+      : []),
     'Create dated study sessions for these exams. Every session must END before its exam time. Use only future times. Output starts_at in UTC.',
     `Already booked (do not overlap, and count toward the limits): ${JSON.stringify(
       kept.filter((s) => Date.parse(s.starts_at) > now.getTime()).slice(0, 60)
@@ -157,7 +168,7 @@ Deno.serve(async (req) => {
       const result = validatePlan(
         parsed,
         exams as Exam[],
-        { weeklyHours, tzOffsetMinutes: tz, dayStartHour: dayStart, dayEndHour: dayEnd, maxDayMinutes },
+        { weeklyHours, tzOffsetMinutes: tz, dayStartHour: dayStart, dayEndHour: dayEnd, maxDayMinutes, busy: busy ?? [] },
         new Date(),
         kept,
         owedMinutes,
