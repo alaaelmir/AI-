@@ -13,7 +13,6 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 
 ### Added
 - Ask your copilot: on the Dashboard, ask what to study and get an answer from your deadlines, plan and quiz results, 10 a day. Read-only. New `ask-copilot` function and migration 0024 (#114, ADR 0018).
-- Ask your copilot: on the Dashboard, ask what to study and get an answer from your deadlines, plan and quiz results, 10 a day. Read-only. New `ask-copilot` function and migration 0024 (#114, ADR 0017).
 - Offline reading: the summary and flashcards of an opened lecture are kept on the device, read-only, and deleted on logout. A service worker lets the web app open without a connection (#121).
 - Busy times: add weekly classes or work on the Plan screen. Generate, rebalance and reschedule keep sessions out of them, and they do not count toward study limits. Migration 0021 with SQL tests (#120).
 - Reminders for an exam in the next 3 days, an unfinished study session and falling behind, and a switch in Profile for each notification type. Migration 0020 with SQL tests (#117).
