@@ -72,7 +72,7 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | Path | Contents |
 | --- | --- |
 | `src/` | Expo app: `App.tsx`, `screens/`, `components/`, `lib/` |
-| `supabase/migrations/` | `0001` to `0023`: schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations, syllabus, chat limit, study rewards, reminders, busy times, translations, task reassignment |
+| `supabase/migrations/` | `0001` to `0026`: schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations, syllabus, chat limit, study rewards, reminders, busy times, translations, task reassignment, focus timer, study rooms |
 | `supabase/functions/` | `generate-plan`, `reschedule-session`, `process-document`, and `_shared/` validators with tests |
 | `supabase/tests/` | SQL tests run on PGlite by `npm test` |
 
@@ -94,6 +94,8 @@ defaulting to `auth.uid()`.
 | `translations` | French or Arabic summary and explanations | Cached per lecture, text and language. Owner reads; only `translate-text` writes. |
 | `reward_settings`, `xp_events` | Reward on/off and weekly goal; points earned | Owner reads both and edits settings. Only triggers write points, once per event. |
 | `busy_times` | Weekly times with no study | Owner adds and deletes. Read by `generate-plan` and `reschedule-session`; labels are not sent to the LLM. |
+| `focus_logs` | Saved focus sessions | Owner reads, adds and deletes; no updates. The running timer is kept on the device. |
+| `study_rooms`, `study_room_members`, `study_room_goals` | Shared timer and goals | Membership RLS. The timer is written only by `control_room_timer()` (ADR 0019). Realtime reloads open rooms. |
 | `quiz_attempts` | A submitted quiz | Answers, score, total. A trigger calculates score and total; clients send only the answers. |
 | `document_jobs` | One row per processing run | Rate limit (20 per 24 h). Service role only. |
 | `profiles` | Name and email | Written by triggers on `auth.users`; visible to people sharing a project. |
