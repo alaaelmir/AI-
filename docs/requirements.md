@@ -34,7 +34,7 @@ real-time chat between students, OCR for scanned PDFs, email delivery.
 **Added after the MVP:** AI chat about a lecture (#108, FR-3.17) and study
 rewards (#116, FR-8), emergency study mode (#110, FR-2.14), mock exams (#109, FR-3.22). Grade calculator (#127, FR-1.11), assignment steps (#111, FR-1.12), sharing (#124, FR-3.23), performance analytics (#119, FR-5.7), dark mode (#125, NFR-14). Voice recordings to notes (#113, FR-3.20, FR-3.21).
 
-**Planned after the MVP:** push notifications (#118). Only the server side is built.
+**Built after the MVP, not yet tried on a phone:** push notifications in the Android app (#118, #193).
 
 **Also added after the MVP:** read-only offline study material (#121, FR-9).
 
@@ -201,8 +201,8 @@ flow. They are listed here because the app has an Alerts tab for them.
 | FR-7.4 | A student is reminded once of an open exam 1 to 3 days away, and once of a study session that ended unfinished in the last 24 hours. |
 | FR-7.5 | A student with 3 or more unfinished study sessions in the last 7 days, or 2 or more overdue items, is told they are falling behind, at most once a week (UTC). |
 | FR-7.6 | A student can switch each notification type off; no notification of that type is then created. |
-| FR-7.7 | (Could, app part not built) A student can turn phone notifications on in the Android app. The app asks for permission then, and stores the device token for that account only; signing out removes it. |
-| FR-7.8 | (Could, server part built, no phone can register yet) While the app is closed, a new notification is pushed to the student's registered phones with generic text: no course, title or name (ADR 0017). |
+| FR-7.7 | (Could) A student can turn phone notifications on in the Android app. The app asks for permission then, and stores the device token for that account only; signing out removes it. |
+| FR-7.8 | (Could) While the app is closed, a new notification is pushed to the student's registered phones with generic text: no course, title or name (ADR 0017). |
 
 ## 4. Use cases (key)
 
@@ -279,7 +279,7 @@ object is not used.
 | Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0034` (no `0024`) in `supabase/migrations/` |
 | Supabase Edge Functions | LLM and privileged work | One folder each in `supabase/functions/`; see [architecture.md](architecture.md) |
 | `pg_cron` | Deadline reminders | Scans every 15 minutes (migration `0007`; the extension must be enabled) |
-| Notifications | Reminders | In-app `notifications` rows; no email in v1; push planned after the MVP (#118) |
+| Notifications | Reminders | In-app `notifications` rows; no email in v1; push in the Android app after the MVP (#193) |
 
 There is no Express API, Node worker, job queue, local-disk storage or Redis.
 
@@ -305,7 +305,7 @@ There is no Express API, Node worker, job queue, local-disk storage or Redis.
 | 1 | Is the LLM involved in study-plan scheduling? | **Yes, in the built MVP.** An LLM proposes the plan and fixed rules validate it (FR-2.9 to FR-2.11). Lab 5 said no (`SchedulingStrategy`, ADR 0004); that is now the later replacement. ADR 0007. |
 | 2 | Upload limits and OCR? | PDF only, 10 MB, 40 pages, no OCR. |
 | 3 | Group-project roles? | Owner adds/removes members; members create tasks; assignee or owner updates status. FR-4. |
-| 4 | Reminder channel? | In-app notifications in v1. Push planned after the MVP (#118); email deferred. |
+| 4 | Reminder channel? | In-app notifications in v1. Push added after the MVP for Android (#193); email deferred. |
 | 5 | Which LLM provider? | Groq through an OpenAI-compatible API, configured by environment. ADR 0006 (adapter idea) and ADR 0007. |
 | 6 | Map to Lab 2/3 SRS? | This file **is** the SRS of record. If a Lab 2/3 document appears, map IDs here rather than forking a second list. |
 
@@ -396,7 +396,7 @@ noted; **Not built** = no code.
 | FR-9.1 to FR-9.4 | Done (web) | `lib/offline-cache.ts`, Offline screen, `public/sw.js`. Offline is detected in the browser only; a native build shows saved lectures only when loading the session fails. |
 | FR-7.1 to FR-7.3 | Done | Alerts tab; triggers on tasks and documents; dedupe key per event. |
 | FR-7.4 to FR-7.6 | Done | Migration 0020, run by the 15-minute deadline scan; switches in Profile; `reminders.sql`. |
-| FR-7.7 to FR-7.8 | Not built | `push_tokens` (migration 0029) and `send-push` exist (ADR 0017). The app never asks for permission or stores a token. |
+| FR-7.7 to FR-7.8 | Built, not tried on a phone | Switch in Profile (`lib/push.native.ts`), `push_tokens`, `send-push` (ADR 0017). |
 
 ### 12.1 Screens
 

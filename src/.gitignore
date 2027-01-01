@@ -36,6 +36,10 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
+# Firebase (#193): kept out of git
+google-services.json
+*service-account*.json
+
 # generated native folders
 /ios
 /android

@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-nat
 import { useSubmit } from '../components/Busy';
 import { Field } from '../components/Form';
 import { initials, tap } from '../lib/design';
+import { canPush, disablePush, enablePush, isPushOn } from '../lib/push';
 import { useTheme } from '../lib/ThemeProvider';
 import type { Colors } from '../lib/theme';
 import { DEFAULT_WEEKLY_GOAL, MAX_WEEKLY_GOAL, MIN_WEEKLY_GOAL } from '../lib/rewards';
@@ -27,6 +28,12 @@ export default function ProfileScreen({ email }: { email: string }) {
     setMessage(error ? error.message : 'Saved.');
   }
 
+  async function logOut() {
+    // Before signing out: removing the phone needs the session. It never blocks logging out.
+    await disablePush().catch(() => {});
+    await supabase.auth.signOut();
+  }
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.page}>
       <View style={styles.card}>
@@ -42,7 +49,7 @@ export default function ProfileScreen({ email }: { email: string }) {
           <Text style={styles.meta}>Dark mode</Text>
           <Switch accessibilityLabel="Dark mode" value={mode === 'dark'} onValueChange={(on) => setMode(on ? 'dark' : 'light')} />
         </View>
-        <Pressable accessibilityRole="button" style={tap} onPress={() => supabase.auth.signOut()}>
+        <Pressable accessibilityRole="button" style={tap} onPress={logOut}>
           <Text style={styles.link}>Log out</Text>
         </Pressable>
       </View>
@@ -97,7 +104,39 @@ function NotificationSettings() {
         </View>
       ))}
       {message && <Text style={styles.meta}>{message}</Text>}
+      {canPush && <PhoneNotifications />}
     </View>
+  );
+}
+
+// #193: asks for permission only when switched on. The types above apply to pushes too.
+function PhoneNotifications() {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
+  const [on, setOn] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [saving, submit] = useSubmit();
+
+  useEffect(() => {
+    isPushOn().then(setOn).catch(() => {});
+  }, []);
+
+  async function change(next: boolean) {
+    const problem = next ? await enablePush() : await disablePush();
+    setMessage(problem);
+    if (!problem) setOn(next);
+  }
+
+  return (
+    <>
+      <View style={styles.row}>
+        <Text style={styles.label}>Phone notifications</Text>
+        <Switch accessibilityLabel="Phone notifications" value={on} disabled={saving}
+          onValueChange={(next) => submit(() => change(next))} />
+      </View>
+      <Text style={styles.meta}>Reminders when the app is closed, without course names or titles.</Text>
+      {message && <Text style={styles.meta}>{message}</Text>}
+    </>
   );
 }
 
