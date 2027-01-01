@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { coral, ink, tap } from '../lib/design';
+import { coral, tap } from '../lib/design';
 import { supabase } from '../lib/supabase';
+import Translated, { Language } from './Translated';
 
 // Shown under a wrong quiz answer: asks why the correct one is correct (#126).
-export default function ExplainAnswer({ documentId, questionIndex }: { documentId: string; questionIndex: number }) {
+export default function ExplainAnswer({ documentId, questionIndex, language }: { documentId: string; questionIndex: number; language: Language }) {
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -24,7 +25,7 @@ export default function ExplainAnswer({ documentId, questionIndex }: { documentI
     setBusy(false);
   }
 
-  if (text) return <Text accessibilityLiveRegion="polite" style={styles.text}>{text}</Text>;
+  if (text) return <Translated documentId={documentId} questionIndex={questionIndex} language={language} original={text} />;
   return (
     <View>
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
@@ -36,7 +37,6 @@ export default function ExplainAnswer({ documentId, questionIndex }: { documentI
 }
 
 const styles = StyleSheet.create({
-  text: { color: ink },
   link: { color: coral, fontWeight: '700' },
   error: { color: '#b00020' },
 });

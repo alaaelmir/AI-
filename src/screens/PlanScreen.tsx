@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, TextInput,
 import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { BusyTimes } from '../components/BusyTimes';
 import { Field, FoldingForm } from '../components/Form';
+import FocusTimer from '../components/FocusTimer';
 import { replaceConfirmText, sessionsToReplace } from '../lib/plan';
 import { validateReschedule } from '../lib/reschedule';
 import { card, cardShadow, chipTone, coral, green, ink, muted, tap, toneGreen } from '../lib/design';
@@ -239,6 +240,7 @@ export default function PlanScreen() {
           <Text style={styles.link}>Rebalance remaining sessions</Text>
         </Pressable>
       </FoldingForm>
+      <FocusTimer />
       <BusyTimes blocks={busyTimes} onChanged={load} />
       {missed > 0 && (
         <Pressable accessibilityRole="button" onPress={() => setFormOpen(true)} style={styles.notice}>

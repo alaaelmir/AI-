@@ -1,6 +1,6 @@
 # Groq data retention review (NFR-7)
 
-Review of what Groq does with the data our five Edge Functions send it (`generate-plan` and
+Review of what Groq does with the data our seven Edge Functions send it (`generate-plan` and
 `process-document`, see ADR 0007 and 0008). Done for issue #50.
 
 Read on 2026-12-02 from Groq's own pages. Groq can change them at any time, so re-check before a real launch.
@@ -9,7 +9,8 @@ Read on 2026-12-02 from Groq's own pages. Groq can change them at any time, so r
 
 - `generate-plan`: exam titles, due dates and topics, and the student's weekly hours.
 - `process-document`: the extracted text of a lecture PDF (capped by `MAX_PROMPT_CHARS`).
-- Nothing is sent from the app itself. Only the five Edge Functions call Groq. `ask-lecture` sends the question, the last two exchanges and up to 8,000 characters of matching pages; none of the chat is stored. `explain-answer` sends one quiz question and up to 8,000 characters of the lecture text. `generate-flashcards` sends the stored lecture text, capped like `process-document`.
+- Nothing is sent from the app itself. Only the seven Edge Functions call Groq. `translate-text` sends a lecture summary or a quiz explanation. `ask-lecture` sends the question, the last two exchanges and up to 8,000 characters of matching pages; none of the chat is stored. `explain-answer` sends one quiz question and up to 8,000 characters of the lecture text. `generate-flashcards` sends the stored lecture text, capped like `process-document`.
+- `suggest-tasks` also calls Groq: project title, description, deadline, task descriptions and member count. No names or email addresses.
 - We use only the chat completions endpoint. We do not use Batch or fine-tuning.
 
 ## What we store ourselves
