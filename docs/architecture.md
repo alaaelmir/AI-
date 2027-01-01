@@ -58,6 +58,7 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | `generate-plan` | Checks the caller, reads their upcoming exams and sessions, asks the planner for sessions (the LLM, or rules if `PLAN_STRATEGY=rules`, ADR 0015), validates with `_shared/validate.ts`, then swaps the plan in one transaction (`replace_study_sessions`). Also handles rebalance. |
 | `reschedule-session` | Validates a session move (future, before the exam, daily window, no overlap, day and week caps) and writes it with the service role, because clients cannot update `starts_at`. |
 | `process-document` | Checks ownership, rate limit and claim, answers `202`, then in the background: download, `%PDF-` / size / page checks, text extraction, LLM summary + quiz (with capped course background) with up to 3 attempts, validation with `_shared/validate-doc.ts`, ends `READY` or `FAILED`. |
+| `process-recording` | Same checks for an audio document (ADR 0013): answers `202`, has Groq Whisper transcribe it from a short-lived signed URL, stores the transcript in `document_pages`, deletes the audio, then writes summary and quiz. 2 recordings per 24 h (`recording_runs`). |
 | `generate-flashcards` | Checks ownership and the daily lecture limit, makes cards from the stored page text, validates them with `_shared/validate-cards.ts`, saves them (ADR 0010). |
 | `explain-answer` | Checks ownership, returns the cached explanation of a quiz question or makes one within the daily lecture limit, validates it with `_shared/validate-explanation.ts` (ADR 0011). |
 | `ask-lecture` | Checks ownership, picks the pages matching the question (`_shared/pick-pages.ts`), applies the daily question limit, validates the cited pages with `_shared/validate-chat.ts`. Stores no text (ADR 0012). |
@@ -66,6 +67,7 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | `extract-deadlines` | Proposes exams and assignments from a course syllabus within the daily limit; dates are read from the quoted line by `_shared/validate-deadlines.ts`; saves nothing (ADR 0020). |
 | `translate-text` | Checks ownership, returns a saved translation or translates the stored summary or explanation within the daily lecture limit, validates with `_shared/validate-translation.ts` (ADR 0016). |
 | Storage | Private `lectures` bucket, PDF only, 10 MB, objects under `<user_id>/`. |
+| Storage (audio) | Private `recordings` bucket, audio types only, 25 MB, objects under `<user_id>/`. Emptied after transcription. |
 | Notifications | `notifications` rows created only by triggers and `create_deadline_notifications()` (`pg_cron`). The app polls and lets the student mark them read. |
 | Dashboard | Computed in the client from the student's own rows (`src/lib/dashboard.ts`); no server module. |
 
@@ -74,10 +76,8 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | Path | Contents |
 | --- | --- |
 | `src/` | Expo app: `App.tsx`, `screens/`, `components/`, `lib/` |
-| `supabase/migrations/` | `0001` to `0025`: schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations, syllabus, chat limit, study rewards, reminders, busy times |
-| `supabase/migrations/` | `0001` to `0027` (no `0024`): schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations, syllabus, chat limit, study rewards, copilot limit, reminders, busy times |
-| `supabase/migrations/` | `0001` to `0026`: schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations, syllabus, chat limit, study rewards, reminders, busy times, translations, task reassignment, focus timer, study rooms |
-| `supabase/functions/` | `generate-plan`, `reschedule-session`, `process-document`, and `_shared/` validators with tests |
+| `supabase/migrations/` | `0001` to `0028` (no `0024`): schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations, syllabus, chat limit, study rewards, reminders, busy times, translations, task reassignment, focus timer, study rooms, copilot limit, recordings |
+| `supabase/functions/` | `generate-plan`, `reschedule-session`, `process-document`, `process-recording`, and `_shared/` validators with tests |
 | `supabase/tests/` | SQL tests run on PGlite by `npm test` |
 
 ## 4. Data model
@@ -103,6 +103,7 @@ defaulting to `auth.uid()`.
 | `study_rooms`, `study_room_members`, `study_room_goals` | Shared timer and goals | Membership RLS. The timer is written only by `control_room_timer()` (ADR 0019). Realtime reloads open rooms. |
 | `quiz_attempts` | A submitted quiz | Answers, score, total. A trigger calculates score and total; clients send only the answers. |
 | `document_jobs` | One row per processing run | Rate limit (20 per 24 h). Service role only. |
+| `recording_runs` | One row per transcription attempt | 2 recordings per 24 h, 3 attempts each. Service role only. |
 | `profiles` | Name and email | Written by triggers on `auth.users`; visible to people sharing a project. |
 | `group_projects`, `project_members`, `tasks` | Group work | Access by membership. Members are added only through `add_project_member`. `group_projects.course_label` copies the course code for display, because members cannot read the owner's courses. Only the owner can delete a task or the project. `tasks.completed_at` follows the `DONE` status, set by a trigger. |
 | `notifications` | In-app notifications | Types `DEADLINE`, `TASK_ASSIGNED`, `DOCUMENT_READY`, `EXAM_SOON`, `MISSED_SESSION`, `BEHIND`. Unique `dedupe_key` per user. |
@@ -240,6 +241,8 @@ OpenAI-compatible `chat/completions` call configured by `LLM_BASE_URL`,
 
 - **Study plans** (`generate-plan`, ADR 0007): the LLM proposes sessions, fixed
   rules decide whether they are accepted.
+- **Recordings** (`process-recording`, ADR 0013): Groq Whisper writes the transcript; the summary and quiz then
+  use at most 18,000 characters taken evenly across it. Audio is deleted once the transcript is saved.
 - **Summary and quiz** (`process-document`, ADR 0008): runs after the `202`,
   never in the request path.
 - **Flashcards** (`generate-flashcards`, ADR 0010): on request, inside the request path.
@@ -282,6 +285,7 @@ RLS) and these functions, all `POST` with the user's JWT:
 | `generate-plan` | `exam_ids`, `weekly_hours`, `tz_offset_minutes`, `day_start_hour`, `day_end_hour`, `topics?`, `rebalance?` | `200 { sessions }` | `NoUpcomingExams` 422, `NothingToRebalance` 422, `PlanGenerationFailed` 502, `PlanChanged` 409, `RateLimited` 429 |
 | `reschedule-session` | `session_id`, `starts_at`, window, `weekly_hours?` | `200 { starts_at }` | `RescheduleRejected` 422 with `reason`, `NotFound` 404 |
 | `process-document` | `document_id` | `202 { document_id }` | `AlreadyProcessing` 409, `RateLimited` 429, `NotFound` 404 |
+| `process-recording` | `document_id` | `202 { document_id }` | `AlreadyProcessing` 409, `RateLimited` 429, `NotFound` 404, `NotARecording` 400 |
 | `generate-flashcards` | `document_id` | `200 { created }` | `NotReady` 409, `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
 | `explain-answer` | `document_id`, `question_index` | `200 { explanation }` | `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
 | `ask-lecture` | `document_id`, `question`, `history?` | `200 { covered, answer, pages }` | `NotReady` 409, `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |

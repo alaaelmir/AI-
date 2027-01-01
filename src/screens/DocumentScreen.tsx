@@ -96,6 +96,9 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
       <Pressable accessibilityRole="button" style={tap} onPress={onBack}><Text style={styles.link}>‹ Back</Text></Pressable>
       <Text accessibilityRole="header" style={styles.title}>{doc.title}</Text>
       {doc.page_count != null && <Text style={styles.meta}>{doc.page_count} page(s)</Text>}
+      {doc.sampled && (
+        <Text style={styles.meta}>Long recording: the summary and quiz use parts taken from across it, not every word.</Text>
+      )}
 
       <Text accessibilityRole="header" style={styles.heading}>Summary</Text>
       <View accessibilityRole="radiogroup" accessibilityLabel="Summary language" style={styles.exports}>
