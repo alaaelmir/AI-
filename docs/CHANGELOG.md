@@ -12,6 +12,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Scope: AI lecture chat, push notifications and read-only offline study material are now planned after the MVP (#108, #118, #121). None is built.
 
 ### Added
+- Weak topics: new quiz questions carry a topic, and a course lists the topics you miss most with the lectures to revise (#93).
 - Upcoming can be filtered by type, course and overdue or upcoming, with "Clear filters" (#84).
 - Offline reading: the summary and flashcards of an opened lecture are kept on the device, read-only, and deleted on logout. A service worker lets the web app open without a connection (#121).
 - Busy times: add weekly classes or work on the Plan screen. Generate, rebalance and reschedule keep sessions out of them, and they do not count toward study limits. Migration 0021 with SQL tests (#120).

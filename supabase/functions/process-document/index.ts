@@ -169,7 +169,7 @@ async function courseContext(
 ): Promise<string> {
   const [course, earlier] = await Promise.all([
     db.from('courses').select('name, syllabus').eq('id', doc.course_id).maybeSingle(),
-    db.from('documents').select('title, summary')
+    db.from('documents').select('title, summary, quiz')
       .eq('course_id', doc.course_id)
       .eq('status', 'READY')
       .neq('id', doc.id)
@@ -233,7 +233,8 @@ async function askLlm(
     'Summarize the lecture below for a university student, then write a multiple-choice quiz about it.',
     'The summary is 100-300 words of plain prose.',
     'The quiz has exactly 5 questions. Each has exactly 4 distinct options and exactly one correct option.',
-    'Reply with JSON only: {"summary":string,"quiz":[{"question":string,"options":[string,string,string,string],"correct_index":integer 0-3}]}',
+    'Give each question a topic: the subject it tests, in 1 to 4 words and at most 60 characters. If the background lists topics used so far and one fits, reuse it exactly.',
+    'Reply with JSON only: {"summary":string,"quiz":[{"question":string,"options":[string,string,string,string],"correct_index":integer 0-3,"topic":string}]}',
     ...(context
       ? [
           'The background about the course only helps you use its terms and see what it stresses. Summarize and quiz the lecture alone; ask nothing that only the background answers.',

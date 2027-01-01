@@ -6,6 +6,7 @@ const question = (over: Record<string, unknown> = {}) => ({
   question: 'What does binary search halve?',
   options: ['The input', 'The search space', 'The key', 'The memory'],
   correct_index: 1,
+  topic: 'Searching',
   ...over,
 });
 const good = (over: Record<string, unknown> = {}) => ({
@@ -87,4 +88,13 @@ test('fitPages never splits a surrogate pair', () => {
   const out = fitPages(['\u{1F600}'.repeat(10), '\u{1F600}'.repeat(10)], 12);
   assert.ok(out.isWellFormed());
   assert.ok(out.length <= 12);
+});
+
+test('requires a short topic on every question and trims it', () => {
+  const withQ = (q: unknown) => good({ quiz: [q, question(), question(), question(), question()] });
+  for (const topic of [undefined, '', '   ', 7, 'x'.repeat(61)]) {
+    assert.equal(validateDocumentResult(withQ(question({ topic }))).ok, false);
+  }
+  const r = validateDocumentResult(withQ(question({ topic: '  Sorting  ' })));
+  assert.equal(r.ok && r.value.quiz[0].topic, 'Sorting');
 });

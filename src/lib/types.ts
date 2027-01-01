@@ -37,7 +37,7 @@ export type StudySession = {
 export const ITEM_COLUMNS =
   'id, course_id, type, title, due_at, done, weight, est_hours, hours_logged, duration_min, topics';
 
-export type QuizQuestion = { question: string; options: string[]; correct_index: number };
+export type QuizQuestion = { question: string; options: string[]; correct_index: number; topic?: string };
 
 export type Doc = {
   id: string;
