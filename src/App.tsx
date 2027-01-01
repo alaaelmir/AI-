@@ -1,16 +1,25 @@
 import { Session } from '@supabase/supabase-js';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ErrorNotice } from './components/Form';
+import { offlineCache, useOnline } from './lib/offline';
+import type { SavedUser } from './lib/offline-cache';
 import { supabase } from './lib/supabase';
 import AuthScreen from './screens/AuthScreen';
 import HomeScreen from './screens/HomeScreen';
+import OfflineScreen from './screens/OfflineScreen';
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  // Who the saved lectures belong to; set while signed in on this device.
+  const [savedUser, setSavedUser] = useState<SavedUser | null>(null);
+  const [reading, setReading] = useState(false);
+  const online = useOnline();
+  // Opened without a connection: the normal screens could load nothing.
+  const startedOffline = useRef(!online);
 
   const start = useCallback(async () => {
     setFailed(false);
@@ -28,9 +37,34 @@ export default function App() {
 
   useEffect(() => {
     start();
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    offlineCache.user().then(setSavedUser);
+    const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
+      setSession(next);
+      // Logging out deletes the saved lectures. A failed refresh while offline does not sign out.
+      if (event === 'SIGNED_OUT') {
+        setSavedUser(null);
+        offlineCache.clear().catch(() => {});
+      } else if (next) {
+        const user = { id: next.user.id, email: next.user.email ?? '' };
+        setSavedUser(user);
+        offlineCache.setUser(user).catch(() => {});
+      }
+    });
     return () => sub.subscription.unsubscribe();
   }, [start]);
+
+  useEffect(() => {
+    if (!online) return;
+    setReading(false);
+    // Reconnected after starting offline: load the session again.
+    if (startedOffline.current) { startedOffline.current = false; start(); }
+  }, [online, start]);
+
+  // Production web only, so the dev server is never served from a cache.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || __DEV__ || !('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.register('sw.js').catch(() => console.warn('Offline support is not available.'));
+  }, []);
 
   // React Native Web removes the browser focus ring. Keyboard users need a visible one (WCAG 2.4.7).
   useEffect(() => {
@@ -40,6 +74,11 @@ export default function App() {
     document.head.appendChild(style);
     return () => { style.remove(); };
   }, []);
+
+  // Before the loading check: offline, restoring an expired session can take a long time.
+  if (savedUser && ((!online && (!session || startedOffline.current)) || (failed && !session))) {
+    return <OfflineScreen offline={!online} />;
+  }
 
   if (loading) {
     return (
@@ -61,7 +100,21 @@ export default function App() {
     <>
       <StatusBar style="auto" />
       {session ? (
-        <HomeScreen email={session.user.email ?? ''} />
+        <View style={styles.full}>
+          {!online && !reading && (
+            <View accessibilityRole="alert" style={styles.offline}>
+              <Text style={styles.offlineText}>You are offline. Changes will not be saved.</Text>
+              <Pressable accessibilityRole="button" style={styles.offlineButton} onPress={() => setReading(true)}>
+                <Text style={styles.offlineLink}>Read saved lectures</Text>
+              </Pressable>
+            </View>
+          )}
+          {/* Hidden, not removed, so a dropped connection does not lose what was typed. */}
+          <View style={[styles.full, reading && styles.hidden]}>
+            <HomeScreen email={session.user.email ?? ''} />
+          </View>
+          {reading && <OfflineScreen offline={!online} onBack={() => setReading(false)} />}
+        </View>
       ) : (
         <AuthScreen />
       )}
@@ -71,4 +124,10 @@ export default function App() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: '#f4f1ea' },
+  full: { flex: 1 },
+  hidden: { display: 'none' },
+  offline: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 8, backgroundColor: '#fff4f0' },
+  offlineText: { color: '#b00020', fontWeight: '700' },
+  offlineButton: { minHeight: 44, justifyContent: 'center' },
+  offlineLink: { color: '#c43418', fontWeight: '700', textDecorationLine: 'underline' },
 });
