@@ -1,11 +1,11 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { BusyTimes } from '../components/BusyTimes';
 import { Field, FoldingForm } from '../components/Form';
 import FocusTimer from '../components/FocusTimer';
-import { replaceConfirmText, sessionsToReplace } from '../lib/plan';
+import { nextUnfinishedSession, planDayTitle, replaceConfirmText, sessionsToReplace, todaySectionIndex } from '../lib/plan';
 import { validateReschedule } from '../lib/reschedule';
 import { card, cardShadow, chipTone, coral, green, ink, muted, tap, toneGreen } from '../lib/design';
 import { supabase } from '../lib/supabase';
@@ -54,6 +54,8 @@ export default function PlanScreen() {
 
   const loaded = useFirstLoad(load);
   const [moving, submitMove] = useSubmit();
+  const listRef = useRef<SectionList<Session>>(null);
+  const scrolledToToday = useRef(false);
 
   const toggleExam = (id: string) => {
     setReplaceCount(0);
@@ -168,9 +170,7 @@ export default function PlanScreen() {
 
   // One section per local calendar day (FR-2.5), sessions already sorted by start.
   const days = sessions.reduce<{ title: string; data: Session[] }[]>((acc, s) => {
-    const title = new Date(s.starts_at).toLocaleDateString(undefined, {
-      weekday: 'long', month: 'short', day: 'numeric',
-    });
+    const title = planDayTitle(s.starts_at);
     const last = acc[acc.length - 1];
     if (last?.title === title) last.data.push(s);
     else acc.push({ title, data: [s] });
@@ -178,6 +178,20 @@ export default function PlanScreen() {
   }, []);
 
   const missed = sessions.filter((s) => !s.done && Date.parse(s.starts_at) < Date.now()).length;
+  const upNext = nextUnfinishedSession(sessions);
+  const todayTitle = planDayTitle(new Date().toISOString());
+
+  useEffect(() => {
+    if (!loaded || scrolledToToday.current || days.length === 0) return;
+    const index = todaySectionIndex(days.map((d) => d.title), todayTitle);
+    if (index < 0) return;
+    scrolledToToday.current = true;
+    // Wait a tick so the section headers exist before the list jumps to today.
+    const timer = setTimeout(() => {
+      listRef.current?.scrollToLocation({ sectionIndex: index, itemIndex: 0, animated: true });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [loaded, days, todayTitle]);
 
   const titleOf = (id: string) => exams.find((e) => e.id === id)?.title ?? 'Exam';
 
@@ -255,7 +269,22 @@ export default function PlanScreen() {
 
   return (
     <View style={styles.container}>
+      {upNext && (
+        <View style={styles.upNext}>
+          <Text style={styles.label}>Up next</Text>
+          <Text style={styles.itemTitle}>{upNext.topic}</Text>
+          <Text style={styles.meta}>
+            {titleOf(upNext.exam_id)} · {new Date(upNext.starts_at).toLocaleString([], {
+              weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+            })} · {upNext.duration_minutes} min
+          </Text>
+          <Pressable accessibilityRole="button" style={styles.button} onPress={() => toggleSession(upNext)}>
+            <Text style={styles.buttonText}>Mark done</Text>
+          </Pressable>
+        </View>
+      )}
       <SectionList
+        ref={listRef}
         sections={days}
         scrollEventThrottle={100}
         ListHeaderComponent={settings}
@@ -266,7 +295,11 @@ export default function PlanScreen() {
         }}
         keyExtractor={(s) => s.id}
         ListEmptyComponent={loaded ? <Text style={styles.empty}>No study sessions yet.</Text> : <Loading />}
-        renderSectionHeader={({ section }) => <Text style={styles.day}>{section.title}</Text>}
+        renderSectionHeader={({ section }) => (
+          <Text style={[styles.day, section.title === todayTitle && styles.dayToday]}>
+            {section.title === todayTitle ? `${section.title} · Today` : section.title}
+          </Text>
+        )}
         renderItem={({ item }) => {
           const tone = chipTone(exams.findIndex((e) => e.id === item.exam_id));
           const clash = !item.done && Date.parse(item.starts_at) > Date.now()
@@ -315,6 +348,10 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   notice: { marginBottom: 10 },
   day: { fontWeight: '800', fontSize: 16, color: ink, paddingTop: 8, paddingBottom: 8 },
+  dayToday: { color: coral, backgroundColor: '#fff4f0', borderRadius: 12, paddingHorizontal: 10 },
+  upNext: {
+    gap: 6, backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow,
+  },
   link: { color: coral, fontWeight: '700' },
   moveButton: { backgroundColor: coral, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12 },
   label: { fontWeight: '700', fontSize: 13, color: ink },

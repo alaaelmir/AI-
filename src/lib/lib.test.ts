@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { card, CHIP_TONES, chipTone, coral, courseMark, cream, firstName, green, greetingFor, initials, muted, teal } from './design.ts';
 import { buildDashboard } from './dashboard.ts';
 import { dayKey, groupByDay, monthGrid, shiftMonth } from './calendar.ts';
-import { replaceConfirmText, sessionsToReplace } from './plan.ts';
+import { nextUnfinishedSession, planDayTitle, replaceConfirmText, sessionsToReplace, todaySectionIndex } from './plan.ts';
 import { validateReschedule } from './reschedule.ts';
 import type { Course, Item, StudySession } from './types.ts';
 import { openUpcoming } from './upcoming.ts';
@@ -69,6 +69,22 @@ test('generate counts only unfinished sessions of the selected exams', () => {
 test('replace confirmation names the unfinished session count', () => {
   assert.match(replaceConfirmText(1), /1 unfinished session/);
   assert.match(replaceConfirmText(3), /3 unfinished sessions/);
+});
+
+test('up next is the earliest unfinished session, or none when all are done', () => {
+  const rows = [
+    session({ id: 'done', starts_at: new Date(2026, 10, 4, 9).toISOString(), done: true }),
+    session({ id: 'later', starts_at: new Date(2026, 10, 5, 9).toISOString(), done: false }),
+    session({ id: 'next', starts_at: new Date(2026, 10, 4, 15).toISOString(), done: false }),
+  ];
+  assert.equal(nextUnfinishedSession(rows)?.id, 'next');
+  assert.equal(nextUnfinishedSession(rows.map((s) => ({ ...s, done: true }))), null);
+});
+
+test('today section index matches the plan day title', () => {
+  const today = planDayTitle(now.toISOString());
+  assert.equal(todaySectionIndex(['Monday', today, 'Wednesday'], today), 1);
+  assert.equal(todaySectionIndex(['Monday'], today), -1);
 });
 
 const rules = { dayStartHour: 8, dayEndHour: 22, examDueAt: new Date(2026, 10, 20, 9).toISOString() };
