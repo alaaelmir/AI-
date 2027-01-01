@@ -239,7 +239,6 @@ object is not used.
 | Supabase Auth | Accounts and sessions | Email and password |
 | Supabase Storage | Lecture PDFs | Private `lectures` bucket, PDF only, 10 MB, per-user folder policies |
 | Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0022` in `supabase/migrations/` |
-| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0021` in `supabase/migrations/` |
 | Supabase Edge Functions | LLM and privileged work | `generate-plan`, `process-document`, `reschedule-session` |
 | `pg_cron` | Deadline reminders | Scans every 15 minutes (migration `0007`; the extension must be enabled) |
 | Notifications | Reminders | In-app `notifications` rows; no email in v1; push planned after the MVP (#118) |
