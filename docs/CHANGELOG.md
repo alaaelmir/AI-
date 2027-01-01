@@ -15,6 +15,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Upcoming cards fill the screen width on a phone instead of running off the edge (#88).
 
 ### Changed
+- The copilot has an animated robot, and on wide screens sits under Next up.
 - New look: cream pages with pastel cards, a dark sidebar with section names and Log out, and a dashboard with the calendar and day timeline on the right.
 - FR-6.3 accepts the Supabase Auth default session lifetimes (1-hour access token, single-use refresh token without expiry) and is marked Done (#194).
 - Zero Data Retention was turned on in the Groq console on 2027-01-01; the retention review and NFR-7 status record it (#192).
