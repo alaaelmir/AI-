@@ -1,6 +1,6 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { BusyTimes } from '../components/BusyTimes';
 import { Field, FoldingForm } from '../components/Form';
@@ -53,6 +53,8 @@ export default function PlanScreen() {
   const [names, setNames] = useState<{ exams: ExamName[]; courses: CourseName[] }>({ exams: [], courses: [] });
   const [filter, setFilter] = useState(DEFAULT_FILTER);
   const [openedDays, setOpenedDays] = useState<ReadonlySet<string>>(new Set<string>());
+  // Same breakpoint as Upcoming: room for the side rail and two readable cards.
+  const columns = useWindowDimensions().width >= 900 ? 2 : 1;
 
   const load = useCallback(async () => {
     const [e, s, b] = await Promise.all([
@@ -80,7 +82,7 @@ export default function PlanScreen() {
 
   const loaded = useFirstLoad(load);
   const [moving, submitMove] = useSubmit();
-  const listRef = useRef<SectionList<Session>>(null);
+  const listRef = useRef<SectionList<Session[]>>(null);
   const scrolledToToday = useRef(false);
 
   const toggleExam = (id: string) => {
@@ -269,6 +271,7 @@ export default function PlanScreen() {
         open={formOpen || (loaded && sessions.length === 0)}
         onToggle={setFormOpen}
         openLabel="Plan settings"
+        icon={'⚙\uFE0E'}
         title="Plan settings"
       >
         <Text style={styles.label}>Exams to plan for</Text>
@@ -339,6 +342,57 @@ export default function PlanScreen() {
     </>
   );
 
+  function renderCard(item: Session) {
+    const course = courseFor(item.exam_id);
+    const tone = toneFor(course?.id);
+    const status = STATUS[sessionStatus(item, now)];
+    const clash = !item.done && Date.parse(item.starts_at) > Date.now()
+      ? clashingBlock(item.starts_at, item.duration_minutes, busyTimes ?? [])
+      : undefined;
+    return (
+      <View key={item.id} style={[styles.row, columns > 1 && styles.cell]}>
+        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: item.done }}
+          accessibilityLabel={`Done: ${item.topic}`}
+          onPress={() => toggleSession(item)} style={[styles.badge, { backgroundColor: item.done ? toneGreen.bg : tone.bg }]}>
+          <Text style={{ color: item.done ? green : tone.fg, fontWeight: '800' }}>{item.done ? '✓' : '✦'}</Text>
+        </Pressable>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[styles.itemTitle, item.done && styles.done]}>{item.topic}</Text>
+          <View style={styles.tags}>
+            <Text style={[styles.tag, { backgroundColor: status.bg, color: status.fg }]}>{status.label}</Text>
+            <Text style={styles.meta}>{relativeDay(item.starts_at, now)}</Text>
+            {course && (
+              <Text style={[styles.tag, { backgroundColor: tone.bg, color: tone.fg }]}>
+                {courseMark(course.name, course.code)} · {course.name}
+              </Text>
+            )}
+          </View>
+          <Text style={styles.meta}>
+            {titleOf(item.exam_id)} · {new Date(item.starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {item.duration_minutes} min
+          </Text>
+          {clash && <Text style={styles.error}>Clashes with a busy time: {clash.label}</Text>}
+          {!item.done && (
+            <Pressable accessibilityRole="button" style={tap} onPress={() => { setMoveId(moveId === item.id ? null : item.id); setMoveText(''); }}>
+              <Text style={styles.link}>Reschedule</Text>
+            </Pressable>
+          )}
+          {moveId === item.id && (
+            <>
+            <View style={styles.window}>
+              <TextInput accessibilityLabel="New date and time" style={[styles.input, { flex: 1 }]} placeholder="YYYY-MM-DD HH:MM"
+                value={moveText} onChangeText={setMoveText} />
+              <Pressable accessibilityRole="button" style={[styles.moveButton, moving && styles.disabled]} disabled={moving} onPress={() => submitMove(() => reschedule(item))}>
+                <Text style={styles.buttonText}>{moving ? 'Moving…' : 'Move'}</Text>
+              </Pressable>
+            </View>
+            <Text style={styles.meta}>Format: YYYY-MM-DD HH:MM, for example 2026-12-15 14:00.</Text>
+            </>
+          )}
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <View style={styles.progressCard}>
@@ -370,7 +424,8 @@ export default function PlanScreen() {
       )}
       <SectionList
         ref={listRef}
-        sections={days}
+        // A SectionList has no columns, so each of its items is one row of cards.
+        sections={days.map((d) => ({ ...d, data: toRows(d.data, columns) }))}
         scrollEventThrottle={100}
         ListHeaderComponent={settings}
         onScroll={(e) => {
@@ -378,7 +433,7 @@ export default function PlanScreen() {
           // Keep them open while the replace confirmation is showing.
           if (formOpen && !busy && replaceCount === 0 && e.nativeEvent.contentOffset.y > 24) setFormOpen(false);
         }}
-        keyExtractor={(s) => s.id}
+        keyExtractor={(row) => row[0].id}
         ListEmptyComponent={!loaded ? <Loading /> : sessions.length === 0
           ? <Text style={styles.empty}>No study sessions yet.</Text>
           : (
@@ -400,59 +455,20 @@ export default function PlanScreen() {
             </Pressable>
           );
         }}
-        renderItem={({ item }) => {
-          const course = courseFor(item.exam_id);
-          const tone = toneFor(course?.id);
-          const status = STATUS[sessionStatus(item, now)];
-          const clash = !item.done && Date.parse(item.starts_at) > Date.now()
-            ? clashingBlock(item.starts_at, item.duration_minutes, busyTimes ?? [])
-            : undefined;
-          return (
-          <View style={styles.row}>
-            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: item.done }}
-              accessibilityLabel={`Done: ${item.topic}`}
-              onPress={() => toggleSession(item)} style={[styles.badge, { backgroundColor: item.done ? toneGreen.bg : tone.bg }]}>
-              <Text style={{ color: item.done ? green : tone.fg, fontWeight: '800' }}>{item.done ? '✓' : '✦'}</Text>
-            </Pressable>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[styles.itemTitle, item.done && styles.done]}>{item.topic}</Text>
-              <View style={styles.tags}>
-                <Text style={[styles.tag, { backgroundColor: status.bg, color: status.fg }]}>{status.label}</Text>
-                <Text style={styles.meta}>{relativeDay(item.starts_at, now)}</Text>
-                {course && (
-                  <Text style={[styles.tag, { backgroundColor: tone.bg, color: tone.fg }]}>
-                    {courseMark(course.name, course.code)} · {course.name}
-                  </Text>
-                )}
-              </View>
-              <Text style={styles.meta}>
-                {titleOf(item.exam_id)} · {new Date(item.starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {item.duration_minutes} min
-              </Text>
-              {clash && <Text style={styles.error}>Clashes with a busy time: {clash.label}</Text>}
-              {!item.done && (
-                <Pressable accessibilityRole="button" style={tap} onPress={() => { setMoveId(moveId === item.id ? null : item.id); setMoveText(''); }}>
-                  <Text style={styles.link}>Reschedule</Text>
-                </Pressable>
-              )}
-              {moveId === item.id && (
-                <>
-                <View style={styles.window}>
-                  <TextInput accessibilityLabel="New date and time" style={[styles.input, { flex: 1 }]} placeholder="YYYY-MM-DD HH:MM"
-                    value={moveText} onChangeText={setMoveText} />
-                  <Pressable accessibilityRole="button" style={[styles.moveButton, moving && styles.disabled]} disabled={moving} onPress={() => submitMove(() => reschedule(item))}>
-                    <Text style={styles.buttonText}>{moving ? 'Moving…' : 'Move'}</Text>
-                  </Pressable>
-                </View>
-                <Text style={styles.meta}>Format: YYYY-MM-DD HH:MM, for example 2026-12-15 14:00.</Text>
-                </>
-              )}
-            </View>
+        renderItem={({ item: row }) => (
+          <View style={columns > 1 ? styles.cards : undefined}>
+            {row.map(renderCard)}
+            {/* Keeps a card that is alone in its row at half width. */}
+            {row.length < columns && <View style={[styles.cell, styles.spacer]} />}
           </View>
-          );
-        }}
+        )}
       />
     </View>
   );
+}
+
+function toRows<T>(list: T[], size: number): T[][] {
+  return Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
 }
 
 function FilterChip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
@@ -469,7 +485,11 @@ const styles = StyleSheet.create({
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
   tag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, fontSize: 12, fontWeight: '700', overflow: 'hidden' },
   emptyBox: { alignItems: 'center' },
-  container: { flex: 1 },
+  container: { flex: 1, width: '100%', maxWidth: 900, alignSelf: 'center' },
+  cards: { flexDirection: 'row', gap: 10 },
+  cell: { flex: 1 },
+  // The card's side padding counts towards its width, so the empty half needs the same.
+  spacer: { paddingHorizontal: 14 },
   notice: { marginBottom: 10 },
   progressCard: { gap: 8, backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow },
   track: { height: 10, borderRadius: 5, backgroundColor: '#f4f1ea', overflow: 'hidden' },

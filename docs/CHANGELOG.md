@@ -8,6 +8,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ## [Unreleased]
 
 ### Changed
+- Plan is at most 900px wide and centred, shows sessions in two columns on wide screens, and the "Plan settings" button has a settings icon instead of "+" (#102).
 - Upcoming is grouped into Overdue, This week and Later with a count each, and overdue items have a small badge instead of red text (#87).
 - Upcoming is at most 900px wide and centred, shows two columns on wide screens and one on narrow ones, with more compact cards (#86).
 - The database now calculates the quiz score from the saved answers and the document's quiz; the app can no longer send its own. Earlier attempts are unchanged. Migration 0013 with SQL tests (#105).
