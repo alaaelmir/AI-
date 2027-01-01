@@ -116,7 +116,7 @@ export default function UpcomingScreen() {
     const wt = optionalNumber(weight, 0, 100);
     const dur = optionalNumber(duration, 1, 720);
     if (type === 'assignment' && est === undefined) return setError('Estimated hours must be 0 to 500.');
-    if (type === 'assignment' && wt === undefined) return setError('Weight must be 0 to 100.');
+    if (wt === undefined) return setError('Weight must be 0 to 100.');
     if (type === 'exam' && (dur === undefined || (dur !== null && !Number.isInteger(dur)))) {
       return setError('Duration must be whole minutes, 1 to 720.');
     }
@@ -127,7 +127,7 @@ export default function UpcomingScreen() {
       title: title.trim(),
       due_at: dueAt.toISOString(),
       est_hours: type === 'assignment' ? est : null,
-      weight: type === 'assignment' ? wt : null,
+      weight: wt, // exams too: the syllabus import saves one (#92)
       duration_min: type === 'exam' ? dur : null,
       topics: type === 'exam' ? topics.trim() || null : null,
     };
@@ -316,12 +316,12 @@ export default function UpcomingScreen() {
         </View>
         <Field label="Title" placeholder={type === 'exam' ? 'Algorithms midterm' : 'Lab 3 report'} value={title} onChangeText={setTitle} />
         <Field label="Due date" placeholder="2026-12-15" hint="Format: YYYY-MM-DD" value={due} onChangeText={setDue} />
+        <Field label="Weight (%, optional)" placeholder="20" keyboardType="numeric"
+          value={weight} onChangeText={setWeight} />
         {type === 'assignment' ? (
           <View style={styles.chips}>
             <Field style={styles.half} label="Estimated hours" placeholder="6" keyboardType="numeric"
               value={estHours} onChangeText={setEstHours} />
-            <Field style={styles.half} label="Weight (%)" placeholder="20" keyboardType="numeric"
-              value={weight} onChangeText={setWeight} />
           </View>
         ) : (
           <View style={styles.chips}>

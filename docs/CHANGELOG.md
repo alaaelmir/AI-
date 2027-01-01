@@ -8,6 +8,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ## [Unreleased]
 
 ### Fixed
+- Editing an exam in Upcoming no longer erases its weight. Exams now have a Weight field.
 - Upcoming cards fill the screen width on a phone instead of running off the edge (#88).
 
 ### Changed
