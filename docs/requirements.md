@@ -166,6 +166,8 @@ flow. They are listed here because the app has an Alerts tab for them.
 | FR-7.4 | A student is reminded once of an open exam 1 to 3 days away, and once of a study session that ended unfinished in the last 24 hours. |
 | FR-7.5 | A student with 3 or more unfinished study sessions in the last 7 days, or 2 or more overdue items, is told they are falling behind, at most once a week (UTC). |
 | FR-7.6 | A student can switch each notification type off; no notification of that type is then created. |
+| FR-7.7 | (Could, planned, not built) A student can turn phone notifications on in the Android app. The app asks for permission then, and stores the device token for that account only; signing out removes it. |
+| FR-7.8 | (Could, planned, not built) While the app is closed, a new notification is pushed to the student's registered phones with generic text: no course, title or name (ADR 0017). |
 
 ## 4. Use cases (key)
 
@@ -342,6 +344,7 @@ noted; **Not built** = no code.
 | FR-8.1 to FR-8.3 | Done | "Your progress" card on the Dashboard, settings in Profile, `lib/rewards.ts`; migration 0019, `study_rewards.sql`. |
 | FR-7.1 to FR-7.3 | Done | Alerts tab; triggers on tasks and documents; dedupe key per event. |
 | FR-7.4 to FR-7.6 | Done | Migration 0020, run by the 15-minute deadline scan; switches in Profile; `reminders.sql`. |
+| FR-7.7 to FR-7.8 | Not built | Decided in ADR 0017 (proposed); no code yet. |
 
 ### 12.1 Screens
 
