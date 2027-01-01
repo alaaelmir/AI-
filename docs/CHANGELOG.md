@@ -8,6 +8,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ## [Unreleased]
 
 ### Fixed
+- CI rejects a migration numbered at or below the latest on main, stops early if a Windows runner would use WSL, and cancels outdated runs of a PR (#195).
 - When the shared AI rate limit is reached, the app says the service is busy and the run does not count against the daily limit (#204).
 - Dark mode now covers the dashboard cards, course cards, study rooms, lecture tools, quiz choices and project members, which stayed light or unreadable (#196).
 - Editing an exam in Upcoming no longer erases its weight. Exams now have a Weight field.
