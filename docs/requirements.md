@@ -352,7 +352,7 @@ noted; **Not built** = no code.
 | FR-1.7 | Done | `create_deadline_notifications()` runs every 15 minutes via `pg_cron` (needs the extension enabled); skips archived courses. |
 | FR-1.8 | Done | "Export calendar" on the Upcoming tab, web only. Sessions are timed (UTC), deadlines are all-day. One-time copy, not a subscription. Logic: `src/lib/ics.ts`. |
 | FR-1.9 | Done | Shown on the Upcoming tab. Formula: `src/lib/readiness.ts`, tested in `readiness.test.ts`. |
-| FR-1.10 | Partial | `extract-deadlines`, "Import from syllabus" on the course screen, `lib/deadline-import.ts` (ADR 0020). Known bug: an imported exam keeps its weight only until it is edited in Upcoming, which saves no weight for exams. |
+| FR-1.10 | Done | `extract-deadlines`, "Import from syllabus" on the course screen, `lib/deadline-import.ts` (ADR 0020). |
 | FR-2.1 | Done | As specified (hours, window, topics, time-zone offset). |
 | FR-2.2, FR-2.3 | Done | `NoUpcomingExams` returns 422 and creates nothing. |
 | FR-2.4 | Done | Enforced by the validator. |
