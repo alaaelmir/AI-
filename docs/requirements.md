@@ -139,6 +139,8 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | --- | --- |
 | FR-10.1 | A student runs a focus timer with a chosen focus length, break length, number of rounds and an optional objective. Time is computed from the clock, so a background tab or a closed screen does not change it. |
 | FR-10.2 | Finished or stopped sessions of at least one minute are saved, visible only to their owner, with totals for today and this week. |
+| FR-10.3 | A student creates a study room and invites classmates by email. Only members see it. Members share goals they can add and tick. |
+| FR-10.4 | Any member starts, pauses or stops one timer for the room; every member sees the same time. |
 
 ### FR-4 Group projects (Should) — MVP
 
@@ -360,6 +362,7 @@ noted; **Not built** = no code.
 | FR-5.1 to FR-5.5 | Done | Dashboard: "Study today" list (`lib/today.ts`), next 7 days, overdue, today's sessions, week hours, progress, assigned group tasks. |
 | FR-8.1 to FR-8.3 | Done | "Your progress" card on the Dashboard, settings in Profile, `lib/rewards.ts`; migration 0019, `study_rewards.sql`. |
 | FR-10.1, FR-10.2 | Done | Focus timer on the Plan screen, `lib/focus.ts`, `focus_logs`. |
+| FR-10.3, FR-10.4 | Done | Study rooms under Groups, `StudyRooms.tsx`, migration 0026 (ADR 0019). |
 | FR-9.1 to FR-9.4 | Done (web) | `lib/offline-cache.ts`, Offline screen, `public/sw.js`. Offline is detected in the browser only; a native build shows saved lectures only when loading the session fails. |
 | FR-7.1 to FR-7.3 | Done | Alerts tab; triggers on tasks and documents; dedupe key per event. |
 | FR-7.4 to FR-7.6 | Done | Migration 0020, run by the 15-minute deadline scan; switches in Profile; `reminders.sql`. |

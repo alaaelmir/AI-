@@ -12,6 +12,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Scope: AI lecture chat, push notifications and read-only offline study material are now planned after the MVP (#108, #118, #121). None is built.
 
 ### Added
+- Study rooms under Groups: invite classmates, run one shared focus timer and tick shared goals. Migration 0026 with SQL tests (#123, ADR 0019).
 - Focus timer on the Plan screen: focus and break rounds with an objective, history and totals. Time stays right in the background. Migration 0025 with SQL tests (#115).
 - Offline reading: the summary and flashcards of an opened lecture are kept on the device, read-only, and deleted on logout. A service worker lets the web app open without a connection (#121).
 - Busy times: add weekly classes or work on the Plan screen. Generate, rebalance and reschedule keep sessions out of them, and they do not count toward study limits. Migration 0021 with SQL tests (#120).
