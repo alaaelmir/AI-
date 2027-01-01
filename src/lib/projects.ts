@@ -21,3 +21,19 @@ export function memberError(message: string): string {
   if (message.includes('NotOwner')) return 'Only the project owner can add members.';
   return message;
 }
+
+export type MemberWork = { done: number; open: number; overdue: number };
+
+export const isOverdue = (t: Pick<Task, 'status' | 'due_at'>, now = new Date()): boolean =>
+  t.status !== 'DONE' && Date.parse(t.due_at) < now.getTime();
+
+// What each member has finished and still owes. Open includes overdue (#122).
+export function memberWork(
+  tasks: Pick<Task, 'assignee_id' | 'status' | 'due_at'>[], memberIds: string[], now = new Date(),
+): Record<string, MemberWork> {
+  return Object.fromEntries(memberIds.map((id) => {
+    const mine = tasks.filter((t) => t.assignee_id === id);
+    const done = mine.filter((t) => t.status === 'DONE').length;
+    return [id, { done, open: mine.length - done, overdue: mine.filter((t) => isOverdue(t, now)).length }];
+  }));
+}

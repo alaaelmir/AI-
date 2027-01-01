@@ -1,4 +1,6 @@
 import { useFirstLoad } from '../components/Busy';
+import ImportDeadlines from '../components/ImportDeadlines';
+import WeakTopics from '../components/WeakTopics';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { daysLeft, formatDue } from '../lib/dates';
@@ -96,6 +98,10 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
         })}
       </View>
 
+      {loaded && course.syllabus && !course.archived && (
+        <ImportDeadlines courseId={course.id} items={items} onSaved={load} />
+      )}
+
       <View style={styles.card}>
         <Text accessibilityRole="header" style={styles.section}>Lectures</Text>
         {loaded && docs.length === 0 && <Text style={styles.meta}>No lecture PDFs uploaded for this course.</Text>}
@@ -108,6 +114,8 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
           </Pressable>
         ))}
       </View>
+
+      <WeakTopics docs={docs} onOpen={setOpenId} />
     </ScrollView>
   );
 }

@@ -3,8 +3,10 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import ExplainAnswer from '../components/ExplainAnswer';
 import Flashcards from '../components/Flashcards';
 import StudyBuddy from '../components/StudyBuddy';
+import Translated, { Language, LANGUAGE_OPTIONS } from '../components/Translated';
 import { card, cardShadow, coral, green, ink, muted, tap } from '../lib/design';
 import { downloadTextFile, summaryExport, type SummaryKind } from '../lib/export-summary';
+import { offlineCache } from '../lib/offline';
 import { scoreQuiz } from '../lib/quiz';
 import { supabase } from '../lib/supabase';
 import { Doc } from '../lib/types';
@@ -16,6 +18,28 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [choosingFormat, setChoosingFormat] = useState(false);
+  const [language, setLanguage] = useState<Language>('original');
+
+  // The choice is kept on the account, so it follows the student to other lectures and devices.
+  useEffect(() => {
+    void supabase.auth.getUser().then(({ data }) => {
+      const saved = data.user?.user_metadata?.language;
+      if (LANGUAGE_OPTIONS.some((o) => o.id === saved)) setLanguage(saved);
+    });
+  }, []);
+
+  async function chooseLanguage(next: Language) {
+    setLanguage(next);
+    setError(null);
+    const { error } = await supabase.auth.updateUser({ data: { language: next } });
+    if (error) setError('Your language choice was not saved.');
+  }
+
+  // Opening a lecture keeps a copy for reading offline (#121). Failing to is not an error.
+  useEffect(() => {
+    offlineCache.save({ id: doc.id, title: doc.title, page_count: doc.page_count, summary: doc.summary ?? '' })
+      .catch(() => {});
+  }, [doc.id, doc.title, doc.page_count, doc.summary]);
 
   // Lectures processed before page text was stored get it filled in quietly (ADR 0009).
   // Nothing on this screen depends on it, so a failure is retried on the next visit.
@@ -74,7 +98,15 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
       {doc.page_count != null && <Text style={styles.meta}>{doc.page_count} page(s)</Text>}
 
       <Text accessibilityRole="header" style={styles.heading}>Summary</Text>
-      <Text>{doc.summary}</Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Summary language" style={styles.exports}>
+        {LANGUAGE_OPTIONS.map((o) => (
+          <Pressable key={o.id} accessibilityRole="radio" accessibilityState={{ checked: language === o.id }}
+            style={[styles.choice, language === o.id && styles.optionOn]} onPress={() => chooseLanguage(o.id)}>
+            <Text style={styles.choiceText}>{language === o.id ? '● ' : ''}{o.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Translated documentId={doc.id} language={language} original={doc.summary} />
       <Pressable accessibilityRole="button" style={styles.button} onPress={() => { setError(null); setChoosingFormat((open) => !open); }}>
         <Text style={styles.buttonText}>Save</Text>
       </Pressable>
@@ -124,7 +156,7 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
               </Pressable>
             );
           })}
-          {submitted && answers[qi] !== q.correct_index && <ExplainAnswer documentId={doc.id} questionIndex={qi} />}
+          {submitted && answers[qi] !== q.correct_index && <ExplainAnswer documentId={doc.id} questionIndex={qi} language={language} />}
         </View>
       ))}
 
