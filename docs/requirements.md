@@ -407,8 +407,8 @@ Groups (and a project view, study rooms), Alerts, Profile, Offline, plus sign in
 
 | ID | Status |
 | --- | --- |
-| NFR-1 | Not measured yet. `npm run perf` in `src/` measures it (see `docs/setup.md`, Performance measurements). Results to be pasted here after a run. |
-| NFR-2 | Upload is a storage put plus an insert; the function answers 202 before processing. Not measured yet: `npm run perf` times the upload and the 202. Results to be pasted here after a run. |
+| NFR-1 | Met on 2027-01-01 (`npm run perf`, one account on one machine over the public internet). Sequential reads: p95 166 ms, p50 128 ms, 120 reads. 10 reads in parallel: p95 217 ms, p50 133 ms, 300 reads. Target is p95 under 500 ms. The parallel run is 10 clients from one account, not the ~100 users in the requirement. |
+| NFR-2 | Met on 2027-01-01 (`npm run perf`). A 20-page PDF: upload (document row plus storage) max 451 ms, p50 386 ms. `process-document` answered 202 in 937 ms. Target is under 2 s. |
 | NFR-3 | Met on 2026-12-31 (`npm run perf`, one account): a 20-page PDF reached `READY` in 4.4 s and a 40-page PDF in 3.1 s. Before the 18,000-character cap (#89) both sizes ended `FAILED`. |
 | NFR-4 | Supabase Auth. HTTPS for the hosted Supabase project and the web app on GitHub Pages (https://alaaelmir.github.io/AI-/), deployed by `deploy.yml` after CI passes on `main`. |
 | NFR-5 | RLS on every table; functions check the caller's token and validate input and LLM output. |
