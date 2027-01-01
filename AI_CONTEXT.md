@@ -61,7 +61,7 @@ ADRs 0002–0006) is the post-MVP design, not what is in the repo.
 
 Current repo:
 - `src/` — Expo app (`screens/`, `components/`, `lib/`) and its tests
-- `supabase/` — `migrations/`, `functions/` (`generate-plan`, `reschedule-session`, `process-document`, `_shared/` validators), `tests/` (SQL)
+- `supabase/` — `migrations/`, `functions/` (`generate-plan`, `reschedule-session`, `process-document`, `process-recording`, `_shared/` validators), `tests/` (SQL)
 - `docs/` — requirements, architecture, ADRs, changelog, setup
 - `scripts/` — `setup.sh`, `update-structure.sh`, `check-docs.sh`, `check-deploy.sh`
 - `stack-appendices/` — Node appendix still useful; ignore python/other
@@ -75,7 +75,7 @@ Architecture rules (MVP):
 - The client reads and writes tables through `supabase-js`; anything privileged (LLM, PDF work, validated session move, forced status) goes through an Edge Function or a security-definer SQL function.
 - PDF and LLM work never runs in the client or inside a request path: `process-document` answers `202`, then works via `EdgeRuntime.waitUntil` (ADR 0008).
 - Only the `generate-plan`, `process-document`, `generate-flashcards`, `explain-answer`, `ask-lecture` and `ask-copilot` Edge Functions call the LLM (ADR 0007, 0008, 0010 to 0012, 0018); validate its output (`_shared/validate.ts`, `validate-doc.ts`, `validate-cards.ts`, `validate-explanation.ts`, `validate-chat.ts`) before saving.
-- Only the `generate-plan`, `process-document`, `generate-flashcards`, `explain-answer`, `ask-lecture`, `suggest-tasks`, `extract-deadlines` and `translate-text` Edge Functions call the LLM (ADR 0007, 0008, 0010 to 0012, 0014, 0016, 0020); validate its output (`_shared/validate.ts`, `validate-doc.ts`, `validate-cards.ts`, `validate-explanation.ts`, `validate-chat.ts`, `validate-tasks.ts`, `validate-deadlines.ts`, `validate-translation.ts`) before saving.
+- Only the `generate-plan`, `process-document`, `generate-flashcards`, `explain-answer`, `ask-lecture`, `suggest-tasks`, `extract-deadlines`, `translate-text` and `process-recording` Edge Functions call the LLM (ADR 0007, 0008, 0010 to 0012, 0014, 0016, 0020); validate its output (`_shared/validate.ts`, `validate-doc.ts`, `validate-cards.ts`, `validate-explanation.ts`, `validate-chat.ts`, `validate-tasks.ts`, `validate-deadlines.ts`, `validate-translation.ts`) before saving.
 - Post-MVP target (ADR 0002): API layer as single entry point, feature modules behind a repository layer, job worker for PDF/LLM, AI service adapter.
 
 ## 4. Conventions the assistant MUST follow

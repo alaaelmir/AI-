@@ -47,6 +47,8 @@ export type Doc = {
   status: 'PROCESSING' | 'READY' | 'FAILED';
   fail_reason: string | null;
   page_count: number | null;
+  kind: 'PDF' | 'AUDIO';
+  sampled: boolean; // a long recording: summary and quiz were made from parts of it
   summary: string | null;
   quiz: QuizQuestion[] | null;
   claimed_at: string | null;
@@ -54,7 +56,7 @@ export type Doc = {
 };
 
 export const DOC_COLUMNS =
-  'id, course_id, title, storage_path, status, fail_reason, page_count, summary, quiz, claimed_at, created_at';
+  'id, course_id, title, storage_path, status, fail_reason, page_count, summary, quiz, claimed_at, created_at, kind, sampled';
 
 export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'DONE';
 

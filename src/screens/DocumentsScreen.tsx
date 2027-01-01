@@ -1,13 +1,15 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import * as DocumentPicker from 'expo-document-picker';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import CourseChip from '../components/CourseChip';
 import { Loading, useFirstLoad } from '../components/Busy';
 import { FoldingForm } from '../components/Form';
 import { offlineCache } from '../lib/offline';
 import { card, cardShadow, chipTone, coral, courseMark, ink, muted, tap, toneGreen, toneOrange, tonePurple } from '../lib/design';
 import { isStale, MAX_UPLOAD_BYTES, validateUpload } from '../lib/quiz';
+import { audioType, clock, MAX_AUDIO_BYTES, recordingExtension, validateAudio } from '../lib/recording';
+import { canRecord, useRecorder } from '../lib/useRecorder';
 import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course, DOC_COLUMNS, Doc } from '../lib/types';
 import DocumentScreen from './DocumentScreen';
@@ -18,6 +20,23 @@ const MESSAGES: Record<string, string> = {
   LlmNotConfigured: 'The AI service is not set up yet.',
 };
 const POLL_MS = 3000;
+const BUCKETS = { PDF: 'lectures', AUDIO: 'recordings' } as const;
+const FUNCTIONS = { PDF: 'process-document', AUDIO: 'process-recording' } as const;
+
+type Audio = { blob: Blob; name: string; courseId: string };
+
+// Length of an audio file, where the browser can tell.
+function audioSeconds(uri: string): Promise<number | undefined> {
+  if (Platform.OS !== 'web') return Promise.resolve(undefined);
+  return new Promise((resolve) => {
+    const el = document.createElement('audio');
+    el.preload = 'metadata';
+    el.onloadedmetadata = () => resolve(el.duration);
+    el.onerror = () => resolve(undefined);
+    setTimeout(() => resolve(undefined), 5000);
+    el.src = uri;
+  });
+}
 
 export default function DocumentsScreen() {
   const [docs, setDocs] = useState<Doc[]>([]);
@@ -28,6 +47,15 @@ export default function DocumentsScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [consent, setConsent] = useState(false);
+  // A recording that is not uploaded yet, kept so a failed upload does not lose it.
+  const [unsent, setUnsent] = useState<Audio | null>(null);
+  const [recordCourse, setRecordCourse] = useState<string | null>(null);
+  const recorder = useRecorder((blob) => {
+    if (!recordCourse) return;
+    const name = `Recording ${new Date().toLocaleString()}.${recordingExtension(blob.type)}`;
+    sendAudio({ blob, name, courseId: recordCourse });
+  });
 
   const load = useCallback(async () => {
     const [d, c] = await Promise.all([
@@ -51,8 +79,8 @@ export default function DocumentsScreen() {
     return () => clearInterval(t);
   }, [working, load]);
 
-  async function process(documentId: string) {
-    const { error: fnError } = await supabase.functions.invoke('process-document', {
+  async function process(documentId: string, kind: Doc['kind']) {
+    const { error: fnError } = await supabase.functions.invoke(FUNCTIONS[kind], {
       body: { document_id: documentId },
     });
     if (!fnError) return;
@@ -74,44 +102,93 @@ export default function DocumentsScreen() {
 
     setBusy(true);
     try {
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) return setError('You are logged out.');
       const blob = await (await fetch(asset.uri)).blob();
       // The picker's size can be missing; the blob is the real thing.
       if (blob.size > MAX_UPLOAD_BYTES) return setError('The PDF is larger than 10 MB.');
-
-      const path = `${auth.user.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.pdf`;
-      const row = await supabase
-        .from('documents')
-        .insert({ course_id: courseId, title: asset.name.slice(0, 200), storage_path: path })
-        .select('id')
-        .single();
-      if (row.error) return setError(row.error.message);
-
-      const up = await supabase.storage.from('lectures').upload(path, blob, { contentType: 'application/pdf' });
-      if (up.error) {
-        await supabase.from('documents').delete().eq('id', row.data.id);
-        return setError(up.error.message);
-      }
-      setFormOpen(false);
-      await load();
-      await process(row.data.id);
-      await load();
+      await save(blob, asset.name, 'PDF', courseId);
     } finally {
       setBusy(false);
     }
   }
 
+  // Adds the row, uploads the file and starts processing. False if the file was not stored.
+  async function save(blob: Blob, name: string, kind: Doc['kind'], course: string): Promise<boolean> {
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) { setError('You are logged out.'); return false; }
+    // An audio name was validated, so it ends in a known extension; a PDF may have none.
+    const extension = kind === 'PDF' ? 'pdf' : name.slice(name.lastIndexOf('.') + 1).toLowerCase();
+    const path = `${auth.user.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`;
+    const row = await supabase
+      .from('documents')
+      .insert({ course_id: course, title: name.slice(0, 200), storage_path: path, kind })
+      .select('id')
+      .single();
+    if (row.error) { setError(row.error.message); return false; }
+
+    const contentType = kind === 'PDF' ? 'application/pdf' : audioType(name)!;
+    const up = await supabase.storage.from(BUCKETS[kind]).upload(path, blob, { contentType });
+    if (up.error) {
+      await supabase.from('documents').delete().eq('id', row.data.id);
+      setError(up.error.message);
+      return false;
+    }
+    setFormOpen(false);
+    await load();
+    await process(row.data.id, kind);
+    await load();
+    return true;
+  }
+
+  async function sendAudio(audio: Audio) {
+    setError(null);
+    setUnsent(audio);
+    const bad = validateAudio(audio.name, audio.blob.size);
+    if (bad) return setError(bad);
+    setBusy(true);
+    try {
+      if (await save(audio.blob, audio.name, 'AUDIO', audio.courseId)) {
+        setUnsent(null);
+        setConsent(false);
+      }
+    } catch {
+      setError('Upload failed. Check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function record() {
+    setError(null);
+    if (!courseId) return setError('Pick a course first (add one in the Courses tab).');
+    setRecordCourse(courseId);
+    const problem = await recorder.start();
+    if (problem) setError(problem);
+  }
+
+  async function uploadAudio() {
+    setError(null);
+    if (!courseId) return setError('Pick a course first (add one in the Courses tab).');
+    const picked = await DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true });
+    if (picked.canceled) return;
+    const asset = picked.assets[0];
+    const bad = validateAudio(asset.name, asset.size, await audioSeconds(asset.uri));
+    if (bad) return setError(bad);
+    const blob = await (await fetch(asset.uri)).blob();
+    if (blob.size > MAX_AUDIO_BYTES) return setError('The recording is larger than 25 MB.');
+    await sendAudio({ blob, name: asset.name, courseId });
+  }
+
   async function retry(d: Doc) {
     setError(null);
-    await process(d.id);
+    await process(d.id, d.kind);
     load();
   }
 
   async function remove(d: Doc) {
     setDeleteId(null);
     // Storage first: if it fails the row stays and the student can try again.
-    const rm = await supabase.storage.from('lectures').remove([d.storage_path]);
+    // A transcribed recording's audio is already gone, which is not an error.
+    const rm = await supabase.storage.from(BUCKETS[d.kind]).remove([d.storage_path]);
     if (rm.error) return setError(rm.error.message);
     const del = await supabase.from('documents').delete().eq('id', d.id);
     if (del.error) return setError(del.error.message);
@@ -136,13 +213,63 @@ export default function DocumentsScreen() {
         <Pressable accessibilityRole="button" style={[styles.button, busy && styles.disabled]} onPress={upload} disabled={busy}>
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Choose PDF</Text>}
         </Pressable>
+        <Text style={styles.docTitle}>Or a lecture recording</Text>
+        <Text style={styles.meta}>
+          Up to 30 minutes and 25 MB, 2 recordings a day. The audio is sent to Groq to be written down, then deleted.
+        </Text>
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: consent }}
+          style={styles.consent}
+          onPress={() => setConsent(!consent)}
+        >
+          <Text style={styles.link}>{consent ? '☑' : '☐'}</Text>
+          <Text style={[styles.meta, { flex: 1 }]}>
+            The lecturer and the people recorded agreed to this recording.
+          </Text>
+        </Pressable>
+        <View style={styles.chips}>
+          {canRecord && (
+            <Pressable
+              accessibilityRole="button"
+              style={[styles.button, styles.audioButton, (!consent || busy || recorder.recording) && styles.disabled]}
+              onPress={record}
+              disabled={!consent || busy || recorder.recording}
+            >
+              <Text style={styles.buttonText}>Record</Text>
+            </Pressable>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            style={[styles.button, styles.audioButton, (!consent || busy || recorder.recording) && styles.disabled]}
+            onPress={uploadAudio}
+            disabled={!consent || busy || recorder.recording}
+          >
+            <Text style={styles.buttonText}>Choose audio file</Text>
+          </Pressable>
+        </View>
       </FoldingForm>
+      {recorder.recording && (
+        <View style={styles.row}>
+          <Text accessibilityLiveRegion="polite" style={[styles.docTitle, { flex: 1 }]}>
+            Recording {clock(recorder.seconds)} of 30:00. Stay on this tab.
+          </Text>
+          <Pressable accessibilityRole="button" style={tap} onPress={recorder.stop}><Text style={styles.error}>Stop</Text></Pressable>
+        </View>
+      )}
+      {unsent && !busy && !recorder.recording && (
+        <View style={styles.row}>
+          <Text style={[styles.meta, { flex: 1 }]}>Not uploaded: {unsent.name}</Text>
+          <Pressable accessibilityRole="button" style={tap} onPress={() => sendAudio(unsent)}><Text style={styles.link}>Try again</Text></Pressable>
+          <Pressable accessibilityRole="button" style={tap} onPress={() => { setUnsent(null); setError(null); }}><Text style={styles.error}>Discard</Text></Pressable>
+        </View>
+      )}
       {error && <Text style={styles.error}>{error}</Text>}
       <FlatList
         data={docs}
         scrollEventThrottle={100}
         onScroll={(e) => {
-          if (formOpen && !busy && e.nativeEvent.contentOffset.y > 24) setFormOpen(false);
+          if (formOpen && !busy && !recorder.recording && e.nativeEvent.contentOffset.y > 24) setFormOpen(false);
         }}
         keyExtractor={(d) => d.id}
         ListEmptyComponent={loaded ? <Text style={styles.empty}>No lectures yet.</Text> : <Loading />}
@@ -163,7 +290,7 @@ export default function DocumentsScreen() {
                 {item.status === 'READY' && (
                   <Pressable accessibilityRole="button" style={tap} onPress={() => setOpenId(item.id)}><Text style={styles.link}>Open summary and quiz</Text></Pressable>
                 )}
-                {item.status === 'PROCESSING' && !stale && <Text style={styles.meta}>Processing…</Text>}
+                {item.status === 'PROCESSING' && !stale && <Text style={styles.meta}>{item.kind === 'AUDIO' ? 'Transcribing…' : 'Processing…'}</Text>}
                 {failed && (
                   <>
                     <Text style={styles.error}>
@@ -204,6 +331,8 @@ const styles = StyleSheet.create({
   courseInfo: { gap: 2, backgroundColor: '#f8f6f1', borderRadius: 14, padding: 12 },
   container: { flex: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  consent: { flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 44 },
+  audioButton: { flexGrow: 1 },
   button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
   disabled: { opacity: 0.6 },
   buttonText: { color: '#fff', fontWeight: '700' },
