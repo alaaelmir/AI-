@@ -13,6 +13,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 
 ### Added
 - A rule-based study planner, chosen with the `PLAN_STRATEGY=rules` secret; the LLM stays the default (#53, ADR 0015).
+- Offline reading: the summary and flashcards of an opened lecture are kept on the device, read-only, and deleted on logout. A service worker lets the web app open without a connection (#121).
 - Busy times: add weekly classes or work on the Plan screen. Generate, rebalance and reschedule keep sessions out of them, and they do not count toward study limits. Migration 0021 with SQL tests (#120).
 - Reminders for an exam in the next 3 days, an unfinished study session and falling behind, and a switch in Profile for each notification type. Migration 0020 with SQL tests (#117).
 - Study rewards: XP for finished sessions, deadlines, group tasks and lecture quizzes, with a streak, badges and a weekly goal on the Dashboard. The database awards the points once per event, and the student can switch rewards off in Profile. Migration 0019 with SQL tests (#116).
