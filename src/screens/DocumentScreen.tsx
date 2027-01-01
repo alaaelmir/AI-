@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import ExplainAnswer from '../components/ExplainAnswer';
 import Flashcards from '../components/Flashcards';
+import ShareMaterial from '../components/ShareMaterial';
 import StudyBuddy from '../components/StudyBuddy';
 import Translated, { Language, LANGUAGE_OPTIONS } from '../components/Translated';
 import { card, cardShadow, coral, green, ink, muted, tap } from '../lib/design';
@@ -173,6 +174,7 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
           <Text style={styles.buttonText}>Submit answers</Text>
         </Pressable>
       )}
+      <ShareMaterial documentId={doc.id} />
       {error && <Text style={styles.error}>{error}</Text>}
     </ScrollView>
   );

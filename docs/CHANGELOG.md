@@ -8,6 +8,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ## [Unreleased]
 
 ### Fixed
+- Editing an exam in Upcoming no longer erases its weight. Exams now have a Weight field.
 - Upcoming cards fill the screen width on a phone instead of running off the edge (#88).
 
 ### Changed
@@ -19,6 +20,8 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 
 ### Added
 - The dashboard shows weekly study hours, latest quiz scores, course progress and weak topics, with empty states and labels a screen reader can read (#119).
+- A student can share a lecture summary, quiz and flashcards with a classmate by email, and revoke that share. The original PDF is not shared. Migration 0034 with SQL tests (#124).
+- A course shows the grade still needed on the remaining weighted work. Exams and assignments can store an optional weight and grade, and the weights do not have to add up to 100. Migration 0033 with SQL tests (#127).
 - Emergency study mode: opt in on the Plan screen for up to 5 hours a day, with a 10 minute break between sessions. Planning and rescheduling both use it, and the study window still protects sleep. Migration 0031 with SQL tests (#110).
 - Plan has a Week view (Monday to Sunday, with previous and next week) next to the list, and each day shows its study hours (#103).
 - A course can start a mock exam from its ready lectures. Answers stay hidden until submit. Multiple choice and true/false are marked exactly; short-answer marks are AI estimates. Migration 0030 with SQL tests (#109, ADR 0021).
