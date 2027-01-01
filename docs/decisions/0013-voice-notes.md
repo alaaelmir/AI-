@@ -56,5 +56,5 @@ the account's limits page. Nothing was measured: no audio was sent to Groq.
 - Notes of a recording over about 20 minutes skip some of what was said.
 - Students cannot replay the audio after it is transcribed.
 - Audio goes to Groq in the US and may be kept up to 30 days unless Zero Data Retention is on (see
-  [groq-data-retention.md](../groq-data-retention.md)). Turn it on before real students record.
+  [groq-data-retention.md](../groq-data-retention.md)). It was turned on on 2027-01-01 (#192).
 - Lifting the limits means a paid Groq plan, and splitting audio needs the worker of ADR 0005.
