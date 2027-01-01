@@ -115,7 +115,7 @@ test('validateUpload: pdf by mime or extension, size limit, empty', () => {
   assert.equal(validateUpload('a.pdf', 'application/pdf', undefined), null);
 });
 
-import { canCreateTasks, displayName, memberError, progress } from './projects.ts';
+import { memberWork, canCreateTasks, displayName, memberError, progress } from './projects.ts';
 
 test('progress: done over total, 0% with no tasks, rounds', () => {
   assert.deepEqual(progress([]), { done: 0, total: 0, pct: 0 });
@@ -212,4 +212,14 @@ test('text colours reach WCAG AA 4.5:1 on the surfaces they sit on', () => {
     assert.ok(contrast(fg, card) >= 4.5, `chip ${fg} on white`);
     assert.ok(contrast('#ffffff', fg) >= 4.5, `white on selected chip ${fg}`);
   }
+});
+
+test('memberWork counts done, open and overdue tasks per member', () => {
+  const now = new Date('2027-01-10T12:00:00Z');
+  const t = (assignee_id: string | null, status: 'TODO' | 'DONE', due_at: string) => ({ assignee_id, status, due_at });
+  const work = memberWork([
+    t('a', 'DONE', '2027-01-01T00:00:00Z'), t('a', 'TODO', '2027-01-09T00:00:00Z'),
+    t('a', 'TODO', '2027-01-20T00:00:00Z'), t(null, 'TODO', '2027-01-01T00:00:00Z'),
+  ], ['a', 'b'], now);
+  assert.deepEqual(work, { a: { done: 1, open: 2, overdue: 1 }, b: { done: 0, open: 0, overdue: 0 } });
 });
