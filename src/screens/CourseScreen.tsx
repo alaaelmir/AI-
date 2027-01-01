@@ -1,4 +1,5 @@
 import { useFirstLoad } from '../components/Busy';
+import AssignmentSteps from '../components/AssignmentSteps';
 import GradeCalculator from '../components/GradeCalculator';
 import ImportDeadlines from '../components/ImportDeadlines';
 import MockExam from '../components/MockExam';
