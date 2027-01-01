@@ -6,11 +6,15 @@ import { ErrorNotice, Field, FoldingForm } from '../components/Form';
 import { daysLeft, formatDue, parseDueDate } from '../lib/dates';
 import { downloadTextFile } from '../lib/export-summary';
 import { buildCalendar, calendarEvents } from '../lib/ics';
-import { openUpcoming } from '../lib/upcoming';
+import { filterUpcoming, openUpcoming, UpcomingFilter } from '../lib/upcoming';
 import { readiness, ReadinessAttempt, ReadinessLecture, ReadinessSession } from '../lib/readiness';
 import { card, cardShadow, CHIP_TONES, chipTone, coral, courseMark, green, ink, muted, tap } from '../lib/design';
 import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course, ITEM_COLUMNS, Item } from '../lib/types';
+
+const NO_FILTER: Required<UpcomingFilter> = { type: 'all', courseId: 'all', status: 'all' };
+const TYPE_FILTERS = [['all', 'All'], ['assignment', 'Assignments'], ['exam', 'Exams']] as const;
+const STATUS_FILTERS = [['all', 'Any date'], ['upcoming', 'Upcoming'], ['overdue', 'Overdue']] as const;
 
 // Empty string -> null; otherwise a number in [min, max], else undefined (invalid).
 function optionalNumber(text: string, min: number, max: number): number | null | undefined {
@@ -43,6 +47,7 @@ export default function UpcomingScreen() {
   const [error, setError] = useState<string | null>(null); // form: validation and save failures
   const [listError, setListError] = useState<string | null>(null); // list: load, done, delete, log hours
   const [formOpen, setFormOpen] = useState(false);
+  const [filter, setFilter] = useState(NO_FILTER);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   // null until loaded, or if it could not be: then no readiness line is shown.
   const [prep, setPrep] = useState<{
@@ -176,6 +181,38 @@ export default function UpcomingScreen() {
   const liveCourses = courses.filter((c) => !c.archived);
   const codeOf = (id: string) => courses.find((c) => c.id === id)?.code ?? '';
   const sorted = openUpcoming(items, courses);
+  const shown = filterUpcoming(sorted, filter);
+  const filtering = filter.type !== 'all' || filter.courseId !== 'all' || filter.status !== 'all';
+
+  const filterBar = (
+    <View style={styles.filters}>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Filter by type" style={styles.chips}>
+        {TYPE_FILTERS.map(([value, label]) => (
+          <FilterChip key={value} label={label} selected={filter.type === value}
+            onPress={() => setFilter({ ...filter, type: value })} />
+        ))}
+      </View>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Filter by course" style={styles.chips}>
+        <FilterChip label="All courses" selected={filter.courseId === 'all'}
+          onPress={() => setFilter({ ...filter, courseId: 'all' })} />
+        {liveCourses.map((c, index) => (
+          <CourseChip key={c.id} code={c.code} name={c.name} index={index} selected={filter.courseId === c.id}
+            onPress={() => setFilter({ ...filter, courseId: c.id })} />
+        ))}
+      </View>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Filter by status" style={styles.chips}>
+        {STATUS_FILTERS.map(([value, label]) => (
+          <FilterChip key={value} label={label} selected={filter.status === value}
+            onPress={() => setFilter({ ...filter, status: value })} />
+        ))}
+      </View>
+      {filtering && (
+        <Pressable accessibilityRole="button" style={tap} onPress={() => setFilter(NO_FILTER)}>
+          <Text style={styles.link}>Clear filters</Text>
+        </Pressable>
+      )}
+    </View>
+  );
 
   return (
     <View style={styles.container}>
@@ -233,7 +270,8 @@ export default function UpcomingScreen() {
       </Pressable>
       {exportNotice && <Text style={styles.meta}>{exportNotice}</Text>}
       <FlatList
-        data={sorted}
+        data={shown}
+        ListHeaderComponent={sorted.length > 0 ? filterBar : undefined}
         scrollEventThrottle={100}
         onScroll={(e) => {
           // Fold a fresh form away once the user scrolls the list; an edit in progress stays open.
@@ -325,7 +363,21 @@ function ReadinessLine({ result }: { result: ReturnType<typeof readiness> }) {
   );
 }
 
+function FilterChip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={onPress}
+      style={[styles.choice, selected ? styles.filterOn : styles.filterOff]}>
+      <Text style={[styles.filterText, selected && styles.filterTextOn]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  filters: { gap: 8, marginBottom: 12 },
+  filterOff: { backgroundColor: card },
+  filterOn: { backgroundColor: ink },
+  filterText: { color: ink, fontWeight: '700' },
+  filterTextOn: { color: '#fff' },
   container: { flex: 1 },
   label: { color: ink, fontWeight: '700', fontSize: 13 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
