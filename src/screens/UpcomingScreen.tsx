@@ -6,7 +6,7 @@ import { ErrorNotice, Field, FoldingForm } from '../components/Form';
 import { daysLeft, formatDue, parseDueDate } from '../lib/dates';
 import { downloadTextFile } from '../lib/export-summary';
 import { buildCalendar, calendarEvents } from '../lib/ics';
-import { filterUpcoming, openUpcoming, UpcomingFilter } from '../lib/upcoming';
+import { filterUpcoming, groupUpcoming, openUpcoming, UpcomingFilter } from '../lib/upcoming';
 import { readiness, ReadinessAttempt, ReadinessLecture, ReadinessSession } from '../lib/readiness';
 import { card, cardShadow, CHIP_TONES, chipTone, coral, courseMark, green, ink, muted, tap } from '../lib/design';
 import { supabase } from '../lib/supabase';
@@ -216,6 +216,78 @@ export default function UpcomingScreen() {
     </View>
   );
 
+  function renderCard(item: Item) {
+    const left = daysLeft(item.due_at);
+    const overdue = !item.done && left < 0;
+    const course = courses.find((c) => c.id === item.course_id);
+    const tone = chipTone(Math.max(0, liveCourses.findIndex((c) => c.id === item.course_id)));
+    const percent = item.type === 'assignment' && item.est_hours
+      ? Math.min(100, Math.round((item.hours_logged / item.est_hours) * 100))
+      : null;
+    return (
+      <View key={item.id} style={[styles.row, columns > 1 && styles.cell]}>
+        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: item.done }}
+          accessibilityLabel={`Done: ${item.title}`}
+          onPress={() => toggle(item)} style={[styles.badge, { backgroundColor: tone.bg }]}>
+          <Text style={{ color: tone.fg, fontWeight: '800' }}>{item.done ? '✓' : courseMark(course?.name ?? '', course?.code ?? '')}</Text>
+        </Pressable>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[styles.itemTitle, item.done && styles.done]}>
+            {item.title} ({item.type})
+          </Text>
+          <View style={styles.due}>
+            <Text style={styles.meta}>
+              {codeOf(item.course_id)} · {formatDue(item.due_at)}
+              {item.done || overdue ? '' : ` · ${left} day(s) left`}
+            </Text>
+            {overdue && <Text style={styles.overdue}>Overdue</Text>}
+          </View>
+          {item.type === 'assignment' && (
+            <Text style={styles.meta}>
+              {item.hours_logged}h logged{item.est_hours != null ? ` of ${item.est_hours}h` : ''}
+              {item.weight != null ? ` · ${item.weight}%` : ''}
+            </Text>
+          )}
+          {item.type === 'exam' && (item.duration_min != null || item.topics) && (
+            <Text style={styles.meta}>
+              {item.duration_min != null ? `${item.duration_min} min` : ''}
+              {item.duration_min != null && item.topics ? ' · ' : ''}{item.topics ?? ''}
+            </Text>
+          )}
+          {percent != null && <Text style={styles.percent}>{percent}%</Text>}
+          {item.type === 'exam' && !item.done && prep && (
+            <ReadinessLine result={readiness(item, prep.sessions, prep.lectures, prep.attempts)} />
+          )}
+          <View style={styles.actions}>
+            <Pressable accessibilityRole="button" onPress={() => edit(item)} style={tap}><Text style={styles.action}>Edit</Text></Pressable>
+            {item.type === 'assignment' && (
+              <Pressable accessibilityRole="button" style={tap} onPress={() => { setLogId(logId === item.id ? null : item.id); setLogText(''); }}>
+                <Text style={styles.action}>Log hours</Text>
+              </Pressable>
+            )}
+            {deleteId === item.id ? (
+              <>
+                <Pressable accessibilityRole="button" style={tap} onPress={() => remove(item.id)}><Text style={styles.danger}>Confirm delete</Text></Pressable>
+                <Pressable accessibilityRole="button" style={tap} onPress={() => setDeleteId(null)}><Text style={styles.action}>Cancel</Text></Pressable>
+              </>
+            ) : (
+              <Pressable accessibilityRole="button" style={tap} onPress={() => setDeleteId(item.id)}><Text style={styles.danger}>Delete</Text></Pressable>
+            )}
+          </View>
+          {logId === item.id && (
+            <View style={styles.actions}>
+              <TextInput accessibilityLabel="Hours worked" style={[styles.input, styles.half]} placeholder="Hours worked" keyboardType="numeric"
+                value={logText} onChangeText={setLogText} />
+              <Pressable accessibilityRole="button" style={[styles.button, logging && styles.disabled]} disabled={logging} onPress={() => submitLog(() => logHours(item))}>
+                <Text style={styles.buttonText}>{logging ? 'Saving…' : 'Add'}</Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <FoldingForm
@@ -272,18 +344,14 @@ export default function UpcomingScreen() {
       </Pressable>
       {exportNotice && <Text style={styles.meta}>{exportNotice}</Text>}
       <FlatList
-        // React Native cannot change numColumns on a mounted list.
-        key={columns}
-        numColumns={columns}
-        columnWrapperStyle={columns > 1 ? styles.columns : undefined}
-        data={shown}
+        data={groupUpcoming(shown)}
         ListHeaderComponent={sorted.length > 0 ? filterBar : undefined}
         scrollEventThrottle={100}
         onScroll={(e) => {
           // Fold a fresh form away once the user scrolls the list; an edit in progress stays open.
           if (formOpen && !editingId && e.nativeEvent.contentOffset.y > 24) setFormOpen(false);
         }}
-        keyExtractor={(i) => i.id}
+        keyExtractor={(section) => section.title}
         ListEmptyComponent={!loaded ? <Loading /> : sorted.length === 0 ? (
           <Text style={styles.empty}>Nothing upcoming.</Text>
         ) : (
@@ -295,74 +363,12 @@ export default function UpcomingScreen() {
             </Pressable>
           </View>
         )}
-        renderItem={({ item }) => {
-          const left = daysLeft(item.due_at);
-          const overdue = !item.done && left < 0;
-          const course = courses.find((c) => c.id === item.course_id);
-          const tone = chipTone(Math.max(0, liveCourses.findIndex((c) => c.id === item.course_id)));
-          const percent = item.type === 'assignment' && item.est_hours
-            ? Math.min(100, Math.round((item.hours_logged / item.est_hours) * 100))
-            : null;
-          return (
-            <View style={[styles.row, columns > 1 && styles.cell]}>
-              <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: item.done }}
-                accessibilityLabel={`Done: ${item.title}`}
-                onPress={() => toggle(item)} style={[styles.badge, { backgroundColor: tone.bg }]}>
-                <Text style={{ color: tone.fg, fontWeight: '800' }}>{item.done ? '✓' : courseMark(course?.name ?? '', course?.code ?? '')}</Text>
-              </Pressable>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[styles.itemTitle, item.done && styles.done]}>
-                  {item.title} ({item.type})
-                </Text>
-                <Text style={overdue ? styles.error : styles.meta}>
-                  {codeOf(item.course_id)} · {formatDue(item.due_at)}
-                  {item.done ? '' : overdue ? ' · OVERDUE' : ` · ${left} day(s) left`}
-                </Text>
-                {item.type === 'assignment' && (
-                  <Text style={styles.meta}>
-                    {item.hours_logged}h logged{item.est_hours != null ? ` of ${item.est_hours}h` : ''}
-                    {item.weight != null ? ` · ${item.weight}%` : ''}
-                  </Text>
-                )}
-                {item.type === 'exam' && (item.duration_min != null || item.topics) && (
-                  <Text style={styles.meta}>
-                    {item.duration_min != null ? `${item.duration_min} min` : ''}
-                    {item.duration_min != null && item.topics ? ' · ' : ''}{item.topics ?? ''}
-                  </Text>
-                )}
-                {percent != null && <Text style={styles.percent}>{percent}%</Text>}
-                {item.type === 'exam' && !item.done && prep && (
-                  <ReadinessLine result={readiness(item, prep.sessions, prep.lectures, prep.attempts)} />
-                )}
-                <View style={styles.actions}>
-                  <Pressable accessibilityRole="button" onPress={() => edit(item)} style={tap}><Text style={styles.action}>Edit</Text></Pressable>
-                  {item.type === 'assignment' && (
-                    <Pressable accessibilityRole="button" style={tap} onPress={() => { setLogId(logId === item.id ? null : item.id); setLogText(''); }}>
-                      <Text style={styles.action}>Log hours</Text>
-                    </Pressable>
-                  )}
-                  {deleteId === item.id ? (
-                    <>
-                      <Pressable accessibilityRole="button" style={tap} onPress={() => remove(item.id)}><Text style={styles.danger}>Confirm delete</Text></Pressable>
-                      <Pressable accessibilityRole="button" style={tap} onPress={() => setDeleteId(null)}><Text style={styles.action}>Cancel</Text></Pressable>
-                    </>
-                  ) : (
-                    <Pressable accessibilityRole="button" style={tap} onPress={() => setDeleteId(item.id)}><Text style={styles.danger}>Delete</Text></Pressable>
-                  )}
-                </View>
-                {logId === item.id && (
-                  <View style={styles.actions}>
-                    <TextInput accessibilityLabel="Hours worked" style={[styles.input, styles.half]} placeholder="Hours worked" keyboardType="numeric"
-                      value={logText} onChangeText={setLogText} />
-                    <Pressable accessibilityRole="button" style={[styles.button, logging && styles.disabled]} disabled={logging} onPress={() => submitLog(() => logHours(item))}>
-                      <Text style={styles.buttonText}>{logging ? 'Saving…' : 'Add'}</Text>
-                    </Pressable>
-                  </View>
-                )}
-              </View>
-            </View>
-          );
-        }}
+        renderItem={({ item: section }) => (
+          <View>
+            <Text accessibilityRole="header" style={styles.heading}>{section.title} ({section.items.length})</Text>
+            <View style={styles.grid}>{section.items.map(renderCard)}</View>
+          </View>
+        )}
       />
     </View>
   );
@@ -395,9 +401,15 @@ const styles = StyleSheet.create({
   filterText: { color: ink, fontWeight: '700' },
   filterTextOn: { color: '#fff' },
   container: { flex: 1, width: '100%', maxWidth: 900, alignSelf: 'center' },
-  columns: { gap: 10 },
+  heading: { color: ink, fontWeight: '800', fontSize: 16, marginTop: 6, marginBottom: 8 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 },
+  due: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  overdue: {
+    color: '#fff', backgroundColor: '#b00020', borderRadius: 999, overflow: 'hidden',
+    paddingHorizontal: 8, paddingVertical: 2, fontSize: 11, fontWeight: '800',
+  },
   // The limit keeps a last card that is alone in its row at half width.
-  cell: { flex: 1, maxWidth: '50%' },
+  cell: { flexGrow: 1, flexBasis: '48%', maxWidth: '49.4%' },
   label: { color: ink, fontWeight: '700', fontSize: 13 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choice: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },

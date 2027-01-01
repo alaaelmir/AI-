@@ -28,3 +28,20 @@ export function filterUpcoming(items: Item[], filter: UpcomingFilter = {}, now =
     && (courseId === 'all' || i.course_id === courseId)
     && (status === 'all' || (!i.done && (Date.parse(i.due_at) <= now.getTime() - DAY_MS) === (status === 'overdue'))));
 }
+
+export type UpcomingSection = { title: 'Overdue' | 'This week' | 'Later'; items: Item[] };
+
+// Overdue as in filterUpcoming; "This week" is what daysLeft() shows as 0 to 7 days.
+// The order inside a section is kept, and empty sections are left out.
+export function groupUpcoming(items: Item[], now = new Date()): UpcomingSection[] {
+  const sections: UpcomingSection[] = [
+    { title: 'Overdue', items: [] },
+    { title: 'This week', items: [] },
+    { title: 'Later', items: [] },
+  ];
+  for (const i of items) {
+    const left = Date.parse(i.due_at) - now.getTime();
+    sections[left <= -DAY_MS ? 0 : left <= 7 * DAY_MS ? 1 : 2].items.push(i);
+  }
+  return sections.filter((s) => s.items.length > 0);
+}
