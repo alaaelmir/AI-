@@ -78,7 +78,7 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | Path | Contents |
 | --- | --- |
 | `src/` | Expo app: `App.tsx`, `screens/`, `components/`, `lib/` |
-| `supabase/migrations/` | `0001` to `0031` (no `0024`): schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations, syllabus, chat limit, study rewards, reminders, busy times, translations, task reassignment, focus timer, study rooms, copilot limit, recordings, push tokens, mock exams, emergency study |
+| `supabase/migrations/` | `0001` to `0034` (no `0024`): schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations, syllabus, chat limit, study rewards, reminders, busy times, translations, task reassignment, focus timer, study rooms, copilot limit, recordings, push tokens, mock exams, emergency study, item grades, material shares |
 | `supabase/functions/` | `generate-plan`, `reschedule-session`, `process-document`, `process-recording`, `send-push`, `generate-exam`, `submit-exam`, and `_shared/` validators with tests |
 | `supabase/tests/` | SQL tests run on PGlite by `npm test` |
 
@@ -93,6 +93,7 @@ defaulting to `auth.uid()`.
 | `items` | Exam or assignment | `type` is `exam` or `assignment` (replaces AcademicItem, Assignment, Exam and the factory). `done` is the `OPEN`/`DONE` status. Assignment fields: `weight`, `est_hours`, `hours_logged`. Exam fields: `duration_min`, `topics`. `completed_at` is set and cleared by a trigger. |
 | `study_sessions` | One scheduled study block | Belongs to an exam item. A "study plan" is the set of a student's sessions; there is no `StudyPlan` table. `completed_at` as for `items`. |
 | `documents` | Lecture PDF | Status `PROCESSING`/`READY`/`FAILED`, `summary`, `quiz` (JSON array of questions) live here. Clients cannot update it. |
+| `material_shares` | A lecture shared with one classmate | Owner shares and revokes through functions. The recipient reads the summary, quiz and flashcards; the PDF path is not returned. |
 | `document_pages` | Text of one lecture page | Page number and text (ADR 0009). Owner reads; only `process-document` writes. |
 | `flashcards`, `flashcard_reviews` | Cards of a lecture and the answers to them | Owner reads, rewords and deletes cards and adds reviews; only `generate-flashcards` creates cards. |
 | `quiz_explanations` | Why a quiz answer is correct | Cached per question. Owner reads; only `explain-answer` writes. |

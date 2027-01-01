@@ -16,6 +16,7 @@ import { canRecord, useRecorder } from '../lib/useRecorder';
 import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course, DOC_COLUMNS, Doc } from '../lib/types';
 import DocumentScreen from './DocumentScreen';
+import SharedMaterialScreen, { SharedMaterial } from './SharedMaterialScreen';
 
 const MESSAGES: Record<string, string> = {
   RateLimited: 'Daily limit reached (20 lectures). Try again tomorrow.',
@@ -48,6 +49,8 @@ export default function DocumentsScreen() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [courseId, setCourseId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [shared, setShared] = useState<SharedMaterial[]>([]);
+  const [openShare, setOpenShare] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,12 +66,14 @@ export default function DocumentsScreen() {
   });
 
   const load = useCallback(async () => {
-    const [d, c] = await Promise.all([
+    const [d, c, s] = await Promise.all([
       supabase.from('documents').select(DOC_COLUMNS).order('created_at', { ascending: false }),
       supabase.from('courses').select(COURSE_COLUMNS).eq('archived', false).order('code'),
+      supabase.rpc('shared_with_me'),
     ]);
     if (d.error || c.error) { setError('Could not load your lectures. Check your connection and try again.'); return; }
     setDocs((d.data ?? []) as Doc[]);
+    setShared(s.error ? [] : (s.data ?? []) as SharedMaterial[]);
     // Also covers lectures deleted here or on another device.
     offlineCache.keepOnly((d.data ?? []).map((x) => x.id)).catch(() => {});
     setCourses(c.data ?? []);
@@ -202,6 +207,8 @@ export default function DocumentsScreen() {
 
   const open = docs.find((d) => d.id === openId);
   if (open && open.status === 'READY') return <DocumentScreen doc={open} onBack={() => setOpenId(null)} />;
+  const sharedOpen = shared.find((s) => s.share_id === openShare);
+  if (sharedOpen) return <SharedMaterialScreen item={sharedOpen} onBack={() => setOpenShare(null)} />;
 
   const codeOf = (id: string) => courses.find((c) => c.id === id)?.code ?? '';
 
@@ -270,6 +277,18 @@ export default function DocumentsScreen() {
         </View>
       )}
       {error && <Text style={styles.error}>{error}</Text>}
+      {shared.length > 0 && (
+        <View style={styles.row}>
+          <View style={{ flex: 1, gap: 6 }}>
+            <Text accessibilityRole="header" style={styles.docTitle}>Shared with me</Text>
+            {shared.map((s) => (
+              <Pressable key={s.share_id} accessibilityRole="button" style={tap} onPress={() => setOpenShare(s.share_id)}>
+                <Text style={styles.link}>{s.title} · from {s.owner_name}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      )}
       <FlatList
         data={docs}
         scrollEventThrottle={100}

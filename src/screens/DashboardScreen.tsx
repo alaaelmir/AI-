@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Copilot from '../components/Copilot';
+import Performance from '../components/Performance';
 import { ErrorNotice } from '../components/Form';
 import { CalendarEntry, dayKey, groupByDay, monthGrid, shiftMonth } from '../lib/calendar';
 import { buildDashboard } from '../lib/dashboard';
@@ -11,7 +12,8 @@ import { daysLeft } from '../lib/dates';
 import { badges, currentStreak, DEFAULT_WEEKLY_GOAL, totalXp, weekXp, XpEvent } from '../lib/rewards';
 import { studyToday, TodayEntry } from '../lib/today';
 import { supabase } from '../lib/supabase';
-import { COURSE_COLUMNS, Course, ITEM_COLUMNS, Item, StudySession, TASK_COLUMNS, Task } from '../lib/types';
+import { COURSE_COLUMNS, Course, DOC_COLUMNS, Doc, ITEM_COLUMNS, Item, StudySession, TASK_COLUMNS, Task } from '../lib/types';
+import { Attempt } from '../lib/weak-topics';
 
 type OpenTab = 'upcoming' | 'plan' | 'profile' | 'groups';
 
@@ -43,6 +45,10 @@ export default function DashboardScreen({ name, email, onOpen }: {
   const [myTasks, setMyTasks] = useState<(Task & { project_title: string })[]>([]);
   // null hides the card: rewards are switched off, or could not be loaded.
   const [rewards, setRewards] = useState<{ events: XpEvent[]; goal: number } | null>(null);
+  const [logs, setLogs] = useState<{ started_at: string; focus_minutes: number; completed: boolean }[]>([]);
+  const [docs, setDocs] = useState<Doc[]>([]);
+  const [attempts, setAttempts] = useState<(Attempt & { score: number; total: number })[]>([]);
+  const [analyticsFailed, setAnalyticsFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const today = new Date();
@@ -52,7 +58,7 @@ export default function DashboardScreen({ name, email, onOpen }: {
 
   const fetchAll = useCallback(async () => {
     const { data: auth } = await supabase.auth.getUser();
-    const [i, s, c, g, x, r] = await Promise.all([
+    const [i, s, c, g, x, r, f, d, q] = await Promise.all([
       supabase.from('items').select(ITEM_COLUMNS),
       supabase.from('study_sessions').select('id, exam_id, topic, starts_at, duration_minutes, done'),
       supabase.from('courses').select(COURSE_COLUMNS),
@@ -61,6 +67,10 @@ export default function DashboardScreen({ name, email, onOpen }: {
       // Newest first: the API caps the rows, and the streak and week need the recent ones.
       supabase.from('xp_events').select('kind, points, created_at').order('created_at', { ascending: false }),
       supabase.from('reward_settings').select('enabled, weekly_goal').maybeSingle(),
+      supabase.from('focus_logs').select('started_at, focus_minutes, completed'),
+      supabase.from('documents').select(DOC_COLUMNS).eq('status', 'READY'),
+      supabase.from('quiz_attempts').select('document_id, answers, score, total, created_at')
+        .order('created_at', { ascending: false }),
     ]);
     const failed = i.error ?? s.error ?? c.error ?? g.error;
     if (failed) { setError(LOAD_FAILED); setReady(true); return; }
@@ -76,6 +86,10 @@ export default function DashboardScreen({ name, email, onOpen }: {
     setRewards(x.error || r.error || r.data?.enabled === false
       ? null
       : { events: (x.data ?? []) as XpEvent[], goal: r.data?.weekly_goal ?? DEFAULT_WEEKLY_GOAL });
+    setAnalyticsFailed(!!(f.error || d.error || q.error));
+    setLogs(f.error ? [] : (f.data ?? []) as { started_at: string; focus_minutes: number; completed: boolean }[]);
+    setDocs(d.error ? [] : ((d.data ?? []) as Doc[]).filter((doc) => live.has(doc.course_id)));
+    setAttempts(q.error ? [] : (q.data ?? []) as (Attempt & { score: number; total: number })[]);
     setError(null);
     setReady(true);
   }, []);
@@ -159,6 +173,9 @@ export default function DashboardScreen({ name, email, onOpen }: {
       </View>
 
       {rewards && <RewardsCard events={rewards.events} goal={rewards.goal} now={today} />}
+
+      <Performance courses={courses} items={items} sessions={sessions} logs={logs} docs={docs}
+        attempts={attempts} failed={analyticsFailed} />
 
       <View style={[styles.split, wide && styles.splitRow]}>
         <View style={[styles.panel, wide && { flex: 3 }]}>

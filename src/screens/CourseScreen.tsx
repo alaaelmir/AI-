@@ -1,4 +1,6 @@
 import { useFirstLoad } from '../components/Busy';
+import AssignmentSteps from '../components/AssignmentSteps';
+import GradeCalculator from '../components/GradeCalculator';
 import ImportDeadlines from '../components/ImportDeadlines';
 import MockExam from '../components/MockExam';
 import WeakTopics from '../components/WeakTopics';
@@ -85,6 +87,8 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
 
       {error && <Text style={styles.error}>{error}</Text>}
 
+      <GradeCalculator items={items} />
+
       <View style={styles.card}>
         <Text accessibilityRole="header" style={styles.section}>Deadlines</Text>
         {loaded && items.length === 0 && <Text style={styles.meta}>No exams or assignments for this course.</Text>}
@@ -94,11 +98,13 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
             <View key={item.id} style={styles.row}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.rowTitle, item.done && styles.done]}>{item.title}</Text>
-                <Text style={styles.meta}>{item.type} · due {formatDue(item.due_at)}</Text>
+                <Text style={styles.meta}>
+                  {item.type} · due {formatDue(item.due_at)}
+                  {item.weight != null ? ` · ${item.weight}%` : ''}
+                  {item.grade != null ? ` · grade ${item.grade}%` : ''}
+                </Text>
               </View>
-              <Text style={[styles.meta, !item.done && left < 0 && styles.late]}>
-                {item.done ? 'Done' : left < 0 ? 'Overdue' : left === 0 ? 'Today' : `in ${left}d`}
-              </Text>
+              {item.type === 'assignment' && !item.done && <AssignmentSteps item={item} />}
             </View>
           );
         })}
