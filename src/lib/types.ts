@@ -23,6 +23,7 @@ export type Item = {
   hours_logged: number;
   duration_min: number | null;
   topics: string | null;
+  grade?: number | null;
 };
 
 export type StudySession = {
@@ -35,7 +36,7 @@ export type StudySession = {
 };
 
 export const ITEM_COLUMNS =
-  'id, course_id, type, title, due_at, done, weight, est_hours, hours_logged, duration_min, topics';
+  'id, course_id, type, title, due_at, done, weight, est_hours, hours_logged, duration_min, topics, grade';
 
 export type QuizQuestion = { question: string; options: string[]; correct_index: number; topic?: string };
 
