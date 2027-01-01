@@ -1,12 +1,16 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Field } from '../components/Form';
-import { accent, card, coral, cream, green, ink, tap } from '../lib/design';
+import { tap } from '../lib/design';
+import { useTheme } from '../lib/ThemeProvider';
+import type { Colors } from '../lib/theme';
 import { supabase } from '../lib/supabase';
 
 type Mode = 'login' | 'register';
 
 export default function AuthScreen() {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   const [mode, setMode] = useState<Mode>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -78,7 +82,7 @@ export default function AuthScreen() {
       )}
       <Pressable accessibilityRole="button" style={[styles.button, busy && styles.disabled]} onPress={submit} disabled={busy}>
         {busy ? (
-          <ActivityIndicator color="#fff" />
+          <ActivityIndicator color={c.onAccent} />
         ) : (
           <Text style={styles.buttonText}>{mode === 'login' ? 'Log in' : 'Register'}</Text>
         )}
@@ -93,17 +97,19 @@ export default function AuthScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: cream },
-  card: { width: '100%', maxWidth: 420, backgroundColor: card, borderRadius: 28, padding: 28, gap: 12, boxShadow: '0 8px 24px rgba(28, 25, 21, 0.06)' },
-  logo: { alignSelf: 'center', width: 52, height: 52, borderRadius: 18, backgroundColor: coral, alignItems: 'center', justifyContent: 'center' },
-  logoMark: { color: '#fff', fontSize: 26 },
-  title: { fontSize: 26, fontWeight: '800', textAlign: 'center', color: ink, marginBottom: 8 },
-  input: { borderWidth: 1, borderColor: '#ece7de', borderRadius: 14, padding: 12, fontSize: 16, backgroundColor: cream },
-  error: { color: '#b00020' },
-  success: { color: green },
-  button: { backgroundColor: accent, borderRadius: 999, padding: 14, alignItems: 'center' },
+function makeStyles(c: Colors) {
+  return StyleSheet.create({
+  container: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: c.cream },
+  card: { width: '100%', maxWidth: 420, backgroundColor: c.card, borderRadius: 28, padding: 28, gap: 12, boxShadow: '0 8px 24px rgba(28, 25, 21, 0.06)' },
+  logo: { alignSelf: 'center', width: 52, height: 52, borderRadius: 18, backgroundColor: c.coral, alignItems: 'center', justifyContent: 'center' },
+  logoMark: { color: c.onAccent, fontSize: 26 },
+  title: { fontSize: 26, fontWeight: '800', textAlign: 'center', color: c.ink, marginBottom: 8 },
+  input: { borderWidth: 1, borderColor: c.line, borderRadius: 14, padding: 12, fontSize: 16, backgroundColor: c.cream },
+  error: { color: c.danger },
+  success: { color: c.green },
+  button: { backgroundColor: c.accent, borderRadius: 999, padding: 14, alignItems: 'center' },
   disabled: { opacity: 0.6 },
-  buttonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
-  link: { color: accent, textAlign: 'center', marginTop: 8 },
-});
+  buttonText: { color: c.onAccent, fontWeight: '700', fontSize: 16 },
+  link: { color: c.accent, textAlign: 'center', marginTop: 8 },
+  });
+}

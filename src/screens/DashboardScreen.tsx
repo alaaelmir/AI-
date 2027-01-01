@@ -5,7 +5,9 @@ import Performance from '../components/Performance';
 import { ErrorNotice } from '../components/Form';
 import { CalendarEntry, dayKey, groupByDay, monthGrid, shiftMonth } from '../lib/calendar';
 import { buildDashboard } from '../lib/dashboard';
-import { accent, card, cardShadow, CHIP_TONES, coral, cream, firstName, green, greetingFor, ink, line, muted, tap, teal } from '../lib/design';
+import { firstName, greetingFor, tap } from '../lib/design';
+import { useTheme } from '../lib/ThemeProvider';
+import type { Colors } from '../lib/theme';
 import { daysLeft } from '../lib/dates';
 import { badges, currentStreak, DEFAULT_WEEKLY_GOAL, totalXp, weekXp, XpEvent } from '../lib/rewards';
 import { studyToday, TodayEntry } from '../lib/today';
@@ -15,12 +17,14 @@ import { Attempt } from '../lib/weak-topics';
 
 type OpenTab = 'upcoming' | 'plan' | 'profile' | 'groups';
 
-const KIND: Record<CalendarEntry['kind'], { color: string; label: string; dest: OpenTab }> = {
-  exam: { color: coral, label: 'Exam', dest: 'upcoming' },
-  assignment: { color: green, label: 'Assignment', dest: 'upcoming' },
-  session: { color: accent, label: 'Study', dest: 'plan' },
-  task: { color: teal, label: 'Group task', dest: 'groups' },
-};
+function kindOf(c: Colors): Record<CalendarEntry['kind'], { color: string; label: string; dest: OpenTab }> {
+  return {
+    exam: { color: c.coral, label: 'Exam', dest: 'upcoming' },
+    assignment: { color: c.green, label: 'Assignment', dest: 'upcoming' },
+    session: { color: c.accent, label: 'Study', dest: 'plan' },
+    task: { color: c.teal, label: 'Group task', dest: 'groups' },
+  };
+}
 const LOAD_FAILED = 'Could not load your week. Check your connection and try again.';
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -29,6 +33,9 @@ export default function DashboardScreen({ name, email, onOpen }: {
   email: string;
   onOpen: (tab: OpenTab) => void;
 }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
+  const KIND = kindOf(c);
   const { width } = useWindowDimensions();
   const wide = width >= 1100;
   const phone = width < 720;
@@ -159,10 +166,10 @@ export default function DashboardScreen({ name, email, onOpen }: {
       <Copilot />
 
       <View style={styles.statRow}>
-        <StatCard tone={CHIP_TONES[2]} icon="due" value={String(dash.dueSoon.length)} label="Due this week" onPress={() => onOpen('upcoming')} />
-        <StatCard tone={CHIP_TONES[0]} icon="late" value={String(dash.overdue.length)} label="Overdue" onPress={() => onOpen('upcoming')} />
-        <StatCard tone={CHIP_TONES[1]} icon="clock" value={`${studyHours}h`} label="Study planned this week" onPress={() => onOpen('plan')} />
-        <StatCard tone={CHIP_TONES[4]} icon="bars" value={`${progressPct}%`} label="Overall progress" onPress={() => onOpen('upcoming')} />
+        <StatCard tone={c.chips[2]} icon="due" value={String(dash.dueSoon.length)} label="Due this week" onPress={() => onOpen('upcoming')} />
+        <StatCard tone={c.chips[0]} icon="late" value={String(dash.overdue.length)} label="Overdue" onPress={() => onOpen('upcoming')} />
+        <StatCard tone={c.chips[1]} icon="clock" value={`${studyHours}h`} label="Study planned this week" onPress={() => onOpen('plan')} />
+        <StatCard tone={c.chips[4]} icon="bars" value={`${progressPct}%`} label="Overall progress" onPress={() => onOpen('upcoming')} />
       </View>
 
       {rewards && <RewardsCard events={rewards.events} goal={rewards.goal} now={today} />}
@@ -260,8 +267,8 @@ export default function DashboardScreen({ name, email, onOpen }: {
             <View key={item.id} style={styles.nextRow}>
               <View style={[styles.dot, { backgroundColor: KIND[item.type].color }]} />
               <Text style={styles.entryTitle} numberOfLines={1}>{item.title}</Text>
-              <View style={[styles.pill, { backgroundColor: (left < 0 ? CHIP_TONES[0] : CHIP_TONES[1]).bg }]}>
-                <Text style={[styles.pillText, { color: (left < 0 ? CHIP_TONES[0] : CHIP_TONES[1]).fg }]}>
+              <View style={[styles.pill, { backgroundColor: (left < 0 ? c.chips[0] : c.chips[1]).bg }]}>
+                <Text style={[styles.pillText, { color: (left < 0 ? c.chips[0] : c.chips[1]).fg }]}>
                   {left < 0 ? 'Overdue' : left === 0 ? 'Today' : left === 1 ? 'Tomorrow' : `in ${left} days`}
                 </Text>
               </View>
@@ -276,6 +283,8 @@ export default function DashboardScreen({ name, email, onOpen }: {
 }
 
 function RewardsCard({ events, goal, now }: { events: XpEvent[]; goal: number; now: Date }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   const week = weekXp(events, now);
   const streak = currentStreak(events, now);
   const earned = badges(events);
@@ -296,8 +305,8 @@ function RewardsCard({ events, goal, now }: { events: XpEvent[]; goal: number; n
       {earned.length > 0 && (
         <View style={styles.badges}>
           {earned.map((name) => (
-            <View key={name} style={[styles.pill, { backgroundColor: CHIP_TONES[1].bg }]}>
-              <Text style={[styles.pillText, { color: CHIP_TONES[1].fg }]}>{name}</Text>
+            <View key={name} style={[styles.pill, { backgroundColor: c.chips[1].bg }]}>
+              <Text style={[styles.pillText, { color: c.chips[1].fg }]}>{name}</Text>
             </View>
           ))}
         </View>
@@ -315,6 +324,8 @@ function StatCard({ tone, icon, value, label, onPress }: {
   label: string;
   onPress: () => void;
 }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${value} ${label}`} onPress={onPress}
       style={[styles.statCard, { backgroundColor: tone.bg }]}>
@@ -329,6 +340,8 @@ function StatCard({ tone, icon, value, label, onPress }: {
 
 // Small line icons drawn with Views (no icon library in the app).
 function StatIcon({ kind, color }: { kind: 'due' | 'late' | 'clock' | 'bars'; color: string }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   if (kind === 'due') {
     return (
       <View style={{ width: 22, height: 22 }}>
@@ -363,52 +376,54 @@ function StatIcon({ kind, color }: { kind: 'due' | 'late' | 'clock' | 'bars'; co
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(c: Colors) {
+  return StyleSheet.create({
   statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   statCard: { flex: 1, minWidth: 180, flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 20, padding: 16 },
   statIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center' },
-  statValue: { fontSize: 24, fontWeight: '800', color: ink },
+  statValue: { fontSize: 24, fontWeight: '800', color: c.ink },
   statLabel: { fontWeight: '600', fontSize: 13 },
   body: { flex: 1 },
   page: { padding: 22, gap: 18, paddingBottom: 32 },
   pagePhone: { padding: 16, paddingBottom: 24 },
-  greeting: { fontSize: 28, fontWeight: '800', color: ink },
+  greeting: { fontSize: 28, fontWeight: '800', color: c.ink },
   split: { gap: 18 },
   splitRow: { flexDirection: 'row', alignItems: 'flex-start' },
   side: { gap: 18 },
-  panel: { backgroundColor: card, borderRadius: 22, padding: 18, gap: 10, boxShadow: cardShadow },
+  panel: { backgroundColor: c.card, borderRadius: 22, padding: 18, gap: 10, boxShadow: c.shadow },
   calHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  calTitle: { fontSize: 18, fontWeight: '800', color: ink },
-  arrow: { width: 44, height: 44, borderRadius: 22, backgroundColor: cream, alignItems: 'center', justifyContent: 'center' },
-  arrowText: { fontSize: 18, fontWeight: '700', color: ink },
+  calTitle: { fontSize: 18, fontWeight: '800', color: c.ink },
+  arrow: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.cream, alignItems: 'center', justifyContent: 'center' },
+  arrowText: { fontSize: 18, fontWeight: '700', color: c.ink },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  weekday: { width: `${100 / 7}%`, textAlign: 'center', color: muted, fontSize: 12, paddingBottom: 6 },
+  weekday: { width: `${100 / 7}%`, textAlign: 'center', color: c.muted, fontSize: 12, paddingBottom: 6 },
   cell: { width: `${100 / 7}%`, height: 52, alignItems: 'center', paddingTop: 4, gap: 4, borderRadius: 12 },
-  cellShown: { backgroundColor: cream },
+  cellShown: { backgroundColor: c.cream },
   dayNum: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  dayText: { color: ink, fontWeight: '600' },
-  today: { backgroundColor: ink },
-  todayText: { color: '#fff' },
+  dayText: { color: c.ink, fontWeight: '600' },
+  today: { backgroundColor: c.ink },
+  todayText: { color: c.onAccent },
   dots: { flexDirection: 'row', gap: 3 },
   dot: { width: 7, height: 7, borderRadius: 4 },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, borderTopWidth: 1, borderTopColor: line, paddingTop: 10 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, borderTopWidth: 1, borderTopColor: c.line, paddingTop: 10 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  section: { fontSize: 17, fontWeight: '800', color: ink },
+  section: { fontSize: 17, fontWeight: '800', color: c.ink },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   entry: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 6 },
   bar: { width: 4, alignSelf: 'stretch', borderRadius: 2 },
-  entryTitle: { flex: 1, fontWeight: '700', color: ink },
-  focusTitle: { fontWeight: '700', color: ink },
-  done: { textDecorationLine: 'line-through', color: muted },
-  nextRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: line },
-  link: { color: coral, fontWeight: '700' },
-  small: { color: muted, fontSize: 12 },
+  entryTitle: { flex: 1, fontWeight: '700', color: c.ink },
+  focusTitle: { fontWeight: '700', color: c.ink },
+  done: { textDecorationLine: 'line-through', color: c.muted },
+  nextRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: c.line },
+  link: { color: c.coral, fontWeight: '700' },
+  small: { color: c.muted, fontSize: 12 },
   pill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   pillText: { fontSize: 12, fontWeight: '700' },
-  track: { height: 10, borderRadius: 5, backgroundColor: cream, overflow: 'hidden' },
-  fill: { height: 10, borderRadius: 5, backgroundColor: accent },
+  track: { height: 10, borderRadius: 5, backgroundColor: c.cream, overflow: 'hidden' },
+  fill: { height: 10, borderRadius: 5, backgroundColor: c.accent },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  meta: { color: muted },
+  meta: { color: c.muted },
   errorBox: { padding: 22 },
-  loading: { color: muted, padding: 22 },
-});
+  loading: { color: c.muted, padding: 22 },
+  });
+}

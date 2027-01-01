@@ -19,6 +19,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Scope: AI lecture chat, push notifications and read-only offline study material are now planned after the MVP (#108, #118, #121). None is built.
 
 ### Added
+- Colours and spacing live in one light and dark theme. Profile has a dark mode switch, and both themes meet WCAG AA contrast (#125).
 - The dashboard shows weekly study hours, latest quiz scores, course progress and weak topics, with empty states and labels a screen reader can read (#119).
 - A student can share a lecture summary, quiz and flashcards with a classmate by email, and revoke that share. The original PDF is not shared. Migration 0034 with SQL tests (#124).
 - A course shows the grade still needed on the remaining weighted work. Exams and assignments can store an optional weight and grade, and the weights do not have to add up to 100. Migration 0033 with SQL tests (#127).

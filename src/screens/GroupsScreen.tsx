@@ -5,7 +5,10 @@ import { Field, FoldingForm } from '../components/Form';
 import CourseChip from '../components/CourseChip';
 import StudyRooms from '../components/StudyRooms';
 import { formatDue, parseDueDate } from '../lib/dates';
-import { card, cardShadow, chipTone, coral, courseMark, ink, muted } from '../lib/design';
+import { courseMark } from '../lib/design';
+import { chipTone } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
+import type { Colors } from '../lib/theme';
 import { progress } from '../lib/projects';
 import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course, PROJECT_COLUMNS, Project, Task } from '../lib/types';
@@ -13,6 +16,8 @@ import ProjectScreen from './ProjectScreen';
 
 // Group projects, and study rooms (#123): both are about working with classmates.
 export default function GroupsScreen() {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   const [section, setSection] = useState<'projects' | 'rooms'>('projects');
   return (
     <View style={styles.container}>
@@ -30,6 +35,8 @@ export default function GroupsScreen() {
 }
 
 function Projects() {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   const [meId, setMeId] = useState('');
   const [projects, setProjects] = useState<Project[]>([]);
   const [tasks, setTasks] = useState<Pick<Task, 'project_id' | 'status'>[]>([]);
@@ -114,7 +121,7 @@ function Projects() {
         renderItem={({ item }) => {
           const prog = progress(tasks.filter((t) => t.project_id === item.id));
           const course = courses.find((c) => c.code === item.course_label);
-          const tone = chipTone(Math.max(0, courses.findIndex((c) => c.id === course?.id)));
+          const tone = chipTone(c, Math.max(0, courses.findIndex((c) => c.id === course?.id)));
           return (
             <Pressable accessibilityRole="button" style={styles.row} onPress={() => setOpenId(item.id)}>
               <View style={[styles.badge, { backgroundColor: tone.bg }]}>
@@ -137,27 +144,29 @@ function Projects() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(c: Colors) {
+  return StyleSheet.create({
   container: { flex: 1 },
   sections: { flexDirection: 'row', gap: 8, marginBottom: 12 },
-  section: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: card },
-  sectionOn: { backgroundColor: ink },
-  sectionText: { color: ink, fontWeight: '700' },
-  sectionTextOn: { color: '#fff' },
+  section: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: c.card },
+  sectionOn: { backgroundColor: c.ink },
+  sectionText: { color: c.ink, fontWeight: '700' },
+  sectionTextOn: { color: c.onAccent },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  label: { color: ink, fontWeight: '700', fontSize: 13 },
-  button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
+  label: { color: c.ink, fontWeight: '700', fontSize: 13 },
+  button: { backgroundColor: c.coral, borderRadius: 999, padding: 14, alignItems: 'center' },
   disabled: { opacity: 0.6 },
-  buttonText: { color: '#fff', fontWeight: '700' },
-  error: { color: '#b00020' },
-  meta: { color: muted },
-  empty: { color: muted, textAlign: 'center', marginTop: 24, backgroundColor: card, borderRadius: 18, padding: 24 },
+  buttonText: { color: c.onAccent, fontWeight: '700' },
+  error: { color: c.danger },
+  meta: { color: c.muted },
+  empty: { color: c.muted, textAlign: 'center', marginTop: 24, backgroundColor: c.card, borderRadius: 18, padding: 24 },
   row: {
     flexDirection: 'row', gap: 12, alignItems: 'center',
-    backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow,
+    backgroundColor: c.card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: c.shadow,
   },
   badge: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  projectTitle: { fontWeight: '800', fontSize: 16, color: ink },
-  bar: { height: 8, borderRadius: 4, backgroundColor: '#ece7de', overflow: 'hidden' },
-  barFill: { height: 8, backgroundColor: '#7dce6a' },
-});
+  projectTitle: { fontWeight: '800', fontSize: 16, color: c.ink },
+  bar: { height: 8, borderRadius: 4, backgroundColor: c.line, overflow: 'hidden' },
+  barFill: { height: 8, backgroundColor: c.green },
+  });
+}

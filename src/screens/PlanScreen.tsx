@@ -8,18 +8,23 @@ import FocusTimer from '../components/FocusTimer';
 import { isOverdueSession, nextUnfinishedSession, planDayTitle, planProgress, replaceConfirmText, sessionsToReplace, todaySectionIndex } from '../lib/plan';
 import { DEFAULT_FILTER, PlanFilter, planDays, planWeek, relativeDay, sessionStatus } from '../lib/plan-view';
 import { validateReschedule } from '../lib/reschedule';
-import { card, cardShadow, chipTone, coral, courseMark, green, ink, line, muted, tap, toneGreen } from '../lib/design';
+import { courseMark, tap } from '../lib/design';
+import { chipTone } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
+import type { Colors } from '../lib/theme';
 import { supabase } from '../lib/supabase';
 import { BusyTime, clashingBlock } from '../lib/timetable';
 import { ITEM_COLUMNS, Item, StudySession as Session } from '../lib/types';
 
 // The badge says its state in words and a symbol, not by colour alone.
-const STATUS = {
-  done: { label: '✓ Done', bg: toneGreen.bg, fg: green },
-  overdue: { label: '! Overdue', bg: '#ffe8df', fg: '#b00020' },
-  today: { label: '● Today', bg: '#efe4ff', fg: '#6a3df0' },
-  upcoming: { label: '○ Upcoming', bg: '#f4f1ea', fg: ink },
-};
+function statusOf(c: Colors) {
+  return {
+    done: { label: '✓ Done', bg: c.chips[2].bg, fg: c.green },
+    overdue: { label: '! Overdue', bg: c.chips[0].bg, fg: c.danger },
+    today: { label: '● Today', bg: c.chips[1].bg, fg: c.chips[1].fg },
+    upcoming: { label: '○ Upcoming', bg: c.cream, fg: c.ink },
+  };
+}
 const STATUS_FILTERS = [['todo', 'To do'], ['all', 'All'], ['done', 'Done'], ['overdue', 'Overdue']] as const;
 
 type ExamName = { id: string; title: string; course_id: string };
@@ -35,6 +40,9 @@ const MESSAGES: Record<string, string> = {
 };
 
 export default function PlanScreen() {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
+  const STATUS = statusOf(c);
   const [exams, setExams] = useState<Item[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [busyTimes, setBusyTimes] = useState<BusyTime[] | null>([]);
@@ -234,7 +242,7 @@ export default function PlanScreen() {
   const liveCourses = names.courses.filter((c) => !c.archived);
   const courseFor = (examId: string) => names.courses.find((c) => c.id === courseOf.get(examId));
   // The same colour the course has on the other screens.
-  const toneFor = (courseId?: string) => chipTone(Math.max(0, liveCourses.findIndex((c) => c.id === courseId)));
+  const toneFor = (courseId?: string) => chipTone(c, Math.max(0, liveCourses.findIndex((c) => c.id === courseId)));
 
   const toggleDay = (key: string) => setOpenedDays((cur) => {
     const next = new Set(cur);
@@ -309,13 +317,13 @@ export default function PlanScreen() {
         <View style={styles.chips}>
           {loaded && exams.length === 0 && <Text style={styles.meta}>No upcoming exams. Add one in Upcoming.</Text>}
           {exams.map((e, index) => {
-            const tone = chipTone(index);
+            const tone = chipTone(c, index);
             const on = selected.includes(e.id);
             return (
               <Pressable key={e.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
                 onPress={() => toggleExam(e.id)}
                 style={[styles.chip, { backgroundColor: on ? tone.fg : tone.bg }]}>
-                <Text style={{ color: on ? '#fff' : ink, fontWeight: '700' }}>
+                <Text style={{ color: on ? c.onAccent : c.ink, fontWeight: '700' }}>
                   {e.title} · {new Date(e.due_at).toLocaleDateString()}
                 </Text>
               </Pressable>
@@ -358,7 +366,7 @@ export default function PlanScreen() {
             <Text style={styles.confirmText}>{replaceConfirmText(replaceCount)}</Text>
             <Pressable accessibilityRole="button" style={[styles.button, busy && styles.disabled]}
               onPress={() => generate()} disabled={busy}>
-              {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Replace unfinished sessions</Text>}
+              {busy ? <ActivityIndicator color={c.onAccent} /> : <Text style={styles.buttonText}>Replace unfinished sessions</Text>}
             </Pressable>
             <Pressable accessibilityRole="button" style={styles.secondary} onPress={() => setReplaceCount(0)} disabled={busy}>
               <Text style={styles.link}>Cancel</Text>
@@ -366,7 +374,7 @@ export default function PlanScreen() {
           </View>
         ) : (
           <Pressable accessibilityRole="button" style={[styles.button, busy && styles.disabled]} onPress={askGenerate} disabled={busy}>
-            {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Generate plan</Text>}
+            {busy ? <ActivityIndicator color={c.onAccent} /> : <Text style={styles.buttonText}>Generate plan</Text>}
           </Pressable>
         )}
         <Pressable accessibilityRole="button" style={[styles.secondary, busy && styles.disabled]} onPress={() => generate(true)} disabled={busy}>
@@ -401,8 +409,8 @@ export default function PlanScreen() {
       <View key={item.id} style={[styles.row, columns > 1 && styles.cell]}>
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: item.done }}
           accessibilityLabel={`Done: ${item.topic}`}
-          onPress={() => toggleSession(item)} style={[styles.badge, { backgroundColor: item.done ? toneGreen.bg : tone.bg }]}>
-          <Text style={{ color: item.done ? green : tone.fg, fontWeight: '800' }}>{item.done ? '✓' : '✦'}</Text>
+          onPress={() => toggleSession(item)} style={[styles.badge, { backgroundColor: item.done ? c.chips[2].bg : tone.bg }]}>
+          <Text style={{ color: item.done ? c.green : tone.fg, fontWeight: '800' }}>{item.done ? '✓' : '✦'}</Text>
         </Pressable>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={[styles.itemTitle, item.done && styles.done]}>{item.topic}</Text>
@@ -522,16 +530,19 @@ function toRows<T>(list: T[], size: number): T[][] {
 }
 
 function FilterChip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   return (
     <Pressable accessibilityRole="radio" accessibilityState={{ checked: selected }} aria-checked={selected} onPress={onPress}
-      style={[styles.chip, { backgroundColor: selected ? ink : card }]}>
-      <Text style={{ color: selected ? '#fff' : ink, fontWeight: '700' }}>{label}</Text>
+      style={[styles.chip, { backgroundColor: selected ? c.ink : c.card }]}>
+      <Text style={{ color: selected ? c.onAccent : c.ink, fontWeight: '700' }}>{label}</Text>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  filters: { gap: 8, marginBottom: 10, borderTopWidth: 1, borderTopColor: line, paddingTop: 10 },
+function makeStyles(c: Colors) {
+  return StyleSheet.create({
+  filters: { gap: 8, marginBottom: 10, borderTopWidth: 1, borderTopColor: c.line, paddingTop: 10 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
   tag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, fontSize: 12, fontWeight: '700', overflow: 'hidden' },
   emptyBox: { alignItems: 'center' },
@@ -542,40 +553,41 @@ const styles = StyleSheet.create({
   // The card's side padding counts towards its width, so the empty half needs the same.
   spacer: { paddingHorizontal: 14 },
   notice: { marginBottom: 10 },
-  progressCard: { gap: 8, backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow },
-  track: { height: 10, borderRadius: 5, backgroundColor: '#f4f1ea', overflow: 'hidden' },
-  fill: { height: 10, borderRadius: 5, backgroundColor: coral },
-  overdueBanner: { gap: 8, backgroundColor: '#fff4f0', borderRadius: 18, padding: 14, marginBottom: 10 },
-  overdueTitle: { color: coral, fontWeight: '800' },
-  overdueBadge: { color: coral, fontWeight: '800', fontSize: 12 },
-  day: { fontWeight: '800', fontSize: 16, color: ink, paddingTop: 8, paddingBottom: 8 },
-  dayToday: { color: coral, backgroundColor: '#fff4f0', borderRadius: 12, paddingHorizontal: 10 },
+  progressCard: { gap: 8, backgroundColor: c.card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: c.shadow },
+  track: { height: 10, borderRadius: 5, backgroundColor: c.cream, overflow: 'hidden' },
+  fill: { height: 10, borderRadius: 5, backgroundColor: c.coral },
+  overdueBanner: { gap: 8, backgroundColor: c.warm, borderRadius: 18, padding: 14, marginBottom: 10 },
+  overdueTitle: { color: c.coral, fontWeight: '800' },
+  overdueBadge: { color: c.coral, fontWeight: '800', fontSize: 12 },
+  day: { fontWeight: '800', fontSize: 16, color: c.ink, paddingTop: 8, paddingBottom: 8 },
+  dayToday: { color: c.coral, backgroundColor: c.warm, borderRadius: 12, paddingHorizontal: 10 },
   upNext: {
-    gap: 6, backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow,
+    gap: 6, backgroundColor: c.card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: c.shadow,
   },
-  link: { color: coral, fontWeight: '700' },
-  moveButton: { backgroundColor: coral, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12 },
-  label: { fontWeight: '700', fontSize: 13, color: ink },
+  link: { color: c.coral, fontWeight: '700' },
+  moveButton: { backgroundColor: c.coral, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12 },
+  label: { fontWeight: '700', fontSize: 13, color: c.ink },
   window: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   windowFields: { flexDirection: 'row', gap: 10 },
   hourField: { flex: 1 },
   confirm: { gap: 8 },
-  confirmText: { color: ink, fontWeight: '600' },
+  confirmText: { color: c.ink, fontWeight: '600' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
-  input: { backgroundColor: '#f4f1ea', borderRadius: 16, padding: 14, fontSize: 16, color: ink },
-  button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
+  input: { backgroundColor: c.cream, borderRadius: 16, padding: 14, fontSize: 16, color: c.ink },
+  button: { backgroundColor: c.coral, borderRadius: 999, padding: 14, alignItems: 'center' },
   disabled: { opacity: 0.6 },
-  secondary: { backgroundColor: '#fff4f0', borderRadius: 999, padding: 14, alignItems: 'center' },
-  buttonText: { color: '#fff', fontWeight: '700' },
-  error: { color: '#b00020' },
-  empty: { color: muted, textAlign: 'center', marginTop: 24 },
+  secondary: { backgroundColor: c.warm, borderRadius: 999, padding: 14, alignItems: 'center' },
+  buttonText: { color: c.onAccent, fontWeight: '700' },
+  error: { color: c.danger },
+  empty: { color: c.muted, textAlign: 'center', marginTop: 24 },
   row: {
     flexDirection: 'row', gap: 12, alignItems: 'flex-start',
-    backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow,
+    backgroundColor: c.card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: c.shadow,
   },
   badge: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  itemTitle: { fontWeight: '800', color: ink },
-  done: { textDecorationLine: 'line-through', color: muted },
-  meta: { color: muted },
-});
+  itemTitle: { fontWeight: '800', color: c.ink },
+  done: { textDecorationLine: 'line-through', color: c.muted },
+  meta: { color: c.muted },
+  });
+}

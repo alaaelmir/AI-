@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { card, cardShadow, coral, green, ink, muted, tap } from '../lib/design';
+import { tap } from '../lib/design';
+import { Colors } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
 import { QuizQuestion } from '../lib/types';
 
 export type SharedMaterial = {
@@ -14,6 +16,8 @@ export type SharedMaterial = {
 
 export default function SharedMaterialScreen({ item, onBack }: { item: SharedMaterial; onBack: () => void }) {
   const [showAnswers, setShowAnswers] = useState(false);
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const quiz = item.quiz ?? [];
   return (
     <ScrollView contentContainerStyle={styles.pad}>
@@ -54,16 +58,18 @@ export default function SharedMaterialScreen({ item, onBack }: { item: SharedMat
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(c: Colors) {
+  return StyleSheet.create({
   pad: { gap: 10, paddingBottom: 24 },
-  title: { fontSize: 24, fontWeight: '800', color: ink },
-  heading: { fontWeight: '800', fontSize: 18, color: ink, marginTop: 12 },
-  meta: { color: muted },
-  body: { color: ink, lineHeight: 22 },
-  link: { color: coral, fontWeight: '700' },
-  card: { gap: 6, backgroundColor: card, borderRadius: 18, padding: 14, boxShadow: cardShadow },
-  q: { fontWeight: '800', color: ink },
-  correct: { color: green, fontWeight: '700' },
-  button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center', marginTop: 8 },
-  buttonText: { color: '#fff', fontWeight: '700' },
+  title: { fontSize: 24, fontWeight: '800', color: c.ink },
+  heading: { fontWeight: '800', fontSize: 18, color: c.ink, marginTop: 12 },
+  meta: { color: c.muted },
+  body: { color: c.ink, lineHeight: 22 },
+  link: { color: c.coral, fontWeight: '700' },
+  card: { gap: 6, backgroundColor: c.card, borderRadius: 18, padding: 14, boxShadow: c.shadow },
+  q: { fontWeight: '800', color: c.ink },
+  correct: { color: c.green, fontWeight: '700' },
+  button: { backgroundColor: c.coral, borderRadius: 999, padding: 14, alignItems: 'center', marginTop: 8 },
+  buttonText: { color: c.onAccent, fontWeight: '700' },
 });
+}

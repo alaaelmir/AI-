@@ -1,6 +1,7 @@
 import { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
-import { accent, card, cardShadow, coral, ink, line, muted } from '../lib/design';
+import { useTheme } from '../lib/ThemeProvider';
+import type { Colors } from '../lib/theme';
 
 // A text input with a visible label above it. Placeholders vanish while typing,
 // so the label is what tells the user which field they are in.
@@ -9,12 +10,14 @@ export function Field({ label, hint, error, style, ...input }: TextInputProps & 
   hint?: string;
   error?: string | null;
 }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   return (
     <View style={[styles.field, style as object]}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
-        placeholderTextColor={muted}
+        placeholderTextColor={c.muted}
         {...input}
         style={[styles.input, error ? styles.inputError : null]}
       />
@@ -30,6 +33,8 @@ export function ErrorNotice({ message, onRetry, style }: {
   onRetry?: () => void;
   style?: object;
 }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   return (
     <View accessibilityRole="alert" accessibilityLiveRegion="assertive" style={[styles.notice, style]}>
       <Text style={styles.noticeText}>{message}</Text>
@@ -51,6 +56,8 @@ export function FoldingForm({ open, onToggle, openLabel, icon, title, children }
   title: string;
   children: ReactNode;
 }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   if (!open) {
     return (
       <Pressable accessibilityRole="button" accessibilityLabel={icon ? openLabel : undefined}
@@ -72,31 +79,33 @@ export function FoldingForm({ open, onToggle, openLabel, icon, title, children }
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(c: Colors) {
+  return StyleSheet.create({
   field: { gap: 4 },
-  label: { color: ink, fontWeight: '700', fontSize: 13 },
+  label: { color: c.ink, fontWeight: '700', fontSize: 13 },
   input: {
-    backgroundColor: '#fff', borderWidth: 1.5, borderColor: line, borderRadius: 12,
-    paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: ink, minHeight: 44,
+    backgroundColor: c.card, borderWidth: 1.5, borderColor: c.line, borderRadius: 12,
+    paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: c.ink, minHeight: 44,
   },
-  inputError: { borderColor: '#d64545' },
-  hint: { color: muted, fontSize: 12 },
-  error: { color: '#b00020', fontSize: 12 },
+  inputError: { borderColor: c.danger },
+  hint: { color: c.muted, fontSize: 12 },
+  error: { color: c.danger, fontSize: 12 },
   opener: {
-    alignSelf: 'flex-start', backgroundColor: accent, borderRadius: 999,
+    alignSelf: 'flex-start', backgroundColor: c.accent, borderRadius: 999,
     minHeight: 44, justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 18, marginBottom: 12,
   },
-  openerText: { color: '#fff', fontWeight: '700' },
-  panel: { gap: 10, marginBottom: 16, backgroundColor: card, borderRadius: 20, padding: 16, boxShadow: cardShadow },
+  openerText: { color: c.onAccent, fontWeight: '700' },
+  panel: { gap: 10, marginBottom: 16, backgroundColor: c.card, borderRadius: 20, padding: 16, boxShadow: c.shadow },
   panelHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  panelTitle: { color: ink, fontWeight: '800', fontSize: 16 },
+  panelTitle: { color: c.ink, fontWeight: '800', fontSize: 16 },
   closeHit: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'flex-end' },
-  close: { color: coral, fontWeight: '700' },
-  notice: { gap: 8, backgroundColor: '#fff4f0', borderRadius: 14, padding: 14, marginBottom: 12 },
-  noticeText: { color: '#b00020', fontWeight: '600' },
+  close: { color: c.coral, fontWeight: '700' },
+  notice: { gap: 8, backgroundColor: c.warm, borderRadius: 14, padding: 14, marginBottom: 12 },
+  noticeText: { color: c.danger, fontWeight: '600' },
   retry: {
     alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center',
-    backgroundColor: coral, borderRadius: 999, paddingHorizontal: 18,
+    backgroundColor: c.coral, borderRadius: 999, paddingHorizontal: 18,
   },
-  retryText: { color: '#fff', fontWeight: '700' },
-});
+  retryText: { color: c.onAccent, fontWeight: '700' },
+  });
+}

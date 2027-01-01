@@ -6,7 +6,10 @@ import CourseChip from '../components/CourseChip';
 import { Loading, useFirstLoad } from '../components/Busy';
 import { FoldingForm } from '../components/Form';
 import { offlineCache } from '../lib/offline';
-import { card, cardShadow, chipTone, coral, courseMark, ink, muted, tap, toneGreen, toneOrange, tonePurple } from '../lib/design';
+import { courseMark, tap } from '../lib/design';
+import { chipTone } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
+import type { Colors } from '../lib/theme';
 import { isStale, MAX_UPLOAD_BYTES, validateUpload } from '../lib/quiz';
 import { audioType, clock, MAX_AUDIO_BYTES, recordingExtension, validateAudio } from '../lib/recording';
 import { canRecord, useRecorder } from '../lib/useRecorder';
@@ -40,6 +43,8 @@ function audioSeconds(uri: string): Promise<number | undefined> {
 }
 
 export default function DocumentsScreen() {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   const [docs, setDocs] = useState<Doc[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [courseId, setCourseId] = useState<string | null>(null);
@@ -218,7 +223,7 @@ export default function DocumentsScreen() {
         </View>
         <CourseInfo course={courses.find((c) => c.id === courseId)} />
         <Pressable accessibilityRole="button" style={[styles.button, busy && styles.disabled]} onPress={upload} disabled={busy}>
-          {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Choose PDF</Text>}
+          {busy ? <ActivityIndicator color={c.onAccent} /> : <Text style={styles.buttonText}>Choose PDF</Text>}
         </Pressable>
         <Text style={styles.docTitle}>Or a lecture recording</Text>
         <Text style={styles.meta}>
@@ -296,8 +301,8 @@ export default function DocumentsScreen() {
           const stale = isStale(item.status, item.claimed_at, item.created_at);
           const failed = item.status === 'FAILED' || stale;
           const course = courses.find((c) => c.id === item.course_id);
-          const tone = chipTone(Math.max(0, courses.findIndex((c) => c.id === item.course_id)));
-          const statusTone = failed ? toneOrange : item.status === 'READY' ? toneGreen : tonePurple;
+          const tone = chipTone(c, Math.max(0, courses.findIndex((c) => c.id === item.course_id)));
+          const statusTone = failed ? c.chips[0] : item.status === 'READY' ? c.chips[2] : c.chips[1];
           return (
             <View style={styles.row}>
               <View style={[styles.badge, { backgroundColor: statusTone.bg }]}>
@@ -336,6 +341,8 @@ export default function DocumentsScreen() {
 }
 
 function CourseInfo({ course }: { course: Course | undefined }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   if (!course || (!course.professor && !course.description)) return null;
   return (
     <View style={styles.courseInfo}>
@@ -346,23 +353,25 @@ function CourseInfo({ course }: { course: Course | undefined }) {
   );
 }
 
-const styles = StyleSheet.create({
-  courseInfo: { gap: 2, backgroundColor: '#f8f6f1', borderRadius: 14, padding: 12 },
+function makeStyles(c: Colors) {
+  return StyleSheet.create({
+  courseInfo: { gap: 2, backgroundColor: c.wash, borderRadius: 14, padding: 12 },
   container: { flex: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   consent: { flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 44 },
   audioButton: { flexGrow: 1 },
-  button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
+  button: { backgroundColor: c.coral, borderRadius: 999, padding: 14, alignItems: 'center' },
   disabled: { opacity: 0.6 },
-  buttonText: { color: '#fff', fontWeight: '700' },
-  link: { color: coral, fontWeight: '700' },
-  error: { color: '#b00020' },
-  meta: { color: muted },
-  empty: { color: muted, textAlign: 'center', marginTop: 24, backgroundColor: card, borderRadius: 18, padding: 24 },
+  buttonText: { color: c.onAccent, fontWeight: '700' },
+  link: { color: c.coral, fontWeight: '700' },
+  error: { color: c.danger },
+  meta: { color: c.muted },
+  empty: { color: c.muted, textAlign: 'center', marginTop: 24, backgroundColor: c.card, borderRadius: 18, padding: 24 },
   row: {
     flexDirection: 'row', gap: 12, alignItems: 'flex-start',
-    backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow,
+    backgroundColor: c.card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: c.shadow,
   },
   badge: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  docTitle: { fontWeight: '800', color: ink },
-});
+  docTitle: { fontWeight: '800', color: c.ink },
+  });
+}

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, SafeAreaView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { accent, card, coral, cream, initials, ink, muted } from '../lib/design';
+import { initials } from '../lib/design';
+import { useTheme } from '../lib/ThemeProvider';
+import type { Colors } from '../lib/theme';
 import { supabase } from '../lib/supabase';
 import CoursesScreen from './CoursesScreen';
 import DashboardScreen from './DashboardScreen';
@@ -24,6 +26,8 @@ const NAV: { id: Tab; label: string }[] = [
 ];
 
 export default function HomeScreen({ email }: { email: string }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   const [tab, setTab] = useState<Tab>('dashboard');
   const [name, setName] = useState('');
   const [unread, setUnread] = useState(0);
@@ -164,8 +168,10 @@ export default function HomeScreen({ email }: { email: string }) {
 }
 
 function NavIcon({ id, on }: { id: Tab; on: boolean }) {
-  const color = on ? '#fff' : muted;
-  if (id === 'dashboard') return <HomeIcon color={color} cut={on ? accent : card} />;
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
+  const color = on ? c.onAccent : c.muted;
+  if (id === 'dashboard') return <HomeIcon color={color} cut={on ? c.accent : c.card} />;
   if (id === 'upcoming') return <CalendarIcon color={color} />;
   if (id === 'courses') return <BookIcon color={color} />;
   if (id === 'plan') return <PlanIcon color={color} />;
@@ -175,6 +181,8 @@ function NavIcon({ id, on }: { id: Tab; on: boolean }) {
 }
 
 function HomeIcon({ color, cut }: { color: string; cut: string }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   return (
     <View style={{ alignItems: 'center' }}>
       <View style={{
@@ -190,6 +198,8 @@ function HomeIcon({ color, cut }: { color: string; cut: string }) {
 }
 
 function CalendarIcon({ color }: { color: string }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   return (
     <View style={{ width: 16, height: 16 }}>
       <View style={{ position: 'absolute', top: 0, left: 3, width: 2, height: 4, borderRadius: 1, backgroundColor: color }} />
@@ -202,6 +212,8 @@ function CalendarIcon({ color }: { color: string }) {
 }
 
 function BookIcon({ color }: { color: string }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   return (
     <View style={{ width: 18, height: 14, flexDirection: 'row' }}>
       <View style={{ flex: 1, borderWidth: 1.5, borderColor: color, borderRightWidth: 0, borderTopLeftRadius: 2, borderBottomLeftRadius: 2 }} />
@@ -212,6 +224,8 @@ function BookIcon({ color }: { color: string }) {
 }
 
 function PlanIcon({ color }: { color: string }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   return (
     <View style={{ width: 16, gap: 3 }}>
       {[0, 1, 2].map((row) => (
@@ -225,6 +239,8 @@ function PlanIcon({ color }: { color: string }) {
 }
 
 function DocIcon({ color }: { color: string }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   return (
     <View style={{ width: 13, height: 16, borderWidth: 1.5, borderColor: color, borderRadius: 2, paddingHorizontal: 2, paddingTop: 3, gap: 2 }}>
       <View style={{ height: 1.5, backgroundColor: color }} />
@@ -235,6 +251,8 @@ function DocIcon({ color }: { color: string }) {
 }
 
 function PeopleIcon({ color }: { color: string }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
       <Person color={color} />
@@ -244,6 +262,8 @@ function PeopleIcon({ color }: { color: string }) {
 }
 
 function Person({ color }: { color: string }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   return (
     <View style={{ alignItems: 'center', width: 9 }}>
       <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: color }} />
@@ -253,6 +273,8 @@ function Person({ color }: { color: string }) {
 }
 
 function BellIcon({ color }: { color: string }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   return (
     <View style={{ alignItems: 'center' }}>
       <View style={{ width: 2, height: 2, borderRadius: 1, backgroundColor: color }} />
@@ -264,6 +286,8 @@ function BellIcon({ color }: { color: string }) {
 }
 
 function Flower() {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   return (
     <View style={{ width: 22, height: 22, alignItems: 'center', justifyContent: 'center' }}>
       <View style={[styles.petal, { top: 0 }]} />
@@ -275,14 +299,15 @@ function Flower() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, flexDirection: 'row', backgroundColor: cream },
+function makeStyles(c: Colors) {
+  return StyleSheet.create({
+  container: { flex: 1, flexDirection: 'row', backgroundColor: c.cream },
   containerPhone: { flexDirection: 'column' },
-  phoneBar: { backgroundColor: card, borderTopWidth: 1, borderTopColor: '#ece7de', flexDirection: 'row', flexWrap: 'wrap', paddingVertical: 4 },
+  phoneBar: { backgroundColor: c.card, borderTopWidth: 1, borderTopColor: c.line, flexDirection: 'row', flexWrap: 'wrap', paddingVertical: 4 },
   phoneTab: { width: '25%', minHeight: 64, alignItems: 'center', justifyContent: 'center', paddingVertical: 4, gap: 2 },
-  phoneLabel: { color: muted, fontSize: 11, fontWeight: '700' },
-  phoneLabelOn: { color: accent },
-  avatarOn: { color: '#fff' },
+  phoneLabel: { color: c.muted, fontSize: 11, fontWeight: '700' },
+  phoneLabelOn: { color: c.accent },
+  avatarOn: { color: c.onAccent },
   pagePhone: { padding: 16 },
   pageTitlePhone: { fontSize: 22 },
   // Fixed-width slot keeps the page still; the rail floats over it when it widens.
@@ -293,7 +318,7 @@ const styles = StyleSheet.create({
     bottom: 12,
     left: 12,
     width: 84,
-    backgroundColor: card,
+    backgroundColor: c.card,
     borderRadius: 28,
     alignItems: 'center',
     paddingVertical: 16,
@@ -301,25 +326,25 @@ const styles = StyleSheet.create({
   },
   railOpen: { width: 216, alignItems: 'stretch', paddingHorizontal: 12, boxShadow: '0 12px 32px rgba(28, 25, 21, 0.14)' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  brandText: { fontWeight: '800', fontSize: 16, color: ink },
+  brandText: { fontWeight: '800', fontSize: 16, color: c.ink },
   logo: {
     width: 44,
     height: 44,
     borderRadius: 16,
-    backgroundColor: coral,
+    backgroundColor: c.coral,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  petal: { position: 'absolute', width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' },
-  petalCore: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#ffd3c4' },
+  petal: { position: 'absolute', width: 8, height: 8, borderRadius: 4, backgroundColor: c.onAccent },
+  petalCore: { width: 6, height: 6, borderRadius: 3, backgroundColor: c.warm },
   nav: { flex: 1, justifyContent: 'center', gap: 8 },
   navBtn: { width: 44, height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center' },
   navBtnOpen: { width: '100%' },
   navIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  navHover: { backgroundColor: '#f4f1ea' },
-  navOn: { backgroundColor: accent },
-  navLabel: { color: ink, fontWeight: '600', fontSize: 15, paddingRight: 12, flexShrink: 1 },
-  navLabelOn: { color: '#fff', fontWeight: '700' },
+  navHover: { backgroundColor: c.cream },
+  navOn: { backgroundColor: c.accent },
+  navLabel: { color: c.ink, fontWeight: '600', fontSize: 15, paddingRight: 12, flexShrink: 1 },
+  navLabelOn: { color: c.onAccent, fontWeight: '700' },
   badge: {
     position: 'absolute',
     top: 8,
@@ -327,19 +352,20 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#ff5d3a',
+    backgroundColor: c.coral,
   },
   avatar: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#f3d7c4',
+    backgroundColor: c.photo,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { color: ink, fontWeight: '700', fontSize: 13 },
+  avatarText: { color: c.ink, fontWeight: '700', fontSize: 13 },
   main: { flex: 1 },
   page: { flex: 1, padding: 22, gap: 12 },
-  pageTitle: { fontSize: 28, fontWeight: '800', color: ink },
+  pageTitle: { fontSize: 28, fontWeight: '800', color: c.ink },
   pageBody: { flex: 1 },
-});
+  });
+}

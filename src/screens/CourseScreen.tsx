@@ -7,7 +7,10 @@ import WeakTopics from '../components/WeakTopics';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { daysLeft, formatDue } from '../lib/dates';
-import { card, cardShadow, chipTone, coral, courseMark, ink, line, muted, tap } from '../lib/design';
+import { courseMark, tap } from '../lib/design';
+import { chipTone } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
+import type { Colors } from '../lib/theme';
 import { supabase } from '../lib/supabase';
 import { statusLabel } from '../lib/labels';
 import { Course, DOC_COLUMNS, Doc, ITEM_COLUMNS, Item } from '../lib/types';
@@ -20,6 +23,8 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
   onBack: () => void;
   onEdit: () => void;
 }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   const [items, setItems] = useState<Item[]>([]);
   const [docs, setDocs] = useState<Doc[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -38,7 +43,7 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
 
   const loaded = useFirstLoad(load);
 
-  const tone = chipTone(index);
+  const tone = chipTone(c, index);
   const open = items.filter((i) => !i.done);
   const done = items.length - open.length;
   const exams = items.filter((i) => i.type === 'exam').length;
@@ -130,6 +135,8 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
 }
 
 function Stat({ value, label }: { value: number; label: string }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   return (
     <View style={styles.stat}>
       <Text style={styles.statValue}>{value}</Text>
@@ -138,25 +145,27 @@ function Stat({ value, label }: { value: number; label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(c: Colors) {
+  return StyleSheet.create({
   pad: { gap: 14, paddingBottom: 24 },
-  card: { backgroundColor: card, borderRadius: 20, padding: 18, gap: 10, boxShadow: cardShadow },
+  card: { backgroundColor: c.card, borderRadius: 20, padding: 18, gap: 10, boxShadow: c.shadow },
   head: { flexDirection: 'row', gap: 14, alignItems: 'flex-start' },
   badge: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontWeight: '800', fontSize: 20 },
   code: { fontWeight: '800' },
-  title: { fontSize: 22, fontWeight: '800', color: ink },
-  label: { fontWeight: '700', fontSize: 13, color: ink, marginTop: 4 },
-  body: { color: ink, lineHeight: 22 },
-  section: { fontSize: 17, fontWeight: '800', color: ink },
+  title: { fontSize: 22, fontWeight: '800', color: c.ink },
+  label: { fontWeight: '700', fontSize: 13, color: c.ink, marginTop: 4 },
+  body: { color: c.ink, lineHeight: 22 },
+  section: { fontSize: 17, fontWeight: '800', color: c.ink },
   stats: { flexDirection: 'row', gap: 10 },
-  stat: { flex: 1, backgroundColor: card, borderRadius: 16, padding: 12, alignItems: 'center', boxShadow: cardShadow },
-  statValue: { fontSize: 20, fontWeight: '800', color: ink },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: line },
-  rowTitle: { fontWeight: '700', color: ink },
-  done: { textDecorationLine: 'line-through', color: muted },
-  late: { color: '#b00020', fontWeight: '700' },
-  meta: { color: muted },
-  link: { color: coral, fontWeight: '700' },
-  error: { color: '#b00020' },
-});
+  stat: { flex: 1, backgroundColor: c.card, borderRadius: 16, padding: 12, alignItems: 'center', boxShadow: c.shadow },
+  statValue: { fontSize: 20, fontWeight: '800', color: c.ink },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: c.line },
+  rowTitle: { fontWeight: '700', color: c.ink },
+  done: { textDecorationLine: 'line-through', color: c.muted },
+  late: { color: c.danger, fontWeight: '700' },
+  meta: { color: c.muted },
+  link: { color: c.coral, fontWeight: '700' },
+  error: { color: c.danger },
+  });
+}

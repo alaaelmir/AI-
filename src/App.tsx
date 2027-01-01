@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ErrorNotice } from './components/Form';
+import { ThemeProvider, useTheme } from './lib/ThemeProvider';
 import { offlineCache, useOnline } from './lib/offline';
 import type { SavedUser } from './lib/offline-cache';
 import { supabase } from './lib/supabase';
@@ -11,6 +12,15 @@ import HomeScreen from './screens/HomeScreen';
 import OfflineScreen from './screens/OfflineScreen';
 
 export default function App() {
+  return (
+    <ThemeProvider>
+      <AppShell />
+    </ThemeProvider>
+  );
+}
+
+function AppShell() {
+  const { colors, mode } = useTheme();
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -82,7 +92,7 @@ export default function App() {
 
   if (loading) {
     return (
-      <View style={styles.center}>
+      <View style={[styles.center, { backgroundColor: colors.cream }]}>
         <ActivityIndicator />
       </View>
     );
@@ -90,7 +100,7 @@ export default function App() {
 
   if (failed) {
     return (
-      <View style={styles.center}>
+      <View style={[styles.center, { backgroundColor: colors.cream }]}>
         <ErrorNotice message="Could not start the app. Check your connection and try again." onRetry={start} />
       </View>
     );
@@ -98,14 +108,14 @@ export default function App() {
 
   return (
     <>
-      <StatusBar style="auto" />
+      <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
       {session ? (
         <View style={styles.full}>
           {!online && !reading && (
-            <View accessibilityRole="alert" style={styles.offline}>
-              <Text style={styles.offlineText}>You are offline. Changes will not be saved.</Text>
+            <View accessibilityRole="alert" style={[styles.offline, { backgroundColor: colors.warm }]}>
+              <Text style={[styles.offlineText, { color: colors.danger }]}>You are offline. Changes will not be saved.</Text>
               <Pressable accessibilityRole="button" style={styles.offlineButton} onPress={() => setReading(true)}>
-                <Text style={styles.offlineLink}>Read saved lectures</Text>
+                <Text style={[styles.offlineLink, { color: colors.coral }]}>Read saved lectures</Text>
               </Pressable>
             </View>
           )}
