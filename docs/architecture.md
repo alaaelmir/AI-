@@ -12,8 +12,8 @@
 The Student Companion is an Expo (React Native) app, also run in a browser, on
 top of Supabase. There is no custom API server. The client talks to Supabase
 directly for ordinary data; row-level security (RLS) is the authorization layer.
-Three Edge Functions hold the work that must not run in the client: LLM calls,
-PDF processing, and the validated session move. Database triggers and `pg_cron`
+Edge Functions hold the work that must not run in the client: LLM calls,
+PDF and recording processing, the validated session move and push sending. Database triggers and `pg_cron`
 produce in-app notifications.
 
 Methodology: Scrum with two-week sprints (set in ADR 0002, whose layered
@@ -40,6 +40,9 @@ flowchart LR
 
     GP --> LLM["OpenAI-compatible LLM API<br/>Groq gpt-oss-120b"]
     PD --> LLM
+    App -->|"invoke, user JWT"| Other["other functions (table below)"]
+    Other --> DB
+    Other --> LLM
 
     Triggers["DB triggers<br/>task assigned, document ready"] --> DB
     Cron["pg_cron every 15 min<br/>deadline scan"] --> DB
@@ -68,6 +71,8 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | `translate-text` | Checks ownership, returns a saved translation or translates the stored summary or explanation within the daily lecture limit, validates with `_shared/validate-translation.ts` (ADR 0016). |
 | `generate-exam` | Builds a mock exam from a course's stored lecture text, saves the answer key with the service role, and returns questions without answers (ADR 0021). |
 | `submit-exam` | Grades a mock exam. Choice questions are marked exactly; short answers are AI estimates. The report is stored only after submit (ADR 0021). |
+| `suggest-subtasks` | Drafts steps for an assignment the caller owns, within the daily lecture limit, validates them with `_shared/validate-subtasks.ts`, saves nothing (ADR 0022). |
+| `send-push` | Called on a schedule with `PUSH_SECRET`; sends unsent notifications to registered phones with generic text (ADR 0017). |
 | Storage | Private `lectures` bucket, PDF only, 10 MB, objects under `<user_id>/`. |
 | Storage (audio) | Private `recordings` bucket, audio types only, 25 MB, objects under `<user_id>/`. Emptied after transcription. |
 | Notifications | `notifications` rows created only by triggers and `create_deadline_notifications()` (`pg_cron`). The app polls and lets the student mark them read. |
@@ -237,8 +242,7 @@ sequenceDiagram
 
 ## 6. The AI-assisted components
 
-Six features call the LLM, both only from Edge Functions, both through an
-Seven features call the LLM, all only from Edge Functions, through an
+The LLM is called only from Edge Functions, through an
 OpenAI-compatible `chat/completions` call configured by `LLM_BASE_URL`,
 `LLM_API_KEY` and `LLM_MODEL` (Groq `openai/gpt-oss-120b`):
 
@@ -254,6 +258,9 @@ OpenAI-compatible `chat/completions` call configured by `LLM_BASE_URL`,
 - **Academic Copilot** (`ask-copilot`, ADR 0018): read-only, per question.
 - **Task suggestions** (`suggest-tasks`, ADR 0014): drafts for the project owner.
 - **Translation** (`translate-text`, ADR 0016): on request, cached.
+- **Syllabus import** (`extract-deadlines`, ADR 0020): proposals only.
+- **Mock exams** (`generate-exam`, `submit-exam`, ADR 0021): questions, and estimates for short answers.
+- **Assignment steps** (`suggest-subtasks`, ADR 0022): drafts only.
 
 LLM output is untrusted: parsed into a schema, rejected on any violation,
 never executed. Lecture text is never logged. There is no shared adapter
@@ -281,7 +288,8 @@ is the post-MVP shape.
 ## 7. Interface (Edge Functions and tables)
 
 There is no REST API. The client uses `supabase-js` against tables (limited by
-RLS) and these functions, all `POST` with the user's JWT:
+RLS) and these functions, all `POST` with the user's JWT (except `send-push`, which
+the database calls with `PUSH_SECRET`):
 
 | Function | Body | Success | Errors |
 | --- | --- | --- | --- |
@@ -296,9 +304,13 @@ RLS) and these functions, all `POST` with the user's JWT:
 | `suggest-tasks` | `project_id`, `goal?` | `200 { tasks }` | `TooFewMembers`, `DeadlinePassed` 409, `RateLimited` 429, `NotFound` 404 |
 | `extract-deadlines` | `course_id` | `200 { items }` | `NoSyllabus` 409, `RateLimited` 429, `NotFound` 404, `GenerationFailed` 502 |
 | `translate-text` | `document_id`, `language`, `question_index?` | `200 { translation }` | `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
+| `generate-exam` | `course_id` | `200` questions without answers | `NotReady` 409, `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
+| `submit-exam` | `exam_id`, `answers` | `200 { score, total, report }` | `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
+| `suggest-subtasks` | `item_id`, `description` | `200 { steps }` | `NotAssignment` 409, `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
+| `send-push` | header `x-push-secret` | `200 { sent }` | `Unauthorized` 401 |
 
-All three also return `Unauthorized` 401, `MethodNotAllowed` 405, `DbError` 500
-and 400 with a message for bad input; the two LLM functions return
+The user-facing functions also return `Unauthorized` 401, `MethodNotAllowed` 405, `DbError` 500
+and 400 with a message for bad input; those that call the LLM return
 `LlmNotConfigured` 500. The Lab 5 `{ error: { code, message } }` shape is not
 used; errors are `{ "error": "<Code>" }`.
 

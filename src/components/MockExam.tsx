@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ErrorNotice } from './Form';
-import { accent, card, cardShadow, coral, ink, line, muted, tap } from '../lib/design';
+import { tap } from '../lib/design';
+import { Colors } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
 
 type Question = { position: number; kind: 'mcq' | 'true_false' | 'short'; prompt: string; choices: string[] };
@@ -11,6 +13,8 @@ type ReportItem = {
 type Report = { score: number; total: number; report: { items: ReportItem[]; short_answers_are_estimates: boolean } };
 
 export default function MockExam({ courseId, ready }: { courseId: string; ready: boolean }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [examId, setExamId] = useState<string | null>(null);
@@ -101,18 +105,20 @@ export default function MockExam({ courseId, ready }: { courseId: string; ready:
   );
 }
 
-const styles = StyleSheet.create({
-  card: { backgroundColor: card, borderRadius: 20, padding: 18, gap: 10, boxShadow: cardShadow },
-  section: { fontSize: 17, fontWeight: '800', color: ink },
-  meta: { color: muted },
-  body: { color: ink, lineHeight: 22 },
-  prompt: { fontWeight: '700', color: ink },
-  q: { gap: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: line },
-  btn: { ...tap, backgroundColor: accent, borderRadius: 12, alignItems: 'center', paddingHorizontal: 14 },
-  btnText: { color: '#fff', fontWeight: '800' },
-  choice: { ...tap, borderWidth: 1, borderColor: line, borderRadius: 12, paddingHorizontal: 12 },
-  choiceOn: { borderColor: accent, backgroundColor: '#efeaff' },
-  choiceText: { color: ink, fontWeight: '600' },
-  choiceTextOn: { color: accent },
-  input: { borderWidth: 1, borderColor: line, borderRadius: 12, padding: 10, minHeight: 72, color: ink, textAlignVertical: 'top' },
+function makeStyles(colors: Colors) {
+  return StyleSheet.create({
+  card: { backgroundColor: colors.card, borderRadius: 20, padding: 18, gap: 10, boxShadow: colors.shadow },
+  section: { fontSize: 17, fontWeight: '800', color: colors.ink },
+  meta: { color: colors.muted },
+  body: { color: colors.ink, lineHeight: 22 },
+  prompt: { fontWeight: '700', color: colors.ink },
+  q: { gap: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.line },
+  btn: { ...tap, backgroundColor: colors.accent, borderRadius: 12, alignItems: 'center', paddingHorizontal: 14 },
+  btnText: { color: colors.onAccent, fontWeight: '800' },
+  choice: { ...tap, borderWidth: 1, borderColor: colors.line, borderRadius: 12, paddingHorizontal: 12 },
+  choiceOn: { borderColor: colors.accent, backgroundColor: colors.wash },
+  choiceText: { color: colors.ink, fontWeight: '600' },
+  choiceTextOn: { color: colors.accent },
+  input: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 10, minHeight: 72, color: colors.ink, textAlignVertical: 'top' },
 });
+}

@@ -2,10 +2,13 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Field } from './Form';
 import { gradeNeed } from '../lib/grade';
-import { card, cardShadow, ink, muted } from '../lib/design';
+import { Colors } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
 import { Item } from '../lib/types';
 
 export default function GradeCalculator({ items }: { items: Item[] }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const [target, setTarget] = useState('70');
   const want = Number(target);
   const result = gradeNeed(items, Number.isFinite(want) ? want : NaN);
@@ -29,9 +32,11 @@ export default function GradeCalculator({ items }: { items: Item[] }) {
   );
 }
 
-const styles = StyleSheet.create({
-  card: { backgroundColor: card, borderRadius: 20, padding: 18, gap: 10, boxShadow: cardShadow },
-  section: { fontSize: 17, fontWeight: '800', color: ink },
-  meta: { color: muted },
-  body: { color: ink, fontWeight: '700', lineHeight: 22 },
+function makeStyles(colors: Colors) {
+  return StyleSheet.create({
+  card: { backgroundColor: colors.card, borderRadius: 20, padding: 18, gap: 10, boxShadow: colors.shadow },
+  section: { fontSize: 17, fontWeight: '800', color: colors.ink },
+  meta: { color: colors.muted },
+  body: { color: colors.ink, fontWeight: '700', lineHeight: 22 },
 });
+}

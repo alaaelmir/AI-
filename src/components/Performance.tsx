@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { courseProgress, latestQuizScores, weeklyStudyHours } from '../lib/analytics';
-import { accent, card, cardShadow, cream, ink, line, muted } from '../lib/design';
+import { Colors } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
 import { Course, Doc, Item, StudySession } from '../lib/types';
 import { Attempt, weakTopics } from '../lib/weak-topics';
 
@@ -8,6 +9,8 @@ type FocusLog = { started_at: string; focus_minutes: number; completed: boolean 
 type ScoreAttempt = Attempt & { score: number; total: number };
 
 function Bar({ label, value, max, detail }: { label: string; value: number; max: number; detail: string }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const width = max <= 0 ? 0 : Math.min(100, Math.round(value / max * 100));
   return (
     <View style={styles.row} accessible accessibilityLabel={`${label}: ${detail}`}>
@@ -31,6 +34,8 @@ export default function Performance({ courses, items, sessions, logs, docs, atte
   attempts: ScoreAttempt[];
   failed: boolean;
 }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const weeks = weeklyStudyHours(sessions, logs);
   const quizzes = latestQuizScores(docs, attempts);
   const progress = courseProgress(courses, items);
@@ -78,15 +83,17 @@ export default function Performance({ courses, items, sessions, logs, docs, atte
   );
 }
 
-const styles = StyleSheet.create({
-  card: { backgroundColor: card, borderRadius: 22, padding: 18, gap: 10, boxShadow: cardShadow },
-  section: { fontSize: 17, fontWeight: '800', color: ink },
-  sub: { fontSize: 15, fontWeight: '800', color: ink, marginTop: 6 },
-  meta: { color: muted },
+function makeStyles(colors: Colors) {
+  return StyleSheet.create({
+  card: { backgroundColor: colors.card, borderRadius: 22, padding: 18, gap: 10, boxShadow: colors.shadow },
+  section: { fontSize: 17, fontWeight: '800', color: colors.ink },
+  sub: { fontSize: 15, fontWeight: '800', color: colors.ink, marginTop: 6 },
+  meta: { color: colors.muted },
   row: { gap: 4 },
   rowHead: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
-  label: { color: ink, fontWeight: '700', flexShrink: 1 },
-  detail: { color: muted },
-  track: { height: 10, borderRadius: 5, backgroundColor: cream, overflow: 'hidden', borderWidth: 1, borderColor: line },
-  fill: { height: 10, borderRadius: 5, backgroundColor: accent },
+  label: { color: colors.ink, fontWeight: '700', flexShrink: 1 },
+  detail: { color: colors.muted },
+  track: { height: 10, borderRadius: 5, backgroundColor: colors.cream, overflow: 'hidden', borderWidth: 1, borderColor: colors.line },
+  fill: { height: 10, borderRadius: 5, backgroundColor: colors.accent },
 });
+}

@@ -32,7 +32,7 @@ quiz, retry, delete, export), FR-4 (group projects and tasks), FR-5
 real-time chat between students, OCR for scanned PDFs, email delivery.
 
 **Added after the MVP:** AI chat about a lecture (#108, FR-3.17) and study
-rewards (#116, FR-8), emergency study mode (#110, FR-2.14), mock exams (#109, FR-3.22). Voice recordings to notes (#113, FR-3.20, FR-3.21).
+rewards (#116, FR-8), emergency study mode (#110, FR-2.14), mock exams (#109, FR-3.22). Grade calculator (#127, FR-1.11), assignment steps (#111, FR-1.12), sharing (#124, FR-3.23), performance analytics (#119, FR-5.7), dark mode (#125, NFR-14). Voice recordings to notes (#113, FR-3.20, FR-3.21).
 
 **Planned after the MVP:** push notifications (#118). Only the server side is built.
 
@@ -78,6 +78,8 @@ to one of the owner's courses.
 | FR-1.8 | A student can download unfinished study sessions, open deadlines and their open group tasks as a calendar file (`.ics`) (Could). |
 | FR-1.9 | Each open exam shows a readiness score: 60% finished study minutes out of those planned for the exam, plus 40% the mean latest quiz score over the course's ready lectures (a quiz not taken counts as 0). With fewer than 3 planned sessions or no quiz taken in the course, it says there is not enough data and what is missing. Lectures belong to a course, so exams of one course share the quiz part. (Could) |
 | FR-1.10 | A student can have exams and assignments proposed from a course syllabus, edit them and save the ones they want. A date or weight is filled in only when the quoted syllabus line states it in full. Nothing is saved before the student confirms, an item with the same course, type and title is not added twice, and a run counts against the FR-3.12 limit. (Could) |
+| FR-1.11 | A student can enter a grade (0 to 100) on an exam or assignment and a target course grade. The course shows the current grade and what is needed on the remaining weighted work, or that the target is reached or out of reach. Weights need not add up to 100. (Could) |
+| FR-1.12 | A student can have 2 to 8 dated steps proposed for an assignment, edit them and save them. No step is dated after the assignment, nothing is saved before the student confirms, and a run counts against the FR-3.12 limit. (Could) |
 
 ### FR-2 Study plan generation (Must) — MVP
 
@@ -131,6 +133,7 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | FR-3.20 | A student can record a lecture in the web app or upload an audio file (flac, mp3, mp4, m4a, ogg, wav or webm), at most **30 minutes and 25 MB**, after confirming that the lecturer and the people recorded agreed. The recording is transcribed and then gets a summary, quiz and chat like a PDF. A summary of a long transcript is made from parts of it, and the screen says so. |
 | FR-3.21 | A student can have at most 2 recordings transcribed per rolling 24 hours, with 3 attempts each; processing also counts against the FR-3.12 limit. The audio is deleted as soon as the transcript is saved, and with the recording if the student deletes it first (ADR 0013). |
 | FR-3.22 | A student can make a mock exam of 6 to 8 multiple-choice, true/false and short questions from the `READY` lectures of a course. Answers stay hidden until the attempt is submitted; the result is stored, and marks for short answers are shown as estimates. Making an exam and marking short answers share a limit of **5** runs per rolling 24 hours. (Could) |
+| FR-3.23 | A student can share a `READY` lecture with another account by email. The recipient reads its summary, quiz and flashcards, never the original file. The owner sees who has access and can revoke it. (Could) |
 
 ### FR-9 Offline reading (Could), added after the MVP
 
@@ -175,6 +178,7 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | FR-5.4 | It highlights overdue `OPEN` items. |
 | FR-5.5 | A "Study today" list shows at most five entries with the reason for each: today's unfinished study sessions, then overdue items (two, or more if places are left over), then the most urgent exams and assignments due within 14 days (by due date, weight and remaining hours). Rules only, no LLM. |
 | FR-5.6 | A student can ask what to study. The answer uses only their open deadlines, sessions and latest quiz scores, names what it relied on, changes nothing and is limited to 10 questions per rolling 24 hours. |
+| FR-5.7 | The dashboard shows study hours for the last six weeks (done sessions and completed focus timers), the latest quiz score per lecture and their average, progress per course, and weak topics (FR-3.19). (Could) |
 
 ### FR-8 Study rewards (Could), added after the MVP
 
@@ -233,13 +237,14 @@ design; the flows as built are in ADR 0007 and ADR 0008.
 | NFR-11 | Maintainability | Authorization rules live in the database (RLS and security-definer functions); LLM output is validated in `_shared/` modules; new features include tests. |
 | NFR-12 | Cost | LLM spend bounded by FR-3.12 and FR-2.12 (20 runs/user/day each), FR-3.2 (40 pages) and an 18,000-character cap on text sent to the model. |
 | NFR-13 | Availability | Best-effort for a student project; no formal SLA. |
+| NFR-14 | Usability | Light and dark themes, chosen in Profile and remembered on the device. Text and background colours come from one theme. |
 
 ## 6. Data requirements
 
 As built, persistence is Supabase Postgres, every table protected by row-level
 security. Tables: `courses`, `items` (`type` = `exam` or `assignment`),
 `study_sessions`, `documents`, `document_pages`, `quiz_attempts`, `document_jobs`, `profiles`,
-`group_projects`, `project_members`, `tasks`, `notifications`, `reward_settings`, `xp_events`, `notification_settings`, `busy_times`, `flashcards` and their reviews, quiz explanations, translations, chat and copilot question counters, `focus_logs`, study rooms, `recording_runs`, mock exam tables and `push_tokens`. Lab 5's
+`group_projects`, `project_members`, `tasks`, `notifications`, `reward_settings`, `xp_events`, `notification_settings`, `busy_times`, `flashcards` and their reviews, quiz explanations, translations, chat and copilot question counters, `focus_logs`, study rooms, `recording_runs`, mock exam tables, `push_tokens`, `assignment_subtasks` and `material_shares`. Lab 5's
 `StudyPlan` and `ProcessingJob` entities are not tables: a plan is the set of a
 student's sessions, and job state lives on `documents` and `document_jobs`.
 Lecture PDFs are in the private `lectures` Storage bucket under `<user_id>/`.
@@ -271,7 +276,7 @@ object is not used.
 | Transcription API | Lecture recordings | Groq Whisper, `TRANSCRIBE_MODEL` |
 | Supabase Auth | Accounts and sessions | Email and password |
 | Supabase Storage | Lecture PDFs | Private `lectures` bucket (PDF, 10 MB) and `recordings` bucket (audio, 25 MB), per-user folder policies |
-| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0031` (no `0024`) in `supabase/migrations/` |
+| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0034` (no `0024`) in `supabase/migrations/` |
 | Supabase Edge Functions | LLM and privileged work | One folder each in `supabase/functions/`; see [architecture.md](architecture.md) |
 | `pg_cron` | Deadline reminders | Scans every 15 minutes (migration `0007`; the extension must be enabled) |
 | Notifications | Reminders | In-app `notifications` rows; no email in v1; push planned after the MVP (#118) |
@@ -353,6 +358,8 @@ noted; **Not built** = no code.
 | FR-1.8 | Done | "Export calendar" on the Upcoming tab, web only. Sessions are timed (UTC), deadlines are all-day. One-time copy, not a subscription. Logic: `src/lib/ics.ts`. |
 | FR-1.9 | Done | Shown on the Upcoming tab. Formula: `src/lib/readiness.ts`, tested in `readiness.test.ts`. |
 | FR-1.10 | Done | `extract-deadlines`, "Import from syllabus" on the course screen, `lib/deadline-import.ts` (ADR 0020). |
+| FR-1.11 | Done | Grade field on the Upcoming tab, "Grade needed" card on the course screen, `lib/grade.ts`, migration 0033, `item_grade.sql`. |
+| FR-1.12 | Done | `suggest-subtasks`, "Break into steps" on the course screen, migration 0032, `assignment_subtasks.sql` (ADR 0022). Saved steps cannot be ticked off in the app. |
 | FR-2.1 | Done | As specified (hours, window, topics, time-zone offset). |
 | FR-2.2, FR-2.3 | Done | `NoUpcomingExams` returns 422 and creates nothing. |
 | FR-2.4 | Done | Enforced by the validator. |
@@ -376,11 +383,13 @@ noted; **Not built** = no code.
 | FR-3.19 | Done | `lib/weak-topics.ts`, "Weak topics" on the course screen; topics written by `process-document`. |
 | FR-3.20 to FR-3.21 | Done | `process-recording`, recording and audio upload on the Documents tab (ADR 0013). Not yet tried with real audio against Groq. |
 | FR-3.22 | Done | `generate-exam`, `submit-exam`, mock exam card on the course screen, migration 0030. |
+| FR-3.23 | Done | "Share with a classmate" on the lecture screen, "Shared with me" on the Documents tab, migration 0034, `material_shares.sql`. |
 | FR-4.1 to FR-4.7 | Done | Groups and Project screens (owner can delete tasks and the project); membership RLS with 28 SQL assertions; assignment notifies the assignee. |
 | FR-4.8 | Done | `suggest-tasks`, "Suggest a task split" on the project screen (ADR 0014). |
 | FR-4.9, FR-4.10 | Done | `reassign_task()` (migration 0023); per-member counts from `lib/projects.ts`. |
 | FR-5.1 to FR-5.5 | Done | Dashboard: "Study today" list (`lib/today.ts`), next 7 days, overdue, today's sessions, week hours, progress, assigned group tasks. |
 | FR-5.6 | Done | `ask-copilot`, card on the dashboard (ADR 0018). |
+| FR-5.7 | Done | "Performance" card on the dashboard, `lib/analytics.ts`. |
 | FR-8.1 to FR-8.3 | Done | "Your progress" card on the Dashboard, settings in Profile, `lib/rewards.ts`; migration 0019, `study_rewards.sql`. |
 | FR-10.1, FR-10.2 | Done | Focus timer on the Plan screen, `lib/focus.ts`, `focus_logs`. |
 | FR-10.3, FR-10.4 | Done | Study rooms under Groups, `StudyRooms.tsx`, migration 0026 (ADR 0019). |
@@ -410,3 +419,4 @@ Groups (and a project view, study rooms), Alerts, Profile, Offline, plus sign in
 | NFR-10 | Partial. Checked in a 390px-wide browser (not a physical phone): the side rail becomes a labelled bottom bar. Add item, generate plan, and upload PDF (lecture reached READY) worked on that width. Contrast ratios and control labels are guarded by unit tests (#55, #56), and Lighthouse accessibility on the login page scored 100 (Edge, mobile). |
 | NFR-11 | `npm test` in `src/` runs unit tests (validators, dashboard maths, quiz scoring) and SQL RLS tests in PGlite. `npm run test:e2e` runs an end-to-end check (Playwright login + add course in the web build, and a script that calls each Edge Function with a test account). It needs a Supabase project and a dedicated test account, so it is not part of `npm test` or CI. |
 | NFR-12 | Met: 20 runs per student per rolling 24 hours for documents (FR-3.12) and for plans (FR-2.12). Separate limits: 2 recordings, 10 lecture questions, 10 copilot questions and 5 mock exam runs per 24 hours. |
+| NFR-14 | Met: switch in Profile, `lib/theme.ts`. Tests check contrast and that screens and components use no hardcoded hex colours. |

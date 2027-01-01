@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { card, cardShadow, coral, ink, muted } from '../lib/design';
+import { Colors } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
 import { elapsedMs, focusStats, formatClock, pause, resume, type Run, stateAt, validConfig } from '../lib/focus';
 import { supabase } from '../lib/supabase';
 import { Field, FoldingForm } from './Form';
@@ -11,6 +12,8 @@ type Log = { id: string; started_at: string; focus_minutes: number; completed: b
 // Focus mode (#115). The running timer is kept on this device, so leaving the screen or closing
 // the app does not stop it; a finished session is saved to the account.
 export default function FocusTimer() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState<string | null>(null);
   const [run, setRun] = useState<Run | null>(null);
@@ -145,16 +148,18 @@ export default function FocusTimer() {
   );
 }
 
-const styles = StyleSheet.create({
-  running: { alignItems: 'center', gap: 8, backgroundColor: card, borderRadius: 18, padding: 14, boxShadow: cardShadow },
-  phase: { fontWeight: '800', color: ink },
-  clock: { fontSize: 48, fontWeight: '800', color: ink, fontVariant: ['tabular-nums'] },
-  objective: { color: ink },
+function makeStyles(colors: Colors) {
+  return StyleSheet.create({
+  running: { alignItems: 'center', gap: 8, backgroundColor: colors.card, borderRadius: 18, padding: 14, boxShadow: colors.shadow },
+  phase: { fontWeight: '800', color: colors.ink },
+  clock: { fontSize: 48, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
+  objective: { color: colors.ink },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' },
   number: { flex: 1, minWidth: 90 },
-  button: { backgroundColor: coral, borderRadius: 999, paddingHorizontal: 18, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { color: '#fff', fontWeight: '700' },
+  button: { backgroundColor: colors.coral, borderRadius: 999, paddingHorizontal: 18, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { color: colors.onAccent, fontWeight: '700' },
   plain: { minHeight: 44, justifyContent: 'center' },
-  meta: { color: muted, fontSize: 12 },
-  error: { color: '#b00020' },
+  meta: { color: colors.muted, fontSize: 12 },
+  error: { color: colors.danger },
 });
+}

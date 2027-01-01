@@ -55,27 +55,26 @@ Locked for MVP. Changing one of these requires an ADR.
 
 ## 3. Project structure
 
-MVP as built: Expo client → Supabase (Postgres with RLS, Auth, Storage) + eight Edge Functions. See
+MVP as built: Expo client → Supabase (Postgres with RLS, Auth, Storage) + Edge Functions. See
 [`docs/architecture.md`](docs/architecture.md). The layered modular monolith (Next.js + Express + worker,
 ADRs 0002–0006) is the post-MVP design, not what is in the repo.
 
 Current repo:
 - `src/` — Expo app (`screens/`, `components/`, `lib/`) and its tests
-- `supabase/` — `migrations/`, `functions/` (`generate-plan`, `reschedule-session`, `process-document`, `process-recording`, `_shared/` validators), `tests/` (SQL)
+- `supabase/` — `migrations/`, `functions/` (one folder each, `_shared/` validators), `tests/` (SQL)
 - `docs/` — requirements, architecture, ADRs, changelog, setup
 - `scripts/` — `setup.sh`, `update-structure.sh`, `check-docs.sh`, `check-deploy.sh`
 - `stack-appendices/` — Node appendix still useful; ignore python/other
 - `.github/`, `.githooks/` — CI and git hooks
 
 Not built (post-MVP design only): `apps/web`, `apps/api`, Express API, repository layer, Node worker,
-job queue, AI adapter module, email/push.
+job queue, AI adapter module, email, phone registration for push.
 
 Architecture rules (MVP):
 - Authorization is Postgres RLS: one owner per row, membership for group projects. Every Edge Function checks the JWT and resource ownership.
 - The client reads and writes tables through `supabase-js`; anything privileged (LLM, PDF work, validated session move, forced status) goes through an Edge Function or a security-definer SQL function.
 - PDF and LLM work never runs in the client or inside a request path: `process-document` answers `202`, then works via `EdgeRuntime.waitUntil` (ADR 0008).
-- Only the `generate-plan`, `process-document`, `generate-flashcards`, `explain-answer`, `ask-lecture`, `ask-copilot`, `suggest-tasks`, `extract-deadlines`, `translate-text`, `process-recording`, `generate-exam`, `submit-exam` and `suggest-subtasks` Edge Functions call the LLM (ADR 0007, 0008, 0010 to 0012, 0014, 0016, 0018, 0020, 0021, 0022); validate its output before saving.
-- Only the `generate-plan`, `process-document`, `generate-flashcards`, `explain-answer`, `ask-lecture`, `suggest-tasks`, `extract-deadlines`, `translate-text`, `process-recording`, `generate-exam`, `submit-exam` and `suggest-subtasks` Edge Functions call the LLM (ADR 0007, 0008, 0010 to 0012, 0014, 0016, 0020, 0021, 0022); validate its output (`_shared/validate.ts`, `validate-doc.ts`, `validate-cards.ts`, `validate-explanation.ts`, `validate-chat.ts`, `validate-tasks.ts`, `validate-deadlines.ts`, `validate-translation.ts`, `validate-exam.ts`, `validate-subtasks.ts`) before saving.
+- Only the `generate-plan`, `process-document`, `generate-flashcards`, `explain-answer`, `ask-lecture`, `ask-copilot`, `suggest-tasks`, `extract-deadlines`, `translate-text`, `process-recording`, `generate-exam`, `submit-exam` and `suggest-subtasks` Edge Functions call the LLM (ADR 0007, 0008, 0010 to 0012, 0014, 0016, 0018, 0020, 0021, 0022); validate its output (`_shared/validate.ts`, `validate-doc.ts`, `validate-cards.ts`, `validate-explanation.ts`, `validate-chat.ts`, `validate-tasks.ts`, `validate-deadlines.ts`, `validate-translation.ts`, `validate-exam.ts`, `validate-subtasks.ts`) before saving.
 - Post-MVP target (ADR 0002): API layer as single entry point, feature modules behind a repository layer, job worker for PDF/LLM, AI service adapter.
 
 ## 4. Conventions the assistant MUST follow

@@ -159,7 +159,7 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
                   submitted && chosen && !isCorrect && styles.wrong,
                 ]}
               >
-                <Text>{opt}</Text>
+                <Text style={styles.optionText}>{opt}</Text>
                 {mark && <Text style={styles.mark}>{mark}</Text>}
               </Pressable>
             );
@@ -194,6 +194,7 @@ function makeStyles(c: Colors) {
   question: { gap: 8, marginTop: 8, backgroundColor: c.card, borderRadius: 18, padding: 14, boxShadow: c.shadow },
   q: { fontWeight: '800', color: c.ink },
   option: { backgroundColor: c.cream, borderRadius: 14, padding: 12, minHeight: 44, justifyContent: 'center' },
+  optionText: { color: c.ink },
   optionOn: { backgroundColor: c.chips[1].bg },
   correct: { backgroundColor: c.chips[2].bg },
   wrong: { backgroundColor: c.chips[0].bg },

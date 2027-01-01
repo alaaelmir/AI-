@@ -1,5 +1,7 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { cardShadow, chipTone, courseMark, ink } from '../lib/design';
+import { courseMark } from '../lib/design';
+import { chipTone, Colors } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
 
 export default function CourseChip({ code, name, index, selected, onPress }: {
   code: string;
@@ -8,7 +10,9 @@ export default function CourseChip({ code, name, index, selected, onPress }: {
   selected: boolean;
   onPress: () => void;
 }) {
-  const tone = chipTone(index);
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
+  const tone = chipTone(colors, index);
   return (
     <Pressable
       accessibilityRole="radio"
@@ -17,13 +21,14 @@ export default function CourseChip({ code, name, index, selected, onPress }: {
       onPress={onPress}
       style={[styles.chip, { backgroundColor: selected ? tone.fg : tone.bg }]}
     >
-      <Text style={[styles.mark, { color: selected ? '#fff' : tone.fg }]}>{courseMark(name, code)}</Text>
-      <Text style={[styles.label, { color: selected ? '#fff' : ink }]}>{code}</Text>
+      <Text style={[styles.mark, { color: selected ? colors.onAccent : tone.fg }]}>{courseMark(name, code)}</Text>
+      <Text style={[styles.label, { color: selected ? colors.onAccent : colors.ink }]}>{code}</Text>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: Colors) {
+  return StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -32,8 +37,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     minHeight: 44,
-    boxShadow: cardShadow,
+    boxShadow: colors.shadow,
   },
   mark: { fontWeight: '800', fontSize: 12 },
   label: { fontWeight: '700' },
 });
+}

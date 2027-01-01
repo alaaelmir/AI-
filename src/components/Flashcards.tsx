@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { card, cardShadow, coral, ink, muted, tap } from '../lib/design';
+import { tap } from '../lib/design';
+import { Colors } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
 import { dueCards, Flashcard, Review } from '../lib/flashcards';
 import { offlineCache } from '../lib/offline';
 import { supabase } from '../lib/supabase';
@@ -13,6 +15,8 @@ const FAILURES: Record<string, string> = {
 
 // Flashcards of one lecture: make them, study the due ones, reword or delete them (#91).
 export default function Flashcards({ documentId }: { documentId: string }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const [cards, setCards] = useState<Flashcard[] | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [queue, setQueue] = useState<string[]>([]);
@@ -87,7 +91,7 @@ export default function Flashcards({ documentId }: { documentId: string }) {
 
       {cards?.length === 0 && (
         <Pressable accessibilityRole="button" style={styles.button} onPress={generate} disabled={busy}>
-          {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Make flashcards</Text>}
+          {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={styles.buttonText}>Make flashcards</Text>}
         </Pressable>
       )}
 
@@ -146,7 +150,7 @@ export default function Flashcards({ documentId }: { documentId: string }) {
           ) : (
             <>
               <Text style={styles.front}>{c.front}</Text>
-              <Text>{c.back}</Text>
+              <Text style={styles.back}>{c.back}</Text>
               <View style={styles.row}>
                 <Pressable accessibilityRole="button" style={tap} onPress={() => { setDeleting(null); setEditing(c); }}>
                   <Text style={styles.link}>Edit</Text>
@@ -168,17 +172,19 @@ export default function Flashcards({ documentId }: { documentId: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: Colors) {
+  return StyleSheet.create({
   box: { gap: 10, marginTop: 12 },
-  heading: { fontWeight: '800', fontSize: 18, color: ink },
-  card: { gap: 8, backgroundColor: card, borderRadius: 18, padding: 14, boxShadow: cardShadow },
-  front: { fontWeight: '800', color: ink, fontSize: 16 },
-  back: { color: ink },
-  meta: { color: muted },
-  link: { color: coral, fontWeight: '700' },
+  heading: { fontWeight: '800', fontSize: 18, color: colors.ink },
+  card: { gap: 8, backgroundColor: colors.card, borderRadius: 18, padding: 14, boxShadow: colors.shadow },
+  front: { fontWeight: '800', color: colors.ink, fontSize: 16 },
+  back: { color: colors.ink },
+  meta: { color: colors.muted },
+  link: { color: colors.coral, fontWeight: '700' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  choice: { backgroundColor: '#f4f1ea', borderRadius: 999, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center' },
-  choiceText: { color: ink, fontWeight: '700' },
-  button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
-  buttonText: { color: '#fff', fontWeight: '700' },
+  choice: { backgroundColor: colors.cream, borderRadius: 999, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center' },
+  choiceText: { color: colors.ink, fontWeight: '700' },
+  button: { backgroundColor: colors.coral, borderRadius: 999, padding: 14, alignItems: 'center' },
+  buttonText: { color: colors.onAccent, fontWeight: '700' },
 });
+}

@@ -29,11 +29,9 @@ supabase db push --yes             # applies supabase/migrations/*
 supabase secrets set LLM_BASE_URL=https://api.groq.com/openai/v1 LLM_API_KEY=... LLM_MODEL=openai/gpt-oss-120b
 # optional: plan without the LLM (ADR 0015)
 # supabase secrets set PLAN_STRATEGY=rules
-supabase functions deploy generate-plan
-supabase functions deploy process-document
-supabase functions deploy process-recording
-supabase functions deploy reschedule-session
-supabase functions deploy send-push
+for d in supabase/functions/*/; do
+  fn=$(basename "$d"); [ "$fn" = _shared ] || supabase functions deploy "$fn"
+done
 ```
 
 - `pg_cron` must be enabled (Dashboard > Database > Extensions) before migration `0007`.

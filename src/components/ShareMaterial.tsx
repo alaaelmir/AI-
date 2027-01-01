@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Field } from './Form';
-import { coral, ink, muted, tap } from '../lib/design';
+import { tap } from '../lib/design';
+import { Colors } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
 
 type Share = { id: string; email: string; name: string };
 
 export default function ShareMaterial({ documentId }: { documentId: string }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const [email, setEmail] = useState('');
   const [shares, setShares] = useState<Share[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -61,15 +65,17 @@ export default function ShareMaterial({ documentId }: { documentId: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: Colors) {
+  return StyleSheet.create({
   box: { gap: 8, marginTop: 8 },
-  heading: { fontWeight: '800', fontSize: 18, color: ink, marginTop: 12 },
-  meta: { color: muted },
-  button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
+  heading: { fontWeight: '800', fontSize: 18, color: colors.ink, marginTop: 12 },
+  meta: { color: colors.muted },
+  button: { backgroundColor: colors.coral, borderRadius: 999, padding: 14, alignItems: 'center' },
   disabled: { opacity: 0.5 },
-  buttonText: { color: '#fff', fontWeight: '700' },
+  buttonText: { color: colors.onAccent, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  name: { color: ink, fontWeight: '700', flex: 1 },
-  link: { color: coral, fontWeight: '700' },
-  error: { color: '#b00020' },
+  name: { color: colors.ink, fontWeight: '700', flex: 1 },
+  link: { color: colors.coral, fontWeight: '700' },
+  error: { color: colors.danger },
 });
+}

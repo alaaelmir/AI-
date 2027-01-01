@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { card, cardShadow, coral, ink, line, muted } from '../lib/design';
+import { Colors } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
 import { Doc } from '../lib/types';
 import { Attempt, MIN_ANSWERS, weakTopics } from '../lib/weak-topics';
 
 // Topics of this course the student misses most, with the lectures to revise (#93).
 export default function WeakTopics({ docs, onOpen }: { docs: Doc[]; onOpen: (id: string) => void }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const [attempts, setAttempts] = useState<Attempt[] | null>(null);
   const [failed, setFailed] = useState(false);
   const tagged = docs.filter((d) => d.quiz?.some((q) => q.topic));
@@ -49,13 +52,15 @@ export default function WeakTopics({ docs, onOpen }: { docs: Doc[]; onOpen: (id:
   );
 }
 
-const styles = StyleSheet.create({
-  card: { backgroundColor: card, borderRadius: 20, padding: 18, gap: 10, boxShadow: cardShadow },
-  section: { fontSize: 17, fontWeight: '800', color: ink },
-  row: { gap: 2, paddingTop: 8, borderTopWidth: 1, borderTopColor: line },
-  topic: { fontWeight: '700', color: ink },
-  meta: { color: muted },
+function makeStyles(colors: Colors) {
+  return StyleSheet.create({
+  card: { backgroundColor: colors.card, borderRadius: 20, padding: 18, gap: 10, boxShadow: colors.shadow },
+  section: { fontSize: 17, fontWeight: '800', color: colors.ink },
+  row: { gap: 2, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.line },
+  topic: { fontWeight: '700', color: colors.ink },
+  meta: { color: colors.muted },
   lecture: { minHeight: 44, justifyContent: 'center' },
-  link: { color: coral, fontWeight: '700' },
-  error: { color: '#b00020' },
+  link: { color: colors.coral, fontWeight: '700' },
+  error: { color: colors.danger },
 });
+}

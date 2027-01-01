@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { card, cardShadow, coral, ink, muted } from '../lib/design';
+import { Colors } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
 import { Field } from './Form';
 
@@ -14,6 +15,8 @@ const FAILURES: Record<string, string> = {
 
 // Questions about one lecture (#108). The conversation lives only as long as this screen.
 export default function StudyBuddy({ documentId }: { documentId: string }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const [question, setQuestion] = useState('');
   const [chat, setChat] = useState<Exchange[]>([]);
   const [busy, setBusy] = useState(false);
@@ -55,21 +58,23 @@ export default function StudyBuddy({ documentId }: { documentId: string }) {
         maxLength={500} returnKeyType="send" onSubmitEditing={ask} />
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       <Pressable accessibilityRole="button" style={[styles.button, !canAsk && styles.disabled]} onPress={ask} disabled={!canAsk}>
-        {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Ask</Text>}
+        {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={styles.buttonText}>Ask</Text>}
       </Pressable>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: Colors) {
+  return StyleSheet.create({
   box: { gap: 10, marginTop: 12 },
-  heading: { fontWeight: '800', fontSize: 18, color: ink },
-  card: { gap: 6, backgroundColor: card, borderRadius: 18, padding: 14, boxShadow: cardShadow },
-  question: { fontWeight: '800', color: ink },
-  answer: { color: ink },
-  meta: { color: muted, fontSize: 12 },
-  error: { color: '#b00020' },
-  button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
+  heading: { fontWeight: '800', fontSize: 18, color: colors.ink },
+  card: { gap: 6, backgroundColor: colors.card, borderRadius: 18, padding: 14, boxShadow: colors.shadow },
+  question: { fontWeight: '800', color: colors.ink },
+  answer: { color: colors.ink },
+  meta: { color: colors.muted, fontSize: 12 },
+  error: { color: colors.danger },
+  button: { backgroundColor: colors.coral, borderRadius: 999, padding: 14, alignItems: 'center' },
   disabled: { opacity: 0.5 },
-  buttonText: { color: '#fff', fontWeight: '700' },
+  buttonText: { color: colors.onAccent, fontWeight: '700' },
 });
+}

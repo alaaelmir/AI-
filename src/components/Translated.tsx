@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { coral, ink, muted, tap } from '../lib/design';
+import { tap } from '../lib/design';
+import { Colors } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
 
 export type Language = 'original' | 'fr' | 'ar';
@@ -18,6 +20,8 @@ export default function Translated({ documentId, language, original, questionInd
   original: string | null;
   questionIndex?: number;
 }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   // Keyed by language, so a slow answer for one language is never shown under another.
   const [done, setDone] = useState<{ language: Language; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,12 +71,14 @@ export default function Translated({ documentId, language, original, questionInd
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: Colors) {
+  return StyleSheet.create({
   box: { gap: 6 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' },
-  text: { color: ink },
+  text: { color: colors.ink },
   rtl: { writingDirection: 'rtl', textAlign: 'right' },
-  meta: { color: muted },
-  error: { color: '#b00020' },
-  link: { color: coral, fontWeight: '700' },
+  meta: { color: colors.muted },
+  error: { color: colors.danger },
+  link: { color: colors.coral, fontWeight: '700' },
 });
+}

@@ -31,3 +31,13 @@ test('screens do not hardcode colours', () => {
     assert.equal(src.match(/['"]#[0-9a-fA-F]{3,8}['"]/g), null, `${file} has a hardcoded colour`);
   }
 });
+
+test('components take their colours from the theme', () => {
+  const dir = new URL('../components/', import.meta.url);
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.tsx'))) {
+    const src = readFileSync(new URL(file, dir), 'utf8');
+    assert.equal(src.match(/['"]#[0-9a-fA-F]{3,8}['"]/g), null, `${file} has a hardcoded colour`);
+    const design = src.match(/import \{([^}]*)\} from '\.\.\/lib\/design'/)?.[1] ?? '';
+    assert.equal(design.match(/\b(ink|muted|cream|card|line|accent|coral|green|teal|cardShadow|chipTone)\b/), null, `${file} imports a light-only colour`);
+  }
+});
