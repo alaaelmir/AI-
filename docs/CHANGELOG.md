@@ -14,6 +14,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Scope: AI lecture chat, push notifications and read-only offline study material are now planned after the MVP (#108, #118, #121). None is built.
 
 ### Added
+- An assignment can be broken into steps with suggested dates. The steps are edited and saved only after confirmation, and no step can be due after the assignment. Migration 0032 with SQL tests (#111, ADR 0022).
 - Push notifications, server side only: `push_tokens` table, migration 0029 with SQL tests, and a `send-push` function with generic text. The app cannot register a phone yet (#118, ADR 0017).
 - Plan shows how many sessions are done, with a progress bar (#101).
 - Overdue Plan sessions show a banner with Reschedule overdue sessions (#100).

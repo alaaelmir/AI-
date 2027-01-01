@@ -1,4 +1,5 @@
 import { useFirstLoad } from '../components/Busy';
+import AssignmentSteps from '../components/AssignmentSteps';
 import ImportDeadlines from '../components/ImportDeadlines';
 import WeakTopics from '../components/WeakTopics';
 import { useCallback, useState } from 'react';
@@ -85,14 +86,17 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
         {items.map((item) => {
           const left = daysLeft(item.due_at);
           return (
-            <View key={item.id} style={styles.row}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.rowTitle, item.done && styles.done]}>{item.title}</Text>
-                <Text style={styles.meta}>{item.type} · due {formatDue(item.due_at)}</Text>
+            <View key={item.id}>
+              <View style={styles.row}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.rowTitle, item.done && styles.done]}>{item.title}</Text>
+                  <Text style={styles.meta}>{item.type} · due {formatDue(item.due_at)}</Text>
+                </View>
+                <Text style={[styles.meta, !item.done && left < 0 && styles.late]}>
+                  {item.done ? 'Done' : left < 0 ? 'Overdue' : left === 0 ? 'Today' : `in ${left}d`}
+                </Text>
               </View>
-              <Text style={[styles.meta, !item.done && left < 0 && styles.late]}>
-                {item.done ? 'Done' : left < 0 ? 'Overdue' : left === 0 ? 'Today' : `in ${left}d`}
-              </Text>
+              {item.type === 'assignment' && !item.done && <AssignmentSteps item={item} />}
             </View>
           );
         })}
