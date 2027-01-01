@@ -47,7 +47,7 @@ done
 
 ### Push notifications (optional, #118)
 
-Only the server side exists; the app cannot register a phone yet.
+Works in the Android app only, not in the browser.
 
 1. Set a long random secret: `supabase secrets set PUSH_SECRET=<secret>`.
 2. Enable `pg_cron` and `pg_net` (Dashboard > Database > Extensions).
@@ -61,6 +61,20 @@ select cron.schedule('send-push', '*/5 * * * *', $$
       'Authorization', 'Bearer <anon key>', 'x-push-secret', '<secret>'))
 $$);
 ```
+
+To get them on an Android phone (ADR 0017), from `src/`:
+
+1. In the [Firebase console](https://console.firebase.google.com) create a project and add an Android
+   app with the package name `com.studycompanion.app`. Save its `google-services.json` in `src/` and add
+   `"googleServicesFile": "./google-services.json"` under `expo.android` in `app.json`. The file is
+   ignored by git.
+2. Run `npx eas-cli login`, then `npx eas-cli init` (adds the project ID to `app.json`).
+3. Give Expo the Firebase key for sending (FCM V1): `npx eas-cli credentials`, Android, Google Service
+   Account. Never commit that key.
+4. Build and install: `npx eas-cli build --profile development --platform android`. The build does not
+   see ignored files, so give it `google-services.json` as an EAS file environment variable or add an
+   `.easignore` that keeps it.
+5. Run `npx expo start --dev-client`, open the app on the phone, and turn on **Profile > Phone notifications**.
 
 ## Tests
 

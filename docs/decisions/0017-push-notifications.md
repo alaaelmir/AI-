@@ -1,6 +1,6 @@
 # 17. Push notifications: Expo push service, Android first, generic lock-screen text
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2027-01-01
 
 ## Context

@@ -22,6 +22,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Scope: AI lecture chat, push notifications and read-only offline study material are now planned after the MVP (#108, #118, #121). None is built.
 
 ### Added
+- Android app: a "Phone notifications" switch in Profile asks for permission, stores the phone's token and removes it on log-out. Adds `expo-notifications`, `expo-constants` and `expo-dev-client`. Not yet tried on a phone (#193, ADR 0017).
 - Colours and spacing live in one light and dark theme. Profile has a dark mode switch, and both themes meet WCAG AA contrast (#125).
 - The dashboard shows weekly study hours, latest quiz scores, course progress and weak topics, with empty states and labels a screen reader can read (#119).
 - A student can share a lecture summary, quiz and flashcards with a classmate by email, and revoke that share. The original PDF is not shared. Migration 0034 with SQL tests (#124).
