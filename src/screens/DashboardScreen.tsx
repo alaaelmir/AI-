@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Copilot from '../components/Copilot';
 import { ErrorNotice } from '../components/Form';
 import { CalendarEntry, dayKey, groupByDay, monthGrid, shiftMonth } from '../lib/calendar';
 import { buildDashboard } from '../lib/dashboard';
@@ -140,6 +141,8 @@ export default function DashboardScreen({ name, email, onOpen }: {
           </Pressable>
         ))}
       </View>
+
+      <Copilot />
 
       <View style={styles.statRow}>
         <StatCard tone={CHIP_TONES[2]} icon="due" value={String(dash.dueSoon.length)} label="Due this week" onPress={() => onOpen('upcoming')} />

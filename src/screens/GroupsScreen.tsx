@@ -3,6 +3,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { Field, FoldingForm } from '../components/Form';
 import CourseChip from '../components/CourseChip';
+import StudyRooms from '../components/StudyRooms';
 import { formatDue, parseDueDate } from '../lib/dates';
 import { card, cardShadow, chipTone, coral, courseMark, ink, muted } from '../lib/design';
 import { progress } from '../lib/projects';
@@ -10,7 +11,25 @@ import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course, PROJECT_COLUMNS, Project, Task } from '../lib/types';
 import ProjectScreen from './ProjectScreen';
 
+// Group projects, and study rooms (#123): both are about working with classmates.
 export default function GroupsScreen() {
+  const [section, setSection] = useState<'projects' | 'rooms'>('projects');
+  return (
+    <View style={styles.container}>
+      <View accessibilityRole="tablist" style={styles.sections}>
+        {(['projects', 'rooms'] as const).map((id) => (
+          <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: section === id }}
+            onPress={() => setSection(id)} style={[styles.section, section === id && styles.sectionOn]}>
+            <Text style={[styles.sectionText, section === id && styles.sectionTextOn]}>{id === 'projects' ? 'Projects' : 'Study rooms'}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {section === 'projects' ? <Projects /> : <StudyRooms />}
+    </View>
+  );
+}
+
+function Projects() {
   const [meId, setMeId] = useState('');
   const [projects, setProjects] = useState<Project[]>([]);
   const [tasks, setTasks] = useState<Pick<Task, 'project_id' | 'status'>[]>([]);
@@ -120,6 +139,11 @@ export default function GroupsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  sections: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  section: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: card },
+  sectionOn: { backgroundColor: ink },
+  sectionText: { color: ink, fontWeight: '700' },
+  sectionTextOn: { color: '#fff' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   label: { color: ink, fontWeight: '700', fontSize: 13 },
   button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },

@@ -27,6 +27,8 @@ supabase login                     # opens a browser; or: supabase login --token
 supabase link --project-ref <ref>
 supabase db push --yes             # applies supabase/migrations/*
 supabase secrets set LLM_BASE_URL=https://api.groq.com/openai/v1 LLM_API_KEY=... LLM_MODEL=openai/gpt-oss-120b
+# optional: plan without the LLM (ADR 0015)
+# supabase secrets set PLAN_STRATEGY=rules
 supabase functions deploy generate-plan
 supabase functions deploy process-document
 supabase functions deploy reschedule-session
