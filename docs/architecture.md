@@ -309,6 +309,9 @@ the database calls with `PUSH_SECRET`):
 | `suggest-subtasks` | `item_id`, `description` | `200 { steps }` | `NotAssignment` 409, `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
 | `send-push` | header `x-push-secret` | `200 { sent }` | `Unauthorized` 401 |
 
+A provider rate limit answers `ProviderBusy` 503 and gives the daily allowance back (a lecture
+or recording ends `FAILED` with that reason).
+
 The user-facing functions also return `Unauthorized` 401, `MethodNotAllowed` 405, `DbError` 500
 and 400 with a message for bad input; those that call the LLM return
 `LlmNotConfigured` 500. The Lab 5 `{ error: { code, message } }` shape is not

@@ -5,6 +5,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { stripLectureTags } from '../_shared/validate-doc.ts';
 import { type Page, pickPages } from '../_shared/pick-pages.ts';
 import { type ChatReply, MAX_MESSAGES_PER_DAY, MAX_QUESTION_CHARS, parseHistory, type Turn, validateChat } from '../_shared/validate-chat.ts';
+import { BUSY, PROVIDER_BUSY, rateLimited } from '../_shared/provider.ts';
 
 const ATTEMPTS = 2;
 const MAX_CONTEXT_CHARS = 8_000; // the token quota is shared by the whole team (#89)
@@ -71,11 +72,13 @@ Deno.serve(async (req) => {
   if ((count ?? 0) > MAX_MESSAGES_PER_DAY) { await undo(); return json({ error: 'RateLimited' }, 429); }
 
   const reply = await askLlm(question, history, picked, baseUrl, apiKey, model);
+
+  if (reply === BUSY) { await undo(); return json({ error: PROVIDER_BUSY }, 503); }
   if (!reply) return json({ error: 'GenerationFailed' }, 502);
   return json(reply);
 });
 
-async function askLlm(question: string, history: Turn[], pages: Page[], baseUrl: string, apiKey: string, model: string): Promise<ChatReply | null> {
+async function askLlm(question: string, history: Turn[], pages: Page[], baseUrl: string, apiKey: string, model: string): Promise<ChatReply | typeof BUSY | null> {
   // Question, history and pages are all untrusted data.
   const prompt = [
     'Answer the student\'s question about the lecture pages below. Use simple words, in at most 1000 characters.',
@@ -111,6 +114,7 @@ async function askLlm(question: string, history: Turn[], pages: Page[], baseUrl:
         }),
         signal: AbortSignal.timeout(30_000),
       });
+      if (rateLimited(res)) return BUSY;
       if (!res.ok) continue;
       const reply = validateChat(JSON.parse((await res.json())?.choices?.[0]?.message?.content), sent);
       if (reply) return reply;

@@ -8,6 +8,7 @@ import { llmPlan } from '../_shared/llm-plan.ts';
 import { rulePlan } from '../_shared/rule-plan.ts';
 import { strategyName } from '../_shared/strategy.ts';
 import { MAX_PLAN_RUNS_PER_DAY, studyLimits } from '../_shared/validate.ts';
+import { PROVIDER_BUSY } from '../_shared/provider.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -110,6 +111,12 @@ Deno.serve(async (req) => {
     finishedTopics: [...new Set((all ?? []).filter((s) => chosen.has(s.exam_id) && s.done).map((s) => s.topic))],
     topics,
   });
+  if (!result.ok && result.error === PROVIDER_BUSY) {
+    // Give the run back: nothing was generated.
+    const last = await admin.from('plan_jobs').select('id').eq('user_id', u.user.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (last.data) await admin.from('plan_jobs').delete().eq('id', last.data.id);
+    return json({ error: PROVIDER_BUSY }, 503);
+  }
   if (!result.ok) return json({ error: 'PlanGenerationFailed', reason: result.error }, 502);
   const { sessions } = result;
 

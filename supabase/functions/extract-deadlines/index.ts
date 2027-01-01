@@ -6,6 +6,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { MAX_JOBS_PER_DAY, stripLectureTags } from '../_shared/validate-doc.ts';
 import { MAX_ITEMS, type Proposed, validateDeadlines } from '../_shared/validate-deadlines.ts';
+import { BUSY, PROVIDER_BUSY, rateLimited } from '../_shared/provider.ts';
 
 const ATTEMPTS = 2;
 
@@ -58,11 +59,13 @@ Deno.serve(async (req) => {
   if ((count ?? 0) > MAX_JOBS_PER_DAY) { await undoJob(); return json({ error: 'RateLimited' }, 429); }
 
   const items = await askLlm(course.syllabus, baseUrl, apiKey, model);
+
+  if (items === BUSY) { await undoJob(); return json({ error: PROVIDER_BUSY }, 503); }
   if (!items) return json({ error: 'GenerationFailed' }, 502);
   return json({ items });
 });
 
-async function askLlm(syllabus: string, baseUrl: string, apiKey: string, model: string): Promise<Proposed[] | null> {
+async function askLlm(syllabus: string, baseUrl: string, apiKey: string, model: string): Promise<Proposed[] | typeof BUSY | null> {
   // Typed by the student: untrusted. Quotes are checked against exactly what the model saw.
   const text = stripLectureTags(syllabus);
   const prompt = [
@@ -95,6 +98,7 @@ async function askLlm(syllabus: string, baseUrl: string, apiKey: string, model: 
         }),
         signal: AbortSignal.timeout(40_000),
       });
+      if (rateLimited(res)) return BUSY;
       if (!res.ok) continue;
       const items = validateDeadlines(JSON.parse((await res.json())?.choices?.[0]?.message?.content), text);
       if (items) return items;

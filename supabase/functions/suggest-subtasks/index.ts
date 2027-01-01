@@ -3,6 +3,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { MAX_JOBS_PER_DAY, stripLectureTags } from '../_shared/validate-doc.ts';
 import { type Subtask, validateSubtasks } from '../_shared/validate-subtasks.ts';
+import { BUSY, PROVIDER_BUSY, rateLimited } from '../_shared/provider.ts';
 
 const ATTEMPTS = 2;
 const cors = {
@@ -55,11 +56,12 @@ Deno.serve(async (req) => {
 
   const dueLimit = new Date(item.due_at).toISOString().slice(0, 10);
   const steps = await askLlm(item.title, description.trim(), item.topics ?? '', dueLimit, baseUrl, apiKey, model);
+  if (steps === BUSY) { await undoJob(); return json({ error: PROVIDER_BUSY }, 503); }
   if (!steps) return json({ error: 'GenerationFailed' }, 502);
   return json({ steps });
 });
 
-async function askLlm(title: string, description: string, topics: string, dueLimit: string, baseUrl: string, apiKey: string, model: string): Promise<Subtask[] | null> {
+async function askLlm(title: string, description: string, topics: string, dueLimit: string, baseUrl: string, apiKey: string, model: string): Promise<Subtask[] | typeof BUSY | null> {
   const prompt = [
     `Break the assignment "${title.replace(/"/g, '')}" into 2 to 8 steps.`,
     `Every due_date must be YYYY-MM-DD and not after ${dueLimit}.`,
@@ -83,6 +85,7 @@ async function askLlm(title: string, description: string, topics: string, dueLim
         }),
         signal: AbortSignal.timeout(40_000),
       });
+      if (rateLimited(res)) return BUSY;
       if (!res.ok) continue;
       const result = validateSubtasks(JSON.parse((await res.json())?.choices?.[0]?.message?.content), dueLimit);
       if (result.ok) return result.value;

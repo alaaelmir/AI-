@@ -5,6 +5,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { MAX_JOBS_PER_DAY, stripLectureTags } from '../_shared/validate-doc.ts';
 import { isLanguage, type Language, LANGUAGES, validateTranslation } from '../_shared/validate-translation.ts';
+import { BUSY, PROVIDER_BUSY, rateLimited } from '../_shared/provider.ts';
 
 const ATTEMPTS = 2;
 
@@ -75,6 +76,8 @@ Deno.serve(async (req) => {
   if ((count ?? 0) > MAX_JOBS_PER_DAY) { await undoJob(); return json({ error: 'RateLimited' }, 429); }
 
   const translation = await askLlm(source, language, baseUrl, apiKey, model);
+
+  if (translation === BUSY) { await undoJob(); return json({ error: PROVIDER_BUSY }, 503); }
   if (!translation) return json({ error: 'GenerationFailed' }, 502);
 
   // A parallel request may have saved first; a failed save only costs a second call later.
@@ -85,7 +88,7 @@ Deno.serve(async (req) => {
   return json({ translation });
 });
 
-async function askLlm(source: string, language: Language, baseUrl: string, apiKey: string, model: string): Promise<string | null> {
+async function askLlm(source: string, language: Language, baseUrl: string, apiKey: string, model: string): Promise<string | typeof BUSY | null> {
   const prompt = [
     `Translate the text below into ${LANGUAGES[language]} for a university student. Keep the meaning, formulas and symbols.`,
     'Reply with JSON only: {"translation":string}',
@@ -114,6 +117,7 @@ async function askLlm(source: string, language: Language, baseUrl: string, apiKe
         }),
         signal: AbortSignal.timeout(40_000),
       });
+      if (rateLimited(res)) return BUSY;
       if (!res.ok) continue;
       const result = validateTranslation(JSON.parse((await res.json())?.choices?.[0]?.message?.content), source, language);
       if (result) return result;

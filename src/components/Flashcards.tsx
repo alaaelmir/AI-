@@ -7,8 +7,10 @@ import { dueCards, Flashcard, Review } from '../lib/flashcards';
 import { offlineCache } from '../lib/offline';
 import { supabase } from '../lib/supabase';
 import { ErrorNotice, Field } from './Form';
+import { BUSY_MESSAGE } from '../lib/provider';
 
 const FAILURES: Record<string, string> = {
+  ProviderBusy: BUSY_MESSAGE,
   RateLimited: 'You reached the daily limit for lecture processing. Try again tomorrow.',
   NotReady: 'This lecture is still being prepared. Try again in a minute.',
 };

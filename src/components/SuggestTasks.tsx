@@ -8,10 +8,12 @@ import { displayName } from '../lib/projects';
 import { supabase } from '../lib/supabase';
 import { Profile } from '../lib/types';
 import { Field } from './Form';
+import { BUSY_MESSAGE } from '../lib/provider';
 
 type Draft = { key: number; description: string; due: string; assignee: string | null };
 
 const FAILURES: Record<string, string> = {
+  ProviderBusy: BUSY_MESSAGE,
   RateLimited: 'You reached the daily AI limit. Try again tomorrow.',
   DeadlinePassed: 'The project deadline has passed.',
   TooFewMembers: 'Add at least one more member first.',

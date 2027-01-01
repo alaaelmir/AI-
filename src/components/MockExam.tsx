@@ -5,6 +5,7 @@ import { tap } from '../lib/design';
 import { Colors } from '../lib/theme';
 import { useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
+import { BUSY_MESSAGE } from '../lib/provider';
 
 type Question = { position: number; kind: 'mcq' | 'true_false' | 'short'; prompt: string; choices: string[] };
 type ReportItem = {
@@ -26,7 +27,7 @@ export default function MockExam({ courseId, ready }: { courseId: string; ready:
     setBusy(true); setError(null); setResult(null);
     const { data, error: fnError } = await supabase.functions.invoke('generate-exam', { body: { course_id: courseId } });
     setBusy(false);
-    if (fnError || !data?.exam_id) { setError(fnError?.message ?? 'Could not make a mock exam.'); return; }
+    if (fnError || !data?.exam_id) { setError(await fnError?.context?.json?.().then((b: { error?: string }) => b.error, () => undefined) === 'ProviderBusy' ? BUSY_MESSAGE : 'Could not make a mock exam.'); return; }
     setExamId(data.exam_id);
     setQuestions(data.questions ?? []);
     setAnswers({});
@@ -39,7 +40,7 @@ export default function MockExam({ courseId, ready }: { courseId: string; ready:
       body: { exam_id: examId, answers: questions.map((q) => ({ position: q.position, answer: answers[q.position] ?? '' })) },
     });
     setBusy(false);
-    if (fnError || data?.score == null) { setError(fnError?.message ?? 'Could not grade the exam.'); return; }
+    if (fnError || data?.score == null) { setError(await fnError?.context?.json?.().then((b: { error?: string }) => b.error, () => undefined) === 'ProviderBusy' ? BUSY_MESSAGE : 'Could not grade the exam.'); return; }
     setResult(data as Report);
   };
 

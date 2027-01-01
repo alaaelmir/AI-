@@ -5,6 +5,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { fitPages, MAX_JOBS_PER_DAY, MAX_PROMPT_CHARS, stripLectureTags } from '../_shared/validate-doc.ts';
 import { type Card, validateCards } from '../_shared/validate-cards.ts';
+import { BUSY, PROVIDER_BUSY, rateLimited } from '../_shared/provider.ts';
 
 const ATTEMPTS = 2;
 
@@ -69,6 +70,8 @@ Deno.serve(async (req) => {
   if ((count ?? 0) > MAX_JOBS_PER_DAY) { await undoJob(); return json({ error: 'RateLimited' }, 429); }
 
   const cards = await askLlm(fitPages(pages.map((p) => p.text), MAX_PROMPT_CHARS), baseUrl, apiKey, model);
+
+  if (cards === BUSY) { await undoJob(); return json({ error: PROVIDER_BUSY }, 503); }
   if (!cards) return json({ error: 'GenerationFailed' }, 502);
 
   const { error: saveErr } = await admin
@@ -79,7 +82,7 @@ Deno.serve(async (req) => {
   return json({ created: cards.length });
 });
 
-async function askLlm(text: string, baseUrl: string, apiKey: string, model: string): Promise<Card[] | null> {
+async function askLlm(text: string, baseUrl: string, apiKey: string, model: string): Promise<Card[] | typeof BUSY | null> {
   const prompt = [
     'Write 10 flashcards that help a university student revise the lecture below.',
     'Each has a short question on the front and a short, correct answer on the back. No two fronts are the same.',
@@ -110,6 +113,7 @@ async function askLlm(text: string, baseUrl: string, apiKey: string, model: stri
         }),
         signal: AbortSignal.timeout(40_000),
       });
+      if (rateLimited(res)) return BUSY;
       if (!res.ok) continue;
       const result = validateCards(JSON.parse((await res.json())?.choices?.[0]?.message?.content));
       if (result.ok) return result.value;

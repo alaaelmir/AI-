@@ -6,6 +6,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { MAX_JOBS_PER_DAY, stripLectureTags } from '../_shared/validate-doc.ts';
 import { type SuggestedTask, type TaskRules, validateTasks } from '../_shared/validate-tasks.ts';
+import { BUSY, PROVIDER_BUSY, rateLimited } from '../_shared/provider.ts';
 
 const ATTEMPTS = 2;
 
@@ -72,11 +73,12 @@ Deno.serve(async (req) => {
 
   const material = { title: project.title, goal, existing_tasks: existing.data.map((t) => t.description) };
   const tasks = await askLlm(JSON.stringify(material), rules, baseUrl, apiKey, model);
+  if (tasks === BUSY) { await undoJob(); return json({ error: PROVIDER_BUSY }, 503); }
   if (!tasks) return json({ error: 'GenerationFailed' }, 502);
   return json({ tasks });
 });
 
-async function askLlm(material: string, rules: TaskRules, baseUrl: string, apiKey: string, model: string): Promise<SuggestedTask[] | null> {
+async function askLlm(material: string, rules: TaskRules, baseUrl: string, apiKey: string, model: string): Promise<SuggestedTask[] | typeof BUSY | null> {
   const prompt = [
     `Split a student group project into 3 to 8 tasks for ${rules.members} members, numbered 1 to ${rules.members}.`,
     `Share the work evenly. Each due_date is YYYY-MM-DD, from ${rules.from} to ${rules.to}, leaving time to combine the work.`,
@@ -107,6 +109,7 @@ async function askLlm(material: string, rules: TaskRules, baseUrl: string, apiKe
         }),
         signal: AbortSignal.timeout(40_000),
       });
+      if (rateLimited(res)) return BUSY;
       if (!res.ok) continue;
       const tasks = validateTasks(JSON.parse((await res.json())?.choices?.[0]?.message?.content), rules);
       if (tasks) return tasks;

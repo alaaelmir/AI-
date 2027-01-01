@@ -2,6 +2,7 @@
 import { parseModelPlan } from './plan-json.ts';
 import type { SchedulingStrategy } from './strategy.ts';
 import { MIN_OWED_RATIO, validatePlan, type Session } from './validate.ts';
+import { PROVIDER_BUSY, rateLimited } from './provider.ts';
 
 const ATTEMPTS = 2;
 
@@ -79,6 +80,7 @@ export const llmPlan = ({ baseUrl, apiKey, model }: LlmConfig): SchedulingStrate
         }),
         signal: AbortSignal.timeout(45_000),
       });
+      if (rateLimited(res)) return { ok: false, error: PROVIDER_BUSY };
       if (!res.ok) {
         reason = `the AI service returned ${res.status}`;
         continue;
