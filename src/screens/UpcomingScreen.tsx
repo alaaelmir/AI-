@@ -7,6 +7,7 @@ import { daysLeft, formatDue, parseDueDate } from '../lib/dates';
 import { downloadTextFile } from '../lib/export-summary';
 import { buildCalendar, calendarEvents } from '../lib/ics';
 import { openUpcoming } from '../lib/upcoming';
+import { readiness, ReadinessAttempt, ReadinessLecture, ReadinessSession } from '../lib/readiness';
 import { card, cardShadow, CHIP_TONES, chipTone, coral, courseMark, green, ink, muted, tap } from '../lib/design';
 import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course, ITEM_COLUMNS, Item } from '../lib/types';
@@ -43,13 +44,23 @@ export default function UpcomingScreen() {
   const [listError, setListError] = useState<string | null>(null); // list: load, done, delete, log hours
   const [formOpen, setFormOpen] = useState(false);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
+  // null until loaded, or if it could not be: then no readiness line is shown.
+  const [prep, setPrep] = useState<{
+    sessions: ReadinessSession[]; lectures: ReadinessLecture[]; attempts: ReadinessAttempt[];
+  } | null>(null);
 
   const load = useCallback(async () => {
     setListError(null);
-    const [i, c] = await Promise.all([
+    const [i, c, s, d, a] = await Promise.all([
       supabase.from('items').select(ITEM_COLUMNS).order('due_at'),
       supabase.from('courses').select(COURSE_COLUMNS).order('code'),
+      supabase.from('study_sessions').select('exam_id, duration_minutes, done'),
+      supabase.from('documents').select('id, course_id').eq('status', 'READY'),
+      supabase.from('quiz_attempts').select('document_id, score, total, created_at')
+        .order('created_at', { ascending: false }),
     ]);
+    // Extra information: a failure here must not hide the list.
+    setPrep(s.error || d.error || a.error ? null : { sessions: s.data, lectures: d.data, attempts: a.data });
     if (i.error || c.error) { setListError('Could not load your items. Check your connection and try again.'); return; }
     setItems((i.data ?? []) as Item[]);
     setCourses(c.data ?? []);
@@ -266,6 +277,9 @@ export default function UpcomingScreen() {
                   </Text>
                 )}
                 {percent != null && <Text style={styles.percent}>{percent}%</Text>}
+                {item.type === 'exam' && !item.done && prep && (
+                  <ReadinessLine result={readiness(item, prep.sessions, prep.lectures, prep.attempts)} />
+                )}
                 <View style={styles.actions}>
                   <Pressable accessibilityRole="button" onPress={() => edit(item)} style={tap}><Text style={styles.link}>Edit</Text></Pressable>
                   {item.type === 'assignment' && (
@@ -297,6 +311,17 @@ export default function UpcomingScreen() {
         }}
       />
     </View>
+  );
+}
+
+function ReadinessLine({ result }: { result: ReturnType<typeof readiness> }) {
+  if (!result.enough) {
+    return <Text style={styles.meta}>Readiness: not enough data. Needs {result.missing.join(' and ')}.</Text>;
+  }
+  return (
+    <Text style={styles.percent}>
+      Readiness {result.score}% (study {result.study}%, quizzes {result.quizzes}%)
+    </Text>
   );
 }
 
