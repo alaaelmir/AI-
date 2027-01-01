@@ -31,6 +31,7 @@ supabase secrets set LLM_BASE_URL=https://api.groq.com/openai/v1 LLM_API_KEY=...
 # supabase secrets set PLAN_STRATEGY=rules
 supabase functions deploy generate-plan
 supabase functions deploy process-document
+supabase functions deploy process-recording
 supabase functions deploy reschedule-session
 ```
 

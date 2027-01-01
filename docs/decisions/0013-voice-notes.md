@@ -1,6 +1,6 @@
 # 13. Voice recordings to notes: short recordings, Groq Whisper, audio deleted after transcription
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2027-01-01
 
 ## Context
