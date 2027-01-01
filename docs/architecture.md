@@ -66,6 +66,8 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | `suggest-tasks` | Owner only: drafts a task split within the daily limit, validates it with `_shared/validate-tasks.ts`, saves nothing (ADR 0014). |
 | `extract-deadlines` | Proposes exams and assignments from a course syllabus within the daily limit; dates are read from the quoted line by `_shared/validate-deadlines.ts`; saves nothing (ADR 0020). |
 | `translate-text` | Checks ownership, returns a saved translation or translates the stored summary or explanation within the daily lecture limit, validates with `_shared/validate-translation.ts` (ADR 0016). |
+| `generate-exam` | Builds a mock exam from a course's stored lecture text, saves the answer key with the service role, and returns questions without answers (ADR 0021). |
+| `submit-exam` | Grades a mock exam. Choice questions are marked exactly; short answers are AI estimates. The report is stored only after submit (ADR 0021). |
 | Storage | Private `lectures` bucket, PDF only, 10 MB, objects under `<user_id>/`. |
 | Storage (audio) | Private `recordings` bucket, audio types only, 25 MB, objects under `<user_id>/`. Emptied after transcription. |
 | Notifications | `notifications` rows created only by triggers and `create_deadline_notifications()` (`pg_cron`). The app polls and lets the student mark them read. |
@@ -76,8 +78,8 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | Path | Contents |
 | --- | --- |
 | `src/` | Expo app: `App.tsx`, `screens/`, `components/`, `lib/` |
-| `supabase/migrations/` | `0001` to `0031` (no `0024`): schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations, syllabus, chat limit, study rewards, reminders, busy times, translations, task reassignment, focus timer, study rooms, copilot limit, recordings, push tokens, emergency study |
-| `supabase/functions/` | `generate-plan`, `reschedule-session`, `process-document`, `process-recording`, `send-push`, and `_shared/` validators with tests |
+| `supabase/migrations/` | `0001` to `0031` (no `0024`): schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations, syllabus, chat limit, study rewards, reminders, busy times, translations, task reassignment, focus timer, study rooms, copilot limit, recordings, push tokens, mock exams, emergency study |
+| `supabase/functions/` | `generate-plan`, `reschedule-session`, `process-document`, `process-recording`, `send-push`, `generate-exam`, `submit-exam`, and `_shared/` validators with tests |
 | `supabase/tests/` | SQL tests run on PGlite by `npm test` |
 
 ## 4. Data model
