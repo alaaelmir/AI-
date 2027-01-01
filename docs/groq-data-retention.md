@@ -34,14 +34,15 @@ for the current list). The "Your Data" page has no date.
 
 ## Outcome
 
-**The terms are acceptable for the MVP, with one recommended setting.**
+**The terms are acceptable for the MVP. Zero Data Retention has been on since 2027-01-01.**
 
 - No training on our data, and no retention by default. This matches NFR-7.
-- Two things remain: logs may be kept up to 30 days for abuse and reliability checks, and the data is stored in the US.
-- We use neither Batch nor fine-tuning, so turning on ZDR costs us nothing. **Action for the project owner:** enable
-  Zero Data Retention in the Groq console (Settings, Data Controls) before real students use the app. Until then,
-  treat lecture text and exam data as possibly held by Groq for up to 30 days.
-- Do not send real student data during demos or tests unless ZDR is on. The e2e tests use a generated PDF only.
+- **2027-01-01:** Global ZDR was turned on in the Groq console (Settings, Data Controls) by the project owner (#192). The
+  console then showed it as enabled, overriding the per-API settings, so inputs and outputs are no longer logged for
+  abuse or reliability checks. Data sent before that date may have been kept up to 30 days.
+- One thing remains: requests are processed by Groq in the US.
+- We use neither Batch nor fine-tuning, which ZDR disables. Keep ZDR on, and check it again if the API key moves to
+  another Groq organization. The e2e tests use a generated PDF only.
 
 ## Not verified
 
@@ -51,5 +52,5 @@ for the current list). The "Your Data" page has no date.
 - Some Services Agreement sections (8.2 Customer Training Data, 8.3 Feedback, 11.5 deletion within 30 days) were read only
   as a summary, not word for word. The "no training" quote above is from §4.2, which was read verbatim.
 - The agreement says "Eligible Customers" may enable ZDR but does not define "eligible". The Your Data page says all
-  customers may. Confirm the setting is available on our account.
+  customers may. The setting was available on our account.
 - If the school needs data to stay outside the US, Groq as configured does not meet that, and a separate issue is needed.
