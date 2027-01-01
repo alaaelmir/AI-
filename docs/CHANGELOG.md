@@ -12,6 +12,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Scope: AI lecture chat, push notifications and read-only offline study material are now planned after the MVP (#108, #118, #121). None is built.
 
 ### Added
+- Import exams and assignments from a course syllabus: review, edit and confirm before they are saved. New `extract-deadlines` function (#92, ADR 0020).
 - Weak topics: new quiz questions carry a topic, and a course lists the topics you miss most with the lectures to revise (#93).
 - Upcoming can be filtered by type, course and overdue or upcoming, with "Clear filters" (#84).
 - Offline reading: the summary and flashcards of an opened lecture are kept on the device, read-only, and deleted on logout. A service worker lets the web app open without a connection (#121).
