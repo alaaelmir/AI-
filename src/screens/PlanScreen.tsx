@@ -6,7 +6,7 @@ import { BusyTimes } from '../components/BusyTimes';
 import { Field, FoldingForm } from '../components/Form';
 import FocusTimer from '../components/FocusTimer';
 import { isOverdueSession, nextUnfinishedSession, planDayTitle, planProgress, replaceConfirmText, sessionsToReplace, todaySectionIndex } from '../lib/plan';
-import { DEFAULT_FILTER, PlanFilter, planDays, relativeDay, sessionStatus } from '../lib/plan-view';
+import { DEFAULT_FILTER, PlanFilter, planDays, planWeek, relativeDay, sessionStatus } from '../lib/plan-view';
 import { validateReschedule } from '../lib/reschedule';
 import { card, cardShadow, chipTone, coral, courseMark, green, ink, line, muted, tap, toneGreen } from '../lib/design';
 import { supabase } from '../lib/supabase';
@@ -53,6 +53,8 @@ export default function PlanScreen() {
   // Names for every session's exam, past and finished ones too (#94).
   const [names, setNames] = useState<{ exams: ExamName[]; courses: CourseName[] }>({ exams: [], courses: [] });
   const [filter, setFilter] = useState(DEFAULT_FILTER);
+  const [view, setView] = useState<'list' | 'week'>('list');
+  const [weekOffset, setWeekOffset] = useState(0);
   const [openedDays, setOpenedDays] = useState<ReadonlySet<string>>(new Set<string>());
   // Same breakpoint as Upcoming: room for the side rail and two readable cards.
   const columns = useWindowDimensions().width >= 900 ? 2 : 1;
@@ -210,6 +212,10 @@ export default function PlanScreen() {
   // One section per local calendar day (FR-2.5), filtered, finished days collapsed.
   const days = planDays(sessions, filter, courseOf, now, openedDays);
   const todayTitle = planDayTitle(now.toISOString());
+  // Nothing to lay out without sessions: both views then show the empty message.
+  const sections = view === 'week' && sessions.length > 0
+    ? planWeek(sessions, filter, courseOf, now, weekOffset)
+    : days;
 
   useEffect(() => {
     if (!loaded || scrolledToToday.current || days.length === 0) return;
@@ -245,6 +251,10 @@ export default function PlanScreen() {
   const examChoices = names.exams.filter((x) => filter.courseId === 'all' || x.course_id === filter.courseId);
   const filterBar = (
     <View style={styles.filters}>
+      <View accessibilityRole="radiogroup" accessibilityLabel="View" style={styles.chips}>
+        <FilterChip label="List" selected={view === 'list'} onPress={() => setView('list')} />
+        <FilterChip label="Week" selected={view === 'week'} onPress={() => setView('week')} />
+      </View>
       <View accessibilityRole="radiogroup" accessibilityLabel="Filter by status" style={styles.chips}>
         {STATUS_FILTERS.map(([value, label]) => (
           <FilterChip key={value} label={label} selected={filter.status === value}
@@ -268,6 +278,21 @@ export default function PlanScreen() {
         ))}
       </View>
       {filtering && clearFilters}
+      {view === 'week' && (
+        <View style={styles.weekNav}>
+          <Pressable accessibilityRole="button" style={tap} onPress={() => setWeekOffset(weekOffset - 1)}>
+            <Text style={styles.link}>‹ Previous week</Text>
+          </Pressable>
+          {weekOffset !== 0 && (
+            <Pressable accessibilityRole="button" style={tap} onPress={() => setWeekOffset(0)}>
+              <Text style={styles.link}>This week</Text>
+            </Pressable>
+          )}
+          <Pressable accessibilityRole="button" style={tap} onPress={() => setWeekOffset(weekOffset + 1)}>
+            <Text style={styles.link}>Next week ›</Text>
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 
@@ -448,7 +473,7 @@ export default function PlanScreen() {
       <SectionList
         ref={listRef}
         // A SectionList has no columns, so each of its items is one row of cards.
-        sections={days.map((d) => ({ ...d, data: toRows(d.data, columns) }))}
+        sections={sections.map((d) => ({ ...d, data: toRows(d.data, columns) }))}
         scrollEventThrottle={100}
         ListHeaderComponent={settings}
         onScroll={(e) => {
@@ -467,13 +492,15 @@ export default function PlanScreen() {
           )}
         renderSectionHeader={({ section }) => {
           const title = section.isToday ? `${section.title} · Today` : section.title;
-          if (!section.finished) return <Text style={[styles.day, section.isToday && styles.dayToday]}>{title}</Text>;
+          if (!section.finished) {
+            return <Text style={[styles.day, section.isToday && styles.dayToday]}>{title} · {section.hours} h</Text>;
+          }
           const open = openedDays.has(section.key);
           return (
             <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open}
               style={tap} onPress={() => toggleDay(section.key)}>
               <Text style={[styles.day, section.isToday && styles.dayToday]}>
-                {open ? '▾' : '▸'} {title} · {section.total} done
+                {open ? '▾' : '▸'} {title} · {section.total} done · {section.hours} h
               </Text>
             </Pressable>
           );
@@ -510,6 +537,7 @@ const styles = StyleSheet.create({
   emptyBox: { alignItems: 'center' },
   container: { flex: 1, width: '100%', maxWidth: 900, alignSelf: 'center' },
   cards: { flexDirection: 'row', gap: 10 },
+  weekNav: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 14 },
   cell: { flex: 1 },
   // The card's side padding counts towards its width, so the empty half needs the same.
   spacer: { paddingHorizontal: 14 },
