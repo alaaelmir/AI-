@@ -172,7 +172,7 @@ export default function DashboardScreen({ name, email, onOpen }: {
           ))}
         </View>
 
-        <Copilot />
+        {!wide && <Copilot />}
 
         {rewards && <RewardsCard events={rewards.events} goal={rewards.goal} now={today} />}
 
@@ -273,6 +273,7 @@ export default function DashboardScreen({ name, email, onOpen }: {
           );
         })}
         </View>
+        {wide && <Copilot />}
         </View>
       </View>
     </ScrollView>

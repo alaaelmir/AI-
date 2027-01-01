@@ -4,6 +4,7 @@ import { Colors } from '../lib/theme';
 import { useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
 import { Field } from './Form';
+import Robot from './Robot';
 import { BUSY_MESSAGE } from '../lib/provider';
 
 const FAILURES: Record<string, string> = {
@@ -44,6 +45,7 @@ export default function Copilot() {
   return (
     <View style={styles.panel}>
       <Text accessibilityRole="header" style={styles.heading}>Ask your copilot</Text>
+      <Robot thinking={busy} />
       <Text style={styles.meta}>Answers from your deadlines, plan and quiz results. It changes nothing. 10 questions a day.</Text>
       {reply && (
         <View accessibilityLiveRegion="polite" style={styles.reply}>
