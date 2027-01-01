@@ -13,6 +13,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Scope: AI lecture chat, push notifications and read-only offline study material are now planned after the MVP (#108, #118, #121). None is built.
 
 ### Added
+- Push notifications, server side only: `push_tokens` table, migration 0029 with SQL tests, and a `send-push` function with generic text. The app cannot register a phone yet (#118, ADR 0017).
 - Plan: filters for status (To do by default), course and exam, status badges with days remaining, the exam and course on every session card, and finished days collapsed (#94, #95, #96, #97, #99).
 - Plan shows an "Up next" card for the next unfinished session, with Mark done. Today's day header is highlighted and the list scrolls to it when the screen opens (#98).
 - Upcoming says "No items match these filters", with a button to clear them, when the filters hide everything (#85).

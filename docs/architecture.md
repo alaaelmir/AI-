@@ -76,8 +76,8 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | Path | Contents |
 | --- | --- |
 | `src/` | Expo app: `App.tsx`, `screens/`, `components/`, `lib/` |
-| `supabase/migrations/` | `0001` to `0028` (no `0024`): schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations, syllabus, chat limit, study rewards, reminders, busy times, translations, task reassignment, focus timer, study rooms, copilot limit, recordings |
-| `supabase/functions/` | `generate-plan`, `reschedule-session`, `process-document`, `process-recording`, and `_shared/` validators with tests |
+| `supabase/migrations/` | `0001` to `0029` (no `0024`): schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations, syllabus, chat limit, study rewards, reminders, busy times, translations, task reassignment, focus timer, study rooms, copilot limit, recordings |
+| `supabase/functions/` | `generate-plan`, `reschedule-session`, `process-document`, `process-recording`, `send-push`, and `_shared/` validators with tests |
 | `supabase/tests/` | SQL tests run on PGlite by `npm test` |
 
 ## 4. Data model

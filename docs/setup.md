@@ -33,6 +33,7 @@ supabase functions deploy generate-plan
 supabase functions deploy process-document
 supabase functions deploy process-recording
 supabase functions deploy reschedule-session
+supabase functions deploy send-push
 ```
 
 - `pg_cron` must be enabled (Dashboard > Database > Extensions) before migration `0007`.
@@ -45,6 +46,23 @@ supabase functions deploy reschedule-session
   or the `_shared/` files it imports change; a stale function keeps running the old code.
 - For the shared project these commands now run automatically on every merge to `main`
   (see [CI/CD](#cicd)). Run them by hand only for a new project or to debug a deploy.
+
+### Push notifications (optional, #118)
+
+Only the server side exists; the app cannot register a phone yet.
+
+1. Set a long random secret: `supabase secrets set PUSH_SECRET=<secret>`.
+2. Enable `pg_cron` and `pg_net` (Dashboard > Database > Extensions).
+3. In the SQL editor, with your own values (do not commit them):
+
+```sql
+select cron.schedule('send-push', '*/5 * * * *', $$
+  select net.http_post(
+    url := 'https://<project-ref>.supabase.co/functions/v1/send-push',
+    headers := jsonb_build_object(
+      'Authorization', 'Bearer <anon key>', 'x-push-secret', '<secret>'))
+$$);
+```
 
 ## Tests
 

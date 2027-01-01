@@ -382,7 +382,7 @@ noted; **Not built** = no code.
 | FR-9.1 to FR-9.4 | Done (web) | `lib/offline-cache.ts`, Offline screen, `public/sw.js`. Offline is detected in the browser only; a native build shows saved lectures only when loading the session fails. |
 | FR-7.1 to FR-7.3 | Done | Alerts tab; triggers on tasks and documents; dedupe key per event. |
 | FR-7.4 to FR-7.6 | Done | Migration 0020, run by the 15-minute deadline scan; switches in Profile; `reminders.sql`. |
-| FR-7.7 to FR-7.8 | Not built | Decided in ADR 0017 (proposed); no code yet. |
+| FR-7.7 to FR-7.8 | Not built | Decided in ADR 0017 (proposed). Server side exists (`push_tokens`, `send-push`); the app part does not. |
 
 ### 12.1 Screens
 
