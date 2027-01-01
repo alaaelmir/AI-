@@ -12,7 +12,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Scope: AI lecture chat, push notifications and read-only offline study material are now planned after the MVP (#108, #118, #121). None is built.
 
 ### Added
-- Lecture recordings: record in the web app or upload audio (30 minutes, 25 MB, 2 a day) after confirming consent, and get a summary and quiz. The audio is deleted after transcription. New `process-recording` function and migration 0028 with SQL tests (#113, ADR 0013).
+- Upcoming says "No items match these filters", with a button to clear them, when the filters hide everything (#85).
 - Import exams and assignments from a course syllabus: review, edit and confirm before they are saved. New `extract-deadlines` function (#92, ADR 0020).
 - Weak topics: new quiz questions carry a topic, and a course lists the topics you miss most with the lectures to revise (#93).
 - Upcoming can be filtered by type, course and overdue or upcoming, with "Clear filters" (#84).

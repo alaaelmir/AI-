@@ -278,7 +278,17 @@ export default function UpcomingScreen() {
           if (formOpen && !editingId && e.nativeEvent.contentOffset.y > 24) setFormOpen(false);
         }}
         keyExtractor={(i) => i.id}
-        ListEmptyComponent={loaded ? <Text style={styles.empty}>Nothing upcoming.</Text> : <Loading />}
+        ListEmptyComponent={!loaded ? <Loading /> : sorted.length === 0 ? (
+          <Text style={styles.empty}>Nothing upcoming.</Text>
+        ) : (
+          // There are items, so the filters hid all of them.
+          <View style={styles.noMatch}>
+            <Text style={styles.empty}>No items match these filters</Text>
+            <Pressable accessibilityRole="button" style={styles.button} onPress={() => setFilter(NO_FILTER)}>
+              <Text style={styles.buttonText}>Clear filters</Text>
+            </Pressable>
+          </View>
+        )}
         renderItem={({ item }) => {
           const left = daysLeft(item.due_at);
           const overdue = !item.done && left < 0;
@@ -390,6 +400,7 @@ const styles = StyleSheet.create({
   link: { color: coral, fontWeight: '700' },
   error: { color: '#b00020' },
   empty: { color: muted, textAlign: 'center', marginTop: 24 },
+  noMatch: { alignItems: 'center', gap: 12 },
   row: {
     flexDirection: 'row', gap: 12, alignItems: 'flex-start',
     backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow,
