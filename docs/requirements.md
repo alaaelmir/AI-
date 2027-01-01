@@ -59,7 +59,7 @@ to one of the owner's courses.
 | --- | --- |
 | FR-6.1 | A visitor can register with email, name and password. |
 | FR-6.2 | The system rejects duplicate emails and passwords shorter than 8 characters. |
-| FR-6.3 | A student can log in and out and stays signed in through a short-lived access token and a refresh token. Lifetimes are Supabase Auth settings (the Lab 5 values of 15 minutes and 7 days are not enforced by the app). |
+| FR-6.3 | A student can log in and out and stays signed in through a short-lived access token and a refresh token. The app accepts the Supabase Auth defaults (#194): an access token lasts **1 hour**; a refresh token has no expiry, is replaced each time it is used (10-second reuse interval), and the session ends on log-out. The Lab 5 values of 15 minutes and 7 days are not used: limiting how long a session lasts needs the Supabase Pro plan. |
 | FR-6.4 | Passwords are stored only as salted hashes, by Supabase Auth. The app has no password-storage code. |
 | FR-6.5 | A student can view and update their profile (name; email change is out of v1). |
 | FR-6.6 | A student can access only their own data and group projects they belong to. |
@@ -344,7 +344,7 @@ noted; **Not built** = no code.
 | --- | --- | --- |
 | FR-6.1 | Done | Register with name, email and password. Supabase may require email confirmation before login. |
 | FR-6.2 | Done | 8-character minimum checked in the app; duplicate emails handled by Supabase Auth. |
-| FR-6.3 | Partial | Log in and out; session handled by Supabase Auth, token lifetimes are Supabase settings. |
+| FR-6.3 | Done | Log in and out; session handled by Supabase Auth with its default lifetimes, decided in #194. |
 | FR-6.4 | Done (by Supabase) | No password code in the app. |
 | FR-6.5 | Done | Profile tab updates the name; `profiles` follows it. |
 | FR-6.6 | Done | Row-level security on every table; group data by membership. |
