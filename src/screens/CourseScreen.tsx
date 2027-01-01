@@ -98,9 +98,7 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
                   {item.grade != null ? ` · grade ${item.grade}%` : ''}
                 </Text>
               </View>
-              <Text style={[styles.meta, !item.done && left < 0 && styles.late]}>
-                {item.done ? 'Done' : left < 0 ? 'Overdue' : left === 0 ? 'Today' : `in ${left}d`}
-              </Text>
+              {item.type === 'assignment' && !item.done && <AssignmentSteps item={item} />}
             </View>
           );
         })}
