@@ -25,6 +25,9 @@ export const llmPlan = ({ baseUrl, apiKey, model }: LlmConfig): SchedulingStrate
     `Today is ${now.toISOString()}. The student's timezone is ${utcLabel}.`,
     `Weekly limit: at most ${weeklyHours} hours per calendar week (Mon-Sun, student-local). Daily limit: at most ${maxDayMinutes / 60} hours per day.`,
     `Only schedule sessions that start at or after ${dayStart}:00 and end by ${dayEnd}:00 student-local time. Never schedule at night.`,
+    ...((rules.minBreakMinutes ?? 0) > 0
+      ? [`Leave at least ${rules.minBreakMinutes} minutes between sessions. Prioritise the exam topics that are weakest or closest.`]
+      : []),
     ...(busyText
       ? [`Busy every week, student-local time: ${busyText}. No session may overlap these. They do not count toward the limits.`]
       : []),

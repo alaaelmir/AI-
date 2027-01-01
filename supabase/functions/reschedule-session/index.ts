@@ -4,6 +4,7 @@
 // uses the service role because clients cannot update starts_at (migration 0004).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { validateReschedule } from '../_shared/reschedule.ts';
+import { studyLimits } from '../_shared/validate.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -13,7 +14,6 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-const MAX_DAY_MINUTES = 180; // same cap generate-plan enforces
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
@@ -75,6 +75,9 @@ Deno.serve(async (req) => {
   const { data: busy, error: bErr } = await db.from('busy_times').select('weekday, start_minute, end_minute');
   if (bErr) return json({ error: 'DbError' }, 500);
 
+  const { data: profile } = await db.from('profiles').select('emergency_study').eq('id', u.user.id).maybeSingle();
+  const limits = studyLimits(profile?.emergency_study === true);
+
   const result = validateReschedule(
     {
       startsAt,
@@ -85,7 +88,8 @@ Deno.serve(async (req) => {
       tzOffsetMinutes: tz,
       dayStartHour: dayStart,
       dayEndHour: dayEnd,
-      maxDayMinutes: MAX_DAY_MINUTES,
+      maxDayMinutes: limits.maxDayMinutes,
+      minBreakMinutes: limits.minBreakMinutes,
       weeklyMinutes: typeof weeklyHours === 'number' ? weeklyHours * 60 : undefined,
     },
     new Date(),

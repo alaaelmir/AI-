@@ -7,7 +7,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { llmPlan } from '../_shared/llm-plan.ts';
 import { rulePlan } from '../_shared/rule-plan.ts';
 import { strategyName } from '../_shared/strategy.ts';
-import { MAX_PLAN_RUNS_PER_DAY } from '../_shared/validate.ts';
+import { MAX_PLAN_RUNS_PER_DAY, studyLimits } from '../_shared/validate.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -43,14 +43,17 @@ Deno.serve(async (req) => {
   if (!Number.isInteger(dayStart) || !Number.isInteger(dayEnd) || dayStart < 0 || dayEnd > 24 || dayEnd - dayStart < 2) {
     return json({ error: 'day_start_hour/day_end_hour must give a window of at least 2 hours' }, 400);
   }
-  const maxDayMinutes = 180;
-
   // Caller's own JWT: every query below is filtered by RLS.
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
     global: { headers: { Authorization: auth } },
   });
   const { data: u, error: authErr } = await db.auth.getUser();
   if (authErr || !u.user) return json({ error: 'Unauthorized' }, 401);
+
+  const { data: profile } = await db.from('profiles').select('emergency_study').eq('id', u.user.id).maybeSingle();
+  const limits = studyLimits(profile?.emergency_study === true);
+  const maxDayMinutes = limits.maxDayMinutes;
+  const minBreakMinutes = limits.minBreakMinutes;
 
   const now = new Date();
   const { data: exams, error: examErr } = await db
@@ -100,7 +103,7 @@ Deno.serve(async (req) => {
 
   const result = await plan({
     exams,
-    rules: { weeklyHours, tzOffsetMinutes: tz, dayStartHour: dayStart, dayEndHour: dayEnd, maxDayMinutes, busy: busy ?? [] },
+    rules: { weeklyHours, tzOffsetMinutes: tz, dayStartHour: dayStart, dayEndHour: dayEnd, maxDayMinutes, minBreakMinutes, busy: busy ?? [] },
     now,
     kept,
     owed: rebalance ? replaced : null,

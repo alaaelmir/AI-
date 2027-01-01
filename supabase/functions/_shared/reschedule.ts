@@ -19,6 +19,8 @@ export type RescheduleInput = {
   // The student's weekly study limit (Mon-Sun, local). Omitted by older clients: not checked.
   weeklyMinutes?: number;
   busy?: Busy[];
+  // Emergency study (#110): minutes that must stay free between sessions.
+  minBreakMinutes?: number;
 };
 
 export type RescheduleResult = { ok: true; startsAt: string } | { ok: false; error: string };
@@ -52,6 +54,10 @@ export function validateReschedule(i: RescheduleInput, now: Date): RescheduleRes
     const oStart = Date.parse(o.starts_at);
     const oEnd = oStart + o.duration_minutes * MIN_MS;
     if (start < oEnd && oStart < end) return { ok: false, error: 'This overlaps another study session.' };
+    const br = (i.minBreakMinutes ?? 0) * MIN_MS;
+    if (br > 0 && start < oEnd + br && oStart < end + br) {
+      return { ok: false, error: `Leave at least ${i.minBreakMinutes} minutes between sessions.` };
+    }
     const oLocal = oStart - i.tzOffsetMinutes * MIN_MS;
     if (Math.floor(oLocal / DAY_MS) === day) dayMinutes += o.duration_minutes;
     if (weekStart(oLocal) === week) weekMinutes += o.duration_minutes;
