@@ -1,4 +1,4 @@
--- Test for migration 0027 (recordings bucket, documents.kind, claim_recording_run). Rolls back.
+-- Test for migration 0028 (recordings bucket, documents.kind, claim_recording_run). Rolls back.
 -- Success: the last notice reads "ALL RECORDING TESTS PASSED".
 
 begin;
