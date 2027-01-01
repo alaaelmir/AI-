@@ -61,6 +61,7 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | `generate-flashcards` | Checks ownership and the daily lecture limit, makes cards from the stored page text, validates them with `_shared/validate-cards.ts`, saves them (ADR 0010). |
 | `explain-answer` | Checks ownership, returns the cached explanation of a quiz question or makes one within the daily lecture limit, validates it with `_shared/validate-explanation.ts` (ADR 0011). |
 | `ask-lecture` | Checks ownership, picks the pages matching the question (`_shared/pick-pages.ts`), applies the daily question limit, validates the cited pages with `_shared/validate-chat.ts`. Stores no text (ADR 0012). |
+| `ask-copilot` | Reads the caller's open work and quiz scores with their JWT, applies the daily limit, validates the cited keys (`_shared/copilot.ts`). Read-only, stores no text (ADR 0017). |
 | Storage | Private `lectures` bucket, PDF only, 10 MB, objects under `<user_id>/`. |
 | Notifications | `notifications` rows created only by triggers and `create_deadline_notifications()` (`pg_cron`). The app polls and lets the student mark them read. |
 | Dashboard | Computed in the client from the student's own rows (`src/lib/dashboard.ts`); no server module. |
@@ -70,7 +71,7 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | Path | Contents |
 | --- | --- |
 | `src/` | Expo app: `App.tsx`, `screens/`, `components/`, `lib/` |
-| `supabase/migrations/` | `0001` to `0021`: schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations, syllabus, chat limit, study rewards, reminders, busy times |
+| `supabase/migrations/` | `0001` to `0024`: schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations, syllabus, chat limit, study rewards, copilot limit, reminders, busy times |
 | `supabase/functions/` | `generate-plan`, `reschedule-session`, `process-document`, and `_shared/` validators with tests |
 | `supabase/tests/` | SQL tests run on PGlite by `npm test` |
 
@@ -89,6 +90,7 @@ defaulting to `auth.uid()`.
 | `flashcards`, `flashcard_reviews` | Cards of a lecture and the answers to them | Owner reads, rewords and deletes cards and adds reviews; only `generate-flashcards` creates cards. |
 | `quiz_explanations` | Why a quiz answer is correct | Cached per question. Owner reads; only `explain-answer` writes. |
 | `chat_messages` | One row per chat question sent to the model | Limit of 10 per 24 h. No text. Service role only. |
+| `copilot_questions` | One row per copilot question sent to the model | Limit of 10 per 24 h. No text. Service role only. |
 | `reward_settings`, `xp_events` | Reward on/off and weekly goal; points earned | Owner reads both and edits settings. Only triggers write points, once per event. |
 | `busy_times` | Weekly times with no study | Owner adds and deletes. Read by `generate-plan` and `reschedule-session`; labels are not sent to the LLM. |
 | `quiz_attempts` | A submitted quiz | Answers, score, total. A trigger calculates score and total; clients send only the answers. |
@@ -223,7 +225,7 @@ sequenceDiagram
 
 ## 6. The AI-assisted components
 
-Five features call the LLM, both only from Edge Functions, both through an
+Six features call the LLM, both only from Edge Functions, both through an
 OpenAI-compatible `chat/completions` call configured by `LLM_BASE_URL`,
 `LLM_API_KEY` and `LLM_MODEL` (Groq `openai/gpt-oss-120b`):
 
@@ -234,6 +236,7 @@ OpenAI-compatible `chat/completions` call configured by `LLM_BASE_URL`,
 - **Flashcards** (`generate-flashcards`, ADR 0010): on request, inside the request path.
 - **Quiz explanations** (`explain-answer`, ADR 0011): on request, cached.
 - **Lecture chat** (`ask-lecture`, ADR 0012): per question, nothing stored.
+- **Academic Copilot** (`ask-copilot`, ADR 0017): read-only, per question.
 
 LLM output is untrusted: parsed into a schema, rejected on any violation,
 never executed. Lecture text is never logged. There is no shared adapter
@@ -271,6 +274,7 @@ RLS) and these functions, all `POST` with the user's JWT:
 | `generate-flashcards` | `document_id` | `200 { created }` | `NotReady` 409, `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
 | `explain-answer` | `document_id`, `question_index` | `200 { explanation }` | `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
 | `ask-lecture` | `document_id`, `question`, `history?` | `200 { covered, answer, pages }` | `NotReady` 409, `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
+| `ask-copilot` | `question`, `tz_offset_minutes?` | `200 { answer, refs }` | `NothingToStudy` 422, `RateLimited` 429, `GenerationFailed` 502 |
 
 All three also return `Unauthorized` 401, `MethodNotAllowed` 405, `DbError` 500
 and 400 with a message for bad input; the two LLM functions return

@@ -144,6 +144,7 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | FR-5.3 | It shows today's study sessions and group tasks assigned to the student. |
 | FR-5.4 | It highlights overdue `OPEN` items. |
 | FR-5.5 | A "Study today" list shows at most five entries with the reason for each: today's unfinished study sessions, then overdue items (two, or more if places are left over), then the most urgent exams and assignments due within 14 days (by due date, weight and remaining hours). Rules only, no LLM. |
+| FR-5.6 | A student can ask what to study. The answer uses only their open deadlines, sessions and latest quiz scores, names what it relied on, changes nothing and is limited to 10 questions per rolling 24 hours. |
 
 ### FR-8 Study rewards (Could), added after the MVP
 
@@ -339,6 +340,7 @@ noted; **Not built** = no code.
 | FR-3.17 | Done | `ask-lecture`, Study Buddy on the lecture screen (ADR 0012). |
 | FR-4.1 to FR-4.7 | Done | Groups and Project screens (owner can delete tasks and the project); membership RLS with 28 SQL assertions; assignment notifies the assignee. |
 | FR-5.1 to FR-5.5 | Done | Dashboard: "Study today" list (`lib/today.ts`), next 7 days, overdue, today's sessions, week hours, progress, assigned group tasks. |
+| FR-5.6 | Done | `ask-copilot`, card on the dashboard (ADR 0017). |
 | FR-8.1 to FR-8.3 | Done | "Your progress" card on the Dashboard, settings in Profile, `lib/rewards.ts`; migration 0019, `study_rewards.sql`. |
 | FR-7.1 to FR-7.3 | Done | Alerts tab; triggers on tasks and documents; dedupe key per event. |
 | FR-7.4 to FR-7.6 | Done | Migration 0020, run by the 15-minute deadline scan; switches in Profile; `reminders.sql`. |
