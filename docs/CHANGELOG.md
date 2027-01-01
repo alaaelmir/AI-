@@ -7,7 +7,11 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 
 ## [Unreleased]
 
+### Fixed
+- Upcoming cards fill the screen width on a phone instead of running off the edge (#88).
+
 ### Changed
+- Upcoming improvements (#84 to #87) checked in a browser against a fake backend: new, edit, log hours and delete work with filters on (#88).
 - Upcoming is grouped into Overdue, This week and Later with a count each, and overdue items have a small badge instead of red text (#87).
 - Upcoming is at most 900px wide and centred, shows two columns on wide screens and one on narrow ones, with more compact cards (#86).
 - The database now calculates the quiz score from the saved answers and the document's quiz; the app can no longer send its own. Earlier attempts are unchanged. Migration 0013 with SQL tests (#105).
@@ -15,6 +19,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 
 ### Added
 - An assignment can be broken into steps with suggested dates. The steps are edited and saved only after confirmation, and no step can be due after the assignment. Migration 0032 with SQL tests (#111, ADR 0022).
+- A course can start a mock exam from its ready lectures. Answers stay hidden until submit. Multiple choice and true/false are marked exactly; short-answer marks are AI estimates. Migration 0030 with SQL tests (#109, ADR 0021).
 - Push notifications, server side only: `push_tokens` table, migration 0029 with SQL tests, and a `send-push` function with generic text. The app cannot register a phone yet (#118, ADR 0017).
 - Plan shows how many sessions are done, with a progress bar (#101).
 - Overdue Plan sessions show a banner with Reschedule overdue sessions (#100).

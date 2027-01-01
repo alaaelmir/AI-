@@ -1,6 +1,7 @@
 import { useFirstLoad } from '../components/Busy';
 import AssignmentSteps from '../components/AssignmentSteps';
 import ImportDeadlines from '../components/ImportDeadlines';
+import MockExam from '../components/MockExam';
 import WeakTopics from '../components/WeakTopics';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -118,6 +119,8 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
           </Pressable>
         ))}
       </View>
+
+      <MockExam courseId={course.id} ready={docs.some((d) => d.status === 'READY')} />
 
       <WeakTopics docs={docs} onOpen={setOpenId} />
     </ScrollView>

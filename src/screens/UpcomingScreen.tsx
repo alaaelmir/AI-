@@ -225,7 +225,7 @@ export default function UpcomingScreen() {
       ? Math.min(100, Math.round((item.hours_logged / item.est_hours) * 100))
       : null;
     return (
-      <View key={item.id} style={[styles.row, columns > 1 && styles.cell]}>
+      <View key={item.id} style={[styles.row, columns > 1 ? styles.cell : styles.full]}>
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: item.done }}
           accessibilityLabel={`Done: ${item.title}`}
           onPress={() => toggle(item)} style={[styles.badge, { backgroundColor: tone.bg }]}>
@@ -408,6 +408,7 @@ const styles = StyleSheet.create({
     color: '#fff', backgroundColor: '#b00020', borderRadius: 999, overflow: 'hidden',
     paddingHorizontal: 8, paddingVertical: 2, fontSize: 11, fontWeight: '800',
   },
+  full: { width: '100%' },
   // The limit keeps a last card that is alone in its row at half width.
   cell: { flexGrow: 1, flexBasis: '48%', maxWidth: '49.4%' },
   label: { color: ink, fontWeight: '700', fontSize: 13 },
