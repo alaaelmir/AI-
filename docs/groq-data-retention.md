@@ -8,7 +8,7 @@ Read on 2026-12-02 from Groq's own pages. Groq can change them at any time, so r
 ## What we send to Groq
 
 - `generate-plan`: exam titles, due dates and topics, and the student's weekly hours.
-- `process-document`: the extracted text of a lecture PDF (capped by `MAX_PROMPT_CHARS`).
+- `process-document`: the extracted text of a lecture PDF (capped by `MAX_PROMPT_CHARS`), with the course name, the student's syllabus and the titles and summaries of earlier lectures of that course inside the same cap (#82).
 - Nothing is sent from the app itself. Only the five Edge Functions call Groq. `ask-lecture` sends the question, the last two exchanges and up to 8,000 characters of matching pages; none of the chat is stored. `explain-answer` sends one quiz question and up to 8,000 characters of the lecture text. `generate-flashcards` sends the stored lecture text, capped like `process-document`.
 - We use only the chat completions endpoint. We do not use Batch or fine-tuning.
 
