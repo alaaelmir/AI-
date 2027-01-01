@@ -1,4 +1,4 @@
--- Test for migration 0024 (copilot_questions). Rolls back.
+-- Test for migration 0027 (copilot_questions). Rolls back.
 -- Success: the last notice reads "ALL COPILOT LIMIT TESTS PASSED".
 
 begin;
