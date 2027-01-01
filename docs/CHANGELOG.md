@@ -15,6 +15,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Upcoming cards fill the screen width on a phone instead of running off the edge (#88).
 
 ### Changed
+- The dashboard shows the study streak: a flame with the day count beside the greeting, and a streak card with the week and a quote that changes on each visit under the copilot. It replaces the "Your progress" card and holds the XP, weekly goal and badges.
 - Removed the "Next up" card from the dashboard: it repeated "Study today" and the calendar.
 - The copilot has an animated robot, and on wide screens sits under Next up.
 - New look: cream pages with pastel cards, a dark sidebar with section names and Log out, and a dashboard with the calendar and day timeline on the right.

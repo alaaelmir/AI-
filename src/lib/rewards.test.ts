@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { badges, currentStreak, longestStreak, totalXp, weekXp, type XpEvent } from './rewards.ts';
+import { badges, currentStreak, nextQuote, weekDays, longestStreak, totalXp, weekXp, type XpEvent } from './rewards.ts';
 
 // Thursday 2026-12-31, local noon.
 const now = new Date(2026, 11, 31, 12);
@@ -38,4 +38,17 @@ test('badges follow the rules and streak badges stay after the streak ends', () 
   assert.equal(currentStreak(events, now), 0);
   assert.equal(longestStreak(events), 5);
   assert.ok(badges([on(1, 'item', 500)]).includes('500 XP'));
+});
+
+test('the week row marks the days with points, Monday first, and today', () => {
+  const now = new Date(2027, 0, 6, 12); // a Wednesday
+  const at = (day: number): XpEvent => ({ kind: 'session', points: 10, created_at: new Date(2027, 0, day, 9).toISOString() });
+  const week = weekDays([at(3), at(4), at(6)], now); // the 3rd is last week's Sunday
+  assert.deepEqual(week.map((d) => d.done), [true, false, true, false, false, false, false]);
+  assert.deepEqual(week.map((d) => d.today), [false, false, true, false, false, false, false]);
+});
+
+test('every visit gets a different quote from the one before', () => {
+  const seen = Array.from({ length: 20 }, () => nextQuote());
+  assert.ok(seen.every((q, i) => i === 0 || q !== seen[i - 1]));
 });

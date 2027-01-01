@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import { useStill } from '../lib/motion';
 import { Colors } from '../lib/theme';
 import { useTheme } from '../lib/ThemeProvider';
 
@@ -13,13 +14,7 @@ export default function Robot({ thinking }: { thinking: boolean }) {
   const float = useRef(new Animated.Value(0)).current;
   const blink = useRef(new Animated.Value(1)).current;
   const pulse = useRef(new Animated.Value(0)).current;
-  const [still, setStill] = useState(true);
-
-  useEffect(() => {
-    AccessibilityInfo.isReduceMotionEnabled().then(setStill).catch(() => setStill(false));
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setStill);
-    return () => sub.remove();
-  }, []);
+  const still = useStill();
 
   useEffect(() => {
     if (still) return;

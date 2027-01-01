@@ -15,6 +15,9 @@ function check(name: string, colors: typeof light) {
   for (const bg of Object.values(colors.tint)) {
     for (const text of [colors.ink, colors.muted]) assert.ok(contrast(text, bg) >= 4.5, `${name}: ${text} on tint ${bg}`);
   }
+  const { flame } = colors;
+  assert.ok(contrast(flame.text, colors.card) >= 4.5, `${name}: streak caption`);
+  for (const bg of [flame.outer, flame.inner]) assert.ok(contrast(flame.number, bg) >= 4.5, `${name}: number on flame`);
   const { side } = colors;
   for (const text of [side.text, side.muted, side.brand]) assert.ok(contrast(text, side.bg) >= 4.5, `${name}: ${text} on sidebar`);
   assert.ok(contrast(side.onText, side.on) >= 4.5, `${name}: current page in sidebar`);
