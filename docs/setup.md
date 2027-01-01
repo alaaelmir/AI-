@@ -212,3 +212,17 @@ checks are still manual. Before a demo, with accounts A and B:
 - **Rebalance regenerates instead of rebalancing:** `generate-plan` is stale; redeploy it.
 - **Reschedule says permission denied:** migration `0004` is applied but `reschedule-session` is not deployed.
 - **`supabase login` says "non-TTY":** use `supabase login --token <token>`.
+
+## Self-hosted CI runner (Windows)
+
+CI runs on the team's own runners. Start `run.cmd` with Git Bash ahead of WSL on the PATH,
+otherwise `bash` resolves to `C:\Windows\System32\bash.exe` and CI stops at "Require Git Bash".
+In PowerShell, from the runner folder:
+
+```powershell
+$env:Path = 'C:\Program Files\Git\bin;' + $env:Path
+.\run.cmd
+```
+
+Pull requests also fail if a new migration is not numbered above the highest one on `main`
+(`scripts/check-migrations.sh`). Renumber the file, then push again.

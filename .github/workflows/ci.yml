@@ -10,6 +10,11 @@ on:
     branches: [main]
   pull_request:
 
+# A new push to a PR cancels its older run. Runs on main are never cancelled: the deploy needs them.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   checks:
     # Our own self-hosted runner. CI waits in the queue while that machine is offline.
@@ -18,10 +23,24 @@ jobs:
       run:
         shell: bash
     steps:
+      # On Windows, `bash` can resolve to WSL (C:\Windows\System32), where npm and the paths break.
+      - name: Require Git Bash on Windows runners
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $bash = (Get-Command bash -ErrorAction SilentlyContinue).Source
+          if (-not $bash -or $bash.StartsWith($env:SystemRoot, 'OrdinalIgnoreCase')) {
+            throw "bash is '$bash', not Git Bash. Put C:\Program Files\Git\bin first on the runner's PATH and restart it (docs/setup.md)."
+          }
+
       - name: Check out code
         uses: actions/checkout@v4
         with:
           fetch-depth: 0   # full history, so the docs check can diff commits
+
+      - name: Check new migration numbers
+        if: github.event_name == 'pull_request'
+        run: bash scripts/check-migrations.sh "origin/${{ github.base_ref }}"
 
       # Node 24 runs the .ts tests directly (native type stripping).
       - name: Set up Node 24
