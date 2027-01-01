@@ -4,6 +4,7 @@ import { tap } from '../lib/design';
 import { Colors } from '../lib/theme';
 import { useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
+import { BUSY_MESSAGE } from '../lib/provider';
 
 export type Language = 'original' | 'fr' | 'ar';
 export const LANGUAGE_OPTIONS: { id: Language; label: string }[] = [
@@ -40,7 +41,7 @@ export default function Translated({ documentId, language, original, questionInd
       if (error) {
         setError(code === 'RateLimited'
           ? 'You reached the daily limit for lecture processing. Try again tomorrow.'
-          : 'Could not translate this.');
+          : code === 'ProviderBusy' ? BUSY_MESSAGE : 'Could not translate this.');
       } else setDone({ language, text: data.translation });
     })();
     return () => { current = false; };

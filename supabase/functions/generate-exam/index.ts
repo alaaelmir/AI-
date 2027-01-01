@@ -1,9 +1,10 @@
 // POST { course_id }
 // Makes a mock exam from the caller's READY lectures of that course (ADR 0021).
 // The answer key is saved with the service role and is not returned.
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { fitPages, MAX_PROMPT_CHARS, stripLectureTags } from '../_shared/validate-doc.ts';
 import { MAX_EXAM_RUNS_PER_DAY, type ExamQuestion, validateExam } from '../_shared/validate-exam.ts';
+import { BUSY, PROVIDER_BUSY, rateLimited } from '../_shared/provider.ts';
 
 const ATTEMPTS = 2;
 
@@ -51,10 +52,13 @@ Deno.serve(async (req) => {
   if (!baseUrl || !apiKey || !model) return json({ error: 'LlmNotConfigured' }, 500);
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-  const limited = await takeRun(admin, u.user.id);
-  if (limited) return limited;
+  const run = await takeRun(admin, u.user.id);
+  if (typeof run !== 'string') return run;
+  const undoRun = () => admin.from('mock_exam_runs').delete().eq('id', run);
 
   const questions = await askLlm(course.name, fitPages(pages.map((p) => p.text), MAX_PROMPT_CHARS), baseUrl, apiKey, model);
+
+  if (questions === BUSY) { await undoRun(); return json({ error: PROVIDER_BUSY }, 503); }
   if (!questions) return json({ error: 'GenerationFailed' }, 502);
 
   const { data: exam, error: examErr } = await admin
@@ -76,7 +80,7 @@ Deno.serve(async (req) => {
   });
 });
 
-async function takeRun(admin: ReturnType<typeof createClient>, userId: string): Promise<Response | null> {
+async function takeRun(admin: SupabaseClient, userId: string): Promise<Response | string> {
   const { data: run, error: runErr } = await admin.from('mock_exam_runs').insert({ user_id: userId }).select('id').single();
   if (runErr || !run) return json({ error: 'DbError' }, 500);
   const since = new Date(Date.now() - 86_400_000).toISOString();
@@ -90,10 +94,10 @@ async function takeRun(admin: ReturnType<typeof createClient>, userId: string): 
     await admin.from('mock_exam_runs').delete().eq('id', run.id);
     return json({ error: 'RateLimited' }, 429);
   }
-  return null;
+  return run.id;
 }
 
-async function askLlm(course: string, text: string, baseUrl: string, apiKey: string, model: string): Promise<ExamQuestion[] | null> {
+async function askLlm(course: string, text: string, baseUrl: string, apiKey: string, model: string): Promise<ExamQuestion[] | typeof BUSY | null> {
   const prompt = [
     `Write a mock exam for the university course "${course.replace(/"/g, '')}".`,
     'Use 6 to 8 questions from the lecture text. Include at least one multiple-choice question, one true/false question, and one short-answer question.',
@@ -125,6 +129,7 @@ async function askLlm(course: string, text: string, baseUrl: string, apiKey: str
         }),
         signal: AbortSignal.timeout(40_000),
       });
+      if (rateLimited(res)) return BUSY;
       if (!res.ok) continue;
       const result = validateExam(JSON.parse((await res.json())?.choices?.[0]?.message?.content));
       if (result.ok) return result.value;

@@ -17,8 +17,10 @@ import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course, DOC_COLUMNS, Doc } from '../lib/types';
 import DocumentScreen from './DocumentScreen';
 import SharedMaterialScreen, { SharedMaterial } from './SharedMaterialScreen';
+import { BUSY_MESSAGE } from '../lib/provider';
 
 const MESSAGES: Record<string, string> = {
+  ProviderBusy: BUSY_MESSAGE,
   RateLimited: 'Daily limit reached (20 lectures). Try again tomorrow.',
   AlreadyProcessing: 'This lecture is already being processed.',
   LlmNotConfigured: 'The AI service is not set up yet.',

@@ -4,8 +4,10 @@ import { Colors } from '../lib/theme';
 import { useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
 import { Field } from './Form';
+import { BUSY_MESSAGE } from '../lib/provider';
 
 const FAILURES: Record<string, string> = {
+  ProviderBusy: BUSY_MESSAGE,
   RateLimited: 'You used all 10 questions for today. Try again tomorrow.',
   NothingToStudy: 'Add a deadline, a study session or a quiz result first.',
 };

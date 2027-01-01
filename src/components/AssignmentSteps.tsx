@@ -6,6 +6,7 @@ import { Colors } from '../lib/theme';
 import { useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
 import { Item } from '../lib/types';
+import { BUSY_MESSAGE } from '../lib/provider';
 
 type Draft = { title: string; due: string };
 
@@ -31,7 +32,7 @@ export default function AssignmentSteps({ item }: { item: Item }) {
       body: { item_id: item.id, description },
     });
     setBusy(false);
-    if (fnError || !Array.isArray(data?.steps)) { setError('Could not propose steps. Try again.'); return; }
+    if (fnError || !Array.isArray(data?.steps)) { setError(await fnError?.context?.json?.().then((b: { error?: string }) => b.error, () => undefined) === 'ProviderBusy' ? BUSY_MESSAGE : 'Could not propose steps. Try again.'); return; }
     setDrafts(data.steps.map((s: { title: string; due_date: string }) => ({ title: s.title, due: s.due_date })));
   };
 

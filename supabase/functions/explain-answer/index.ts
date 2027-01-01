@@ -5,6 +5,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { fitPages, MAX_JOBS_PER_DAY, stripLectureTags } from '../_shared/validate-doc.ts';
 import { validateExplanation } from '../_shared/validate-explanation.ts';
+import { BUSY, PROVIDER_BUSY, rateLimited } from '../_shared/provider.ts';
 
 const ATTEMPTS = 2;
 // Less than for a summary: one question needs less context, and the token quota is shared.
@@ -75,6 +76,8 @@ Deno.serve(async (req) => {
   if ((count ?? 0) > MAX_JOBS_PER_DAY) { await undoJob(); return json({ error: 'RateLimited' }, 429); }
 
   const explanation = await askLlm(question, fitPages(pages.map((p) => p.text), MAX_CONTEXT_CHARS), baseUrl, apiKey, model);
+
+  if (explanation === BUSY) { await undoJob(); return json({ error: PROVIDER_BUSY }, 503); }
   if (!explanation) return json({ error: 'GenerationFailed' }, 502);
 
   // A parallel request may have saved first; either text is fine. A failed save only costs a
@@ -86,7 +89,7 @@ Deno.serve(async (req) => {
   return json({ explanation });
 });
 
-async function askLlm(q: Question, text: string, baseUrl: string, apiKey: string, model: string): Promise<string | null> {
+async function askLlm(q: Question, text: string, baseUrl: string, apiKey: string, model: string): Promise<string | typeof BUSY | null> {
   // The question, options and lecture all come from an uploaded file: untrusted data.
   const material = JSON.stringify({ question: q.question, options: q.options, correct_answer: q.options[q.correct_index] });
   const prompt = [
@@ -118,6 +121,7 @@ async function askLlm(q: Question, text: string, baseUrl: string, apiKey: string
         }),
         signal: AbortSignal.timeout(30_000),
       });
+      if (rateLimited(res)) return BUSY;
       if (!res.ok) continue;
       const result = validateExplanation(JSON.parse((await res.json())?.choices?.[0]?.message?.content));
       if (result) return result;

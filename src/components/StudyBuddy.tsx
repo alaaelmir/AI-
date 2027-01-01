@@ -4,11 +4,13 @@ import { Colors } from '../lib/theme';
 import { useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
 import { Field } from './Form';
+import { BUSY_MESSAGE } from '../lib/provider';
 
 type Exchange = { question: string; answer: string; covered: boolean; pages: number[] };
 
 const NOT_COVERED = 'This lecture does not cover that. Try asking about something in the summary.';
 const FAILURES: Record<string, string> = {
+  ProviderBusy: BUSY_MESSAGE,
   RateLimited: 'You used all 10 questions for today. Try again tomorrow.',
   NotReady: 'This lecture is still being prepared. Try again in a minute.',
 };

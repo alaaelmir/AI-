@@ -37,3 +37,11 @@ test('LLM strategy: a service error is reported, never a partial plan', async (t
   t.mock.method(globalThis, 'fetch', async () => new Response('no', { status: 503 }));
   assert.deepEqual(await llmPlan(config)(input), { ok: false, error: 'the AI service returned 503' });
 });
+
+test('LLM strategy: a rate limit is reported at once, without a second call', async (t) => {
+  let calls = 0;
+  t.mock.method(console, 'error', () => {});
+  t.mock.method(globalThis, 'fetch', async () => { calls++; return new Response('slow down', { status: 429 }); });
+  assert.deepEqual(await llmPlan(config)(input), { ok: false, error: 'ProviderBusy' });
+  assert.equal(calls, 1);
+});

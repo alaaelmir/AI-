@@ -15,6 +15,7 @@ import type { Colors } from '../lib/theme';
 import { supabase } from '../lib/supabase';
 import { BusyTime, clashingBlock } from '../lib/timetable';
 import { ITEM_COLUMNS, Item, StudySession as Session } from '../lib/types';
+import { BUSY_MESSAGE } from '../lib/provider';
 
 // The badge says its state in words and a symbol, not by colour alone.
 function statusOf(c: Colors) {
@@ -31,6 +32,7 @@ type ExamName = { id: string; title: string; course_id: string };
 type CourseName = { id: string; code: string; name: string; archived: boolean };
 
 const MESSAGES: Record<string, string> = {
+  ProviderBusy: BUSY_MESSAGE,
   NoUpcomingExams: 'No upcoming exams selected. Add an exam first.',
   PlanGenerationFailed: 'The AI did not return a valid plan. Try again.',
   LlmNotConfigured: 'The AI service is not set up yet.',

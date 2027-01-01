@@ -8,6 +8,7 @@ import { useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
 import { Item } from '../lib/types';
 import { Field } from './Form';
+import { BUSY_MESSAGE } from '../lib/provider';
 
 type Draft = {
   key: number; type: Item['type']; title: string; date: string;
@@ -15,6 +16,7 @@ type Draft = {
 };
 
 const FAILURES: Record<string, string> = {
+  ProviderBusy: BUSY_MESSAGE,
   RateLimited: 'You reached the daily AI limit. Try again tomorrow.',
   NoSyllabus: 'Add a syllabus to this course first.',
 };

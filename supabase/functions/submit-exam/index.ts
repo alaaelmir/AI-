@@ -1,8 +1,9 @@
 // POST { exam_id, answers: [{ position, answer }] }
 // Grades a mock exam. Choice questions are marked exactly. Short answers are AI estimates (ADR 0021).
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { stripLectureTags } from '../_shared/validate-doc.ts';
 import { gradeChoice, MAX_EXAM_RUNS_PER_DAY, validateShortGrades } from '../_shared/validate-exam.ts';
+import { BUSY, PROVIDER_BUSY, rateLimited } from '../_shared/provider.ts';
 
 const ATTEMPTS = 2;
 
@@ -58,9 +59,11 @@ Deno.serve(async (req) => {
     const apiKey = Deno.env.get('LLM_API_KEY');
     const model = Deno.env.get('LLM_MODEL');
     if (!baseUrl || !apiKey || !model) return json({ error: 'LlmNotConfigured' }, 500);
-    const limited = await takeRun(admin, u.user.id);
-    if (limited) return limited;
+    const run = await takeRun(admin, u.user.id);
+    if (typeof run !== 'string') return run;
+    const undoRun = () => admin.from('mock_exam_runs').delete().eq('id', run);
     const graded = await gradeShorts(shorts, given, baseUrl, apiKey, model);
+    if (graded === BUSY) { await undoRun(); return json({ error: PROVIDER_BUSY }, 503); }
     if (!graded) return json({ error: 'GenerationFailed' }, 502);
     shortGrades = new Map(graded.map((g) => [g.position, g]));
   }
@@ -89,7 +92,7 @@ Deno.serve(async (req) => {
   return json({ score, total: items.length, report });
 });
 
-async function takeRun(admin: ReturnType<typeof createClient>, userId: string): Promise<Response | null> {
+async function takeRun(admin: SupabaseClient, userId: string): Promise<Response | string> {
   const { data: run, error: runErr } = await admin.from('mock_exam_runs').insert({ user_id: userId }).select('id').single();
   if (runErr || !run) return json({ error: 'DbError' }, 500);
   const since = new Date(Date.now() - 86_400_000).toISOString();
@@ -103,12 +106,12 @@ async function takeRun(admin: ReturnType<typeof createClient>, userId: string): 
     await admin.from('mock_exam_runs').delete().eq('id', run.id);
     return json({ error: 'RateLimited' }, 429);
   }
-  return null;
+  return run.id;
 }
 
 async function gradeShorts(
   shorts: Saved[], given: Map<number, string>, baseUrl: string, apiKey: string, model: string,
-) {
+): Promise<{ position: number; correct: boolean; feedback: string }[] | typeof BUSY | null> {
   const prompt = [
     'Mark each short answer as correct or incorrect against the model answer. A paraphrase can be correct.',
     'Reply with JSON only: {"grades":[{"position":number,"correct":boolean,"feedback":string}]}',
@@ -139,6 +142,7 @@ async function gradeShorts(
         }),
         signal: AbortSignal.timeout(40_000),
       });
+      if (rateLimited(res)) return BUSY;
       if (!res.ok) continue;
       const result = validateShortGrades(JSON.parse((await res.json())?.choices?.[0]?.message?.content), shorts.map((q) => q.position));
       if (result.ok) return result.value;

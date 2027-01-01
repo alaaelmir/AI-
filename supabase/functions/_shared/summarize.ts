@@ -3,6 +3,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { type DocumentResult, validateDocumentResult } from './validate-doc.ts';
 import { buildCourseContext, stripPromptTags } from './course-context.ts';
 import { pageRows } from './pages.ts';
+import { BUSY, rateLimited } from './provider.ts';
 
 const ATTEMPTS = 3;
 const BACKOFF_MS = [1_000, 3_000];
@@ -46,7 +47,7 @@ export async function askLlm(
   baseUrl: string,
   apiKey: string,
   model: string,
-): Promise<DocumentResult | null> {
+): Promise<DocumentResult | typeof BUSY | null> {
   // The lecture is untrusted data: it can't open or close its own wrapper tag.
   const lecture = stripPromptTags(text);
   const prompt = [
@@ -89,6 +90,7 @@ export async function askLlm(
         }),
         signal: AbortSignal.timeout(40_000),
       });
+      if (rateLimited(res)) return BUSY;
       if (!res.ok) continue;
       const content = (await res.json())?.choices?.[0]?.message?.content;
       const parsed = validateDocumentResult(JSON.parse(content));

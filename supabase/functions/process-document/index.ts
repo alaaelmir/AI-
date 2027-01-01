@@ -19,6 +19,7 @@ import {
   type Status,
 } from '../_shared/validate-doc.ts';
 import { askLlm, courseContext, savePages } from '../_shared/summarize.ts';
+import { BUSY } from '../_shared/provider.ts';
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 
@@ -129,6 +130,10 @@ Deno.serve(async (req) => {
       const context = await courseContext(db, doc);
       const lectureText = fitPages(read.pages, MAX_PROMPT_CHARS - context.length);
       const result = await askLlm(lectureText, context, baseUrl, apiKey, model);
+      if (result === BUSY) {
+        await undoJob();
+        return await fail('The AI service is busy. Try again in a minute.');
+      }
       if (!result) return await fail('The AI could not produce a valid summary and quiz. Try again.');
 
       // Before READY, so a READY lecture normally has its pages. A failure here does not fail

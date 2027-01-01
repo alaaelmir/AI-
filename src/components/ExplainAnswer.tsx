@@ -5,6 +5,7 @@ import { Colors } from '../lib/theme';
 import { useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
 import Translated, { Language } from './Translated';
+import { BUSY_MESSAGE } from '../lib/provider';
 
 // Shown under a wrong quiz answer: asks why the correct one is correct (#126).
 export default function ExplainAnswer({ documentId, questionIndex, language }: { documentId: string; questionIndex: number; language: Language }) {
@@ -24,7 +25,7 @@ export default function ExplainAnswer({ documentId, questionIndex, language }: {
       const code = await error.context?.json?.().then((b: { error?: string }) => b.error, () => undefined);
       setError(code === 'RateLimited'
         ? 'You reached the daily limit for lecture processing. Try again tomorrow.'
-        : 'Could not explain this answer. Try again.');
+        : code === 'ProviderBusy' ? BUSY_MESSAGE : 'Could not explain this answer. Try again.');
     } else setText(data.explanation);
     setBusy(false);
   }

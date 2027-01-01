@@ -3,6 +3,7 @@
 // results (#114, ADR 0018). Read-only; answers { answer, refs }. Nothing is stored or logged.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { buildContext, MAX_COPILOT_QUESTIONS_PER_DAY, type Reply, validateCopilot } from '../_shared/copilot.ts';
+import { BUSY, PROVIDER_BUSY, rateLimited } from '../_shared/provider.ts';
 
 const ATTEMPTS = 2;
 const MAX_QUESTION_CHARS = 500;
@@ -70,11 +71,13 @@ Deno.serve(async (req) => {
   if ((count ?? 0) > MAX_COPILOT_QUESTIONS_PER_DAY) { await undo(); return json({ error: 'RateLimited' }, 429); }
 
   const reply = await askLlm(question, text, refs, baseUrl, apiKey, model);
+
+  if (reply === BUSY) { await undo(); return json({ error: PROVIDER_BUSY }, 503); }
   if (!reply) return json({ error: 'GenerationFailed' }, 502);
   return json(reply);
 });
 
-async function askLlm(question: string, context: string, refs: Map<string, string>, baseUrl: string, apiKey: string, model: string): Promise<Reply | null> {
+async function askLlm(question: string, context: string, refs: Map<string, string>, baseUrl: string, apiKey: string, model: string): Promise<Reply | typeof BUSY | null> {
   const prompt = [
     'Answer the student\'s question using only their study data below. Use simple words, in at most 1000 characters.',
     'Be concrete: say what to do first and why (deadline, missed session, weak quiz result). Never invent a deadline, course or result. If the data cannot answer the question, say so.',
@@ -105,6 +108,7 @@ async function askLlm(question: string, context: string, refs: Map<string, strin
         }),
         signal: AbortSignal.timeout(30_000),
       });
+      if (rateLimited(res)) return BUSY;
       if (!res.ok) continue;
       const reply = validateCopilot(JSON.parse((await res.json())?.choices?.[0]?.message?.content), refs);
       if (reply) return reply;
