@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { daysLeft } from './dates.ts';
 import type { Item } from './types';
-import { filterUpcoming, type UpcomingFilter } from './upcoming.ts';
+import { filterUpcoming, groupUpcoming, type UpcomingFilter } from './upcoming.ts';
 
 const now = new Date('2026-12-15T12:00:00.000Z');
 
@@ -74,4 +74,35 @@ test('filterUpcoming returns an empty list when nothing matches', () => {
   assert.deepEqual(ids({ courseId: 'history' }), []);
   assert.deepEqual(ids({ type: 'exam', courseId: 'math', status: 'overdue' }), []);
   assert.deepEqual(ids({}, []), []);
+});
+
+const grouped = (list: Item[]) => groupUpcoming(list, now).map((s) => [s.title, s.items.map((i) => i.id)]);
+
+test('groupUpcoming splits into overdue, this week and later, keeping the order', () => {
+  const later = item('later', 'exam', 'math', '2027-01-20T12:00:00.000Z');
+  assert.deepEqual(grouped([...items, later]), [
+    ['Overdue', ['late-hw', 'late-exam']],
+    ['This week', ['next-hw', 'next-exam']],
+    ['Later', ['later']],
+  ]);
+});
+
+test('groupUpcoming uses the same boundaries as daysLeft', () => {
+  const edge = [
+    item('day-ago', 'exam', 'math', '2026-12-14T12:00:00.000Z'),
+    item('hours-ago', 'exam', 'math', '2026-12-15T06:00:00.000Z'),
+    item('in-7', 'exam', 'math', '2026-12-22T12:00:00.000Z'),
+    item('after-7', 'exam', 'math', '2026-12-22T12:00:01.000Z'),
+  ];
+  assert.deepEqual(grouped(edge), [
+    ['Overdue', ['day-ago']],
+    ['This week', ['hours-ago', 'in-7']],
+    ['Later', ['after-7']],
+  ]);
+  assert.equal(daysLeft(edge[2].due_at, now), 7);
+});
+
+test('groupUpcoming leaves out empty sections', () => {
+  assert.deepEqual(grouped([items[2]]), [['This week', ['next-hw']]]);
+  assert.deepEqual(grouped([]), []);
 });

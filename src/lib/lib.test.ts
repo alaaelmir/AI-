@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { card, CHIP_TONES, chipTone, coral, courseMark, cream, firstName, green, greetingFor, initials, muted, teal } from './design.ts';
 import { buildDashboard } from './dashboard.ts';
 import { dayKey, groupByDay, monthGrid, shiftMonth } from './calendar.ts';
-import { nextUnfinishedSession, planDayTitle, replaceConfirmText, sessionsToReplace, todaySectionIndex } from './plan.ts';
+import { isOverdueSession, nextUnfinishedSession, planDayTitle, planProgress, replaceConfirmText, sessionsToReplace, todaySectionIndex } from './plan.ts';
 import { validateReschedule } from './reschedule.ts';
 import type { Course, Item, StudySession } from './types.ts';
 import { openUpcoming } from './upcoming.ts';
@@ -85,6 +85,18 @@ test('today section index matches the plan day title', () => {
   const today = planDayTitle(now.toISOString());
   assert.equal(todaySectionIndex(['Monday', today, 'Wednesday'], today), 1);
   assert.equal(todaySectionIndex(['Monday'], today), -1);
+});
+
+test('plan progress counts done sessions and stays 0% with none', () => {
+  assert.deepEqual(planProgress([]), { done: 0, total: 0, pct: 0 });
+  assert.deepEqual(planProgress([{ done: true }, { done: false }, { done: true }]), { done: 2, total: 3, pct: 67 });
+});
+
+test('only an unfinished session that already started is overdue', () => {
+  const now = Date.parse('2027-01-01T12:00:00Z');
+  assert.equal(isOverdueSession({ done: false, starts_at: '2027-01-01T11:00:00Z' }, now), true);
+  assert.equal(isOverdueSession({ done: true, starts_at: '2027-01-01T11:00:00Z' }, now), false);
+  assert.equal(isOverdueSession({ done: false, starts_at: '2027-01-01T13:00:00Z' }, now), false);
 });
 
 const rules = { dayStartHour: 8, dayEndHour: 22, examDueAt: new Date(2026, 10, 20, 9).toISOString() };
