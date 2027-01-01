@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { createGuard } from '../lib/busy';
-import { accent } from '../lib/design';
+import { Colors } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
 
 // Spinner shown instead of an empty state while the first load is running.
 export function Loading() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   return (
     <View style={styles.box} accessibilityLabel="Loading" accessibilityRole="progressbar">
-      <ActivityIndicator color={accent} />
+      <ActivityIndicator color={colors.accent} />
     </View>
   );
 }
@@ -39,4 +42,6 @@ export function useSubmit() {
   return [busy, submit] as const;
 }
 
-const styles = StyleSheet.create({ box: { paddingVertical: 24, alignItems: 'center' } });
+function makeStyles(colors: Colors) {
+  return StyleSheet.create({ box: { paddingVertical: 24, alignItems: 'center' } });
+}

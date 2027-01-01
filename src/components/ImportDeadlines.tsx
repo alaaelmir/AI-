@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { parseDueDate } from '../lib/dates';
 import { checkDrafts } from '../lib/deadline-import';
-import { card, cardShadow, coral, ink, line, muted, tap } from '../lib/design';
+import { tap } from '../lib/design';
+import { Colors } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
 import { Item } from '../lib/types';
 import { Field } from './Form';
@@ -23,6 +25,8 @@ export default function ImportDeadlines({ courseId, items, onSaved }: {
   items: Item[];
   onSaved: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -105,7 +109,7 @@ export default function ImportDeadlines({ courseId, items, onSaved }: {
       {notice && <Text style={styles.meta}>{notice}</Text>}
       <Pressable accessibilityRole="button" style={styles.button} disabled={busy || (drafts.length > 0 && ready.length === 0)}
         onPress={drafts.length ? save : find}>
-        {busy ? <ActivityIndicator color="#fff" /> : (
+        {busy ? <ActivityIndicator color={colors.onAccent} /> : (
           <Text style={styles.buttonText}>{drafts.length ? `Add ${ready.length} deadline(s)` : 'Find deadlines'}</Text>
         )}
       </Pressable>
@@ -116,13 +120,15 @@ export default function ImportDeadlines({ courseId, items, onSaved }: {
   );
 }
 
-const styles = StyleSheet.create({
-  box: { gap: 10, backgroundColor: card, borderRadius: 20, padding: 18, boxShadow: cardShadow },
-  heading: { fontWeight: '800', fontSize: 17, color: ink },
-  draft: { gap: 8, borderTopWidth: 1, borderTopColor: line, paddingTop: 8 },
-  meta: { color: muted },
-  link: { color: coral, fontWeight: '700' },
-  error: { color: '#b00020' },
-  button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
-  buttonText: { color: '#fff', fontWeight: '700' },
+function makeStyles(colors: Colors) {
+  return StyleSheet.create({
+  box: { gap: 10, backgroundColor: colors.card, borderRadius: 20, padding: 18, boxShadow: colors.shadow },
+  heading: { fontWeight: '800', fontSize: 17, color: colors.ink },
+  draft: { gap: 8, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 8 },
+  meta: { color: colors.muted },
+  link: { color: colors.coral, fontWeight: '700' },
+  error: { color: colors.danger },
+  button: { backgroundColor: colors.coral, borderRadius: 999, padding: 14, alignItems: 'center' },
+  buttonText: { color: colors.onAccent, fontWeight: '700' },
 });
+}

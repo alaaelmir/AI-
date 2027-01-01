@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { card, cardShadow, coral, ink, muted } from '../lib/design';
+import { Colors } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
 import { elapsedMs, formatClock, stateAt, validConfig } from '../lib/focus';
 import { clockOffset, Room, ROOM_COLUMNS, roomRun } from '../lib/rooms';
 import { supabase } from '../lib/supabase';
@@ -10,6 +11,8 @@ import { ErrorNotice, Field, FoldingForm } from './Form';
 const LOAD_FAILED = 'Could not load. Check your connection and try again.';
 
 function Button({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   return (
     <Pressable accessibilityRole="button" style={[styles.button, disabled && styles.disabled]} onPress={onPress} disabled={disabled}>
       <Text style={styles.buttonText}>{label}</Text>
@@ -19,6 +22,8 @@ function Button({ label, onPress, disabled }: { label: string; onPress: () => vo
 
 // Shared study rooms (#123, ADR 0019).
 export default function StudyRooms() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const [meId, setMeId] = useState('');
   const [rooms, setRooms] = useState<Room[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -71,6 +76,8 @@ type Goal = { id: string; text: string; done: boolean };
 type Member = { user_id: string; name: string };
 
 function RoomView({ id, meId, onBack }: { id: string; meId: string; onBack: () => void }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const [room, setRoom] = useState<Room | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
@@ -248,23 +255,25 @@ function RoomView({ id, meId, onBack }: { id: string; meId: string; onBack: () =
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: Colors) {
+  return StyleSheet.create({
   list: { gap: 12, paddingBottom: 24 },
-  card: { gap: 10, backgroundColor: card, borderRadius: 18, padding: 14, boxShadow: cardShadow },
+  card: { gap: 10, backgroundColor: colors.card, borderRadius: 18, padding: 14, boxShadow: colors.shadow },
   center: { alignItems: 'center' },
-  title: { fontWeight: '800', fontSize: 16, color: ink },
-  clock: { fontSize: 48, fontWeight: '800', color: ink, fontVariant: ['tabular-nums'] },
-  text: { color: ink },
-  done: { textDecorationLine: 'line-through', color: muted },
-  meta: { color: muted, fontSize: 12 },
+  title: { fontWeight: '800', fontSize: 16, color: colors.ink },
+  clock: { fontSize: 48, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
+  text: { color: colors.ink },
+  done: { textDecorationLine: 'line-through', color: colors.muted },
+  meta: { color: colors.muted, fontSize: 12 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   grow: { flex: 1 },
   number: { flex: 1, minWidth: 90 },
-  button: { backgroundColor: coral, borderRadius: 999, paddingHorizontal: 18, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  button: { backgroundColor: colors.coral, borderRadius: 999, paddingHorizontal: 18, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.5 },
-  buttonText: { color: '#fff', fontWeight: '700' },
+  buttonText: { color: colors.onAccent, fontWeight: '700' },
   plain: { minHeight: 44, justifyContent: 'center' },
-  link: { color: coral, fontWeight: '700' },
-  error: { color: '#b00020' },
+  link: { color: colors.coral, fontWeight: '700' },
+  error: { color: colors.danger },
 });
+}

@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { coral, tap } from '../lib/design';
+import { tap } from '../lib/design';
+import { Colors } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
 import Translated, { Language } from './Translated';
 
 // Shown under a wrong quiz answer: asks why the correct one is correct (#126).
 export default function ExplainAnswer({ documentId, questionIndex, language }: { documentId: string; questionIndex: number; language: Language }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,7 +40,9 @@ export default function ExplainAnswer({ documentId, questionIndex, language }: {
   );
 }
 
-const styles = StyleSheet.create({
-  link: { color: coral, fontWeight: '700' },
-  error: { color: '#b00020' },
+function makeStyles(colors: Colors) {
+  return StyleSheet.create({
+  link: { color: colors.coral, fontWeight: '700' },
+  error: { color: colors.danger },
 });
+}

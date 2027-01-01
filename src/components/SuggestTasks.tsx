@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { parseDueDate } from '../lib/dates';
-import { card, cardShadow, coral, ink, muted, tap } from '../lib/design';
+import { tap } from '../lib/design';
+import { Colors } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
 import { displayName } from '../lib/projects';
 import { supabase } from '../lib/supabase';
 import { Profile } from '../lib/types';
@@ -21,6 +23,8 @@ export default function SuggestTasks({ projectId, members, onSaved }: {
   members: Profile[];
   onSaved: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const [goal, setGoal] = useState('');
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [busy, setBusy] = useState(false);
@@ -88,7 +92,7 @@ export default function SuggestTasks({ projectId, members, onSaved }: {
       ))}
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       <Pressable accessibilityRole="button" style={styles.button} disabled={busy} onPress={drafts.length ? save : suggest}>
-        {busy ? <ActivityIndicator color="#fff" /> : (
+        {busy ? <ActivityIndicator color={colors.onAccent} /> : (
           <Text style={styles.buttonText}>{drafts.length ? `Add ${drafts.length} task(s)` : 'Suggest tasks'}</Text>
         )}
       </Pressable>
@@ -99,14 +103,16 @@ export default function SuggestTasks({ projectId, members, onSaved }: {
   );
 }
 
-const styles = StyleSheet.create({
-  box: { gap: 10, backgroundColor: card, borderRadius: 18, padding: 16, boxShadow: cardShadow, marginTop: 8 },
-  heading: { fontWeight: '800', fontSize: 18, color: ink },
-  draft: { gap: 8, borderTopWidth: 1, borderTopColor: '#ece7de', paddingTop: 8 },
+function makeStyles(colors: Colors) {
+  return StyleSheet.create({
+  box: { gap: 10, backgroundColor: colors.card, borderRadius: 18, padding: 16, boxShadow: colors.shadow, marginTop: 8 },
+  heading: { fontWeight: '800', fontSize: 18, color: colors.ink },
+  draft: { gap: 8, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
-  meta: { color: muted },
-  link: { color: coral, fontWeight: '700' },
-  error: { color: '#b00020' },
-  button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
-  buttonText: { color: '#fff', fontWeight: '700' },
+  meta: { color: colors.muted },
+  link: { color: colors.coral, fontWeight: '700' },
+  error: { color: colors.danger },
+  button: { backgroundColor: colors.coral, borderRadius: 999, padding: 14, alignItems: 'center' },
+  buttonText: { color: colors.onAccent, fontWeight: '700' },
 });
+}

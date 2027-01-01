@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { card, cardShadow, coral, ink, muted } from '../lib/design';
+import { Colors } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
 import { Field } from './Form';
 
@@ -11,6 +12,8 @@ const FAILURES: Record<string, string> = {
 
 // "What should I study?" across courses (#114). Read-only: it answers and changes nothing.
 export default function Copilot() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const [question, setQuestion] = useState('');
   const [reply, setReply] = useState<{ question: string; answer: string; refs: string[] } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -52,21 +55,23 @@ export default function Copilot() {
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       <Pressable accessibilityRole="button" accessibilityLabel="Ask your copilot" style={[styles.button, !canAsk && styles.disabled]}
         onPress={ask} disabled={!canAsk}>
-        {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Ask</Text>}
+        {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={styles.buttonText}>Ask</Text>}
       </Pressable>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  panel: { backgroundColor: card, borderRadius: 22, padding: 18, gap: 10, boxShadow: cardShadow },
-  heading: { fontSize: 17, fontWeight: '800', color: ink },
+function makeStyles(colors: Colors) {
+  return StyleSheet.create({
+  panel: { backgroundColor: colors.card, borderRadius: 22, padding: 18, gap: 10, boxShadow: colors.shadow },
+  heading: { fontSize: 17, fontWeight: '800', color: colors.ink },
   reply: { gap: 6 },
-  question: { fontWeight: '800', color: ink },
-  answer: { color: ink },
-  meta: { color: muted, fontSize: 12 },
-  error: { color: '#b00020' },
-  button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
+  question: { fontWeight: '800', color: colors.ink },
+  answer: { color: colors.ink },
+  meta: { color: colors.muted, fontSize: 12 },
+  error: { color: colors.danger },
+  button: { backgroundColor: colors.coral, borderRadius: 999, padding: 14, alignItems: 'center' },
   disabled: { opacity: 0.5 },
-  buttonText: { color: '#fff', fontWeight: '700' },
+  buttonText: { color: colors.onAccent, fontWeight: '700' },
 });
+}

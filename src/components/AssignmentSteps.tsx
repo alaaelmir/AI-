@@ -1,13 +1,17 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Field } from './Form';
-import { coral, ink, line, muted, tap } from '../lib/design';
+import { tap } from '../lib/design';
+import { Colors } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
 import { Item } from '../lib/types';
 
 type Draft = { title: string; due: string };
 
 export default function AssignmentSteps({ item }: { item: Item }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
   const [open, setOpen] = useState(false);
   const [description, setDescription] = useState(item.topics ?? item.title);
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -72,10 +76,12 @@ export default function AssignmentSteps({ item }: { item: Item }) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(colors: Colors) {
+  return StyleSheet.create({
   box: { gap: 8, paddingBottom: 8 },
   row: { gap: 6 },
-  link: { color: coral, fontWeight: '700' },
-  meta: { color: muted },
-  error: { color: '#b00020' },
+  link: { color: colors.coral, fontWeight: '700' },
+  meta: { color: colors.muted },
+  error: { color: colors.danger },
 });
+}

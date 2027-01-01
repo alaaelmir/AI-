@@ -132,7 +132,7 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
       {members.map((m) => (
         <View key={m.id} style={styles.line}>
           <View style={{ flex: 1 }}>
-            <Text>{displayName(m)}{m.id === project.owner_id ? ' (owner)' : ''}</Text>
+            <Text style={styles.name}>{displayName(m)}{m.id === project.owner_id ? ' (owner)' : ''}</Text>
             <Text style={styles.meta}>
               {work[m.id].done} done · {work[m.id].open} open{work[m.id].overdue > 0 ? ` · ${work[m.id].overdue} overdue` : ''}
             </Text>
@@ -255,6 +255,7 @@ function makeStyles(c: Colors) {
   pad: { gap: 10, paddingBottom: 24 },
   title: { fontSize: 24, fontWeight: '800', color: c.ink },
   heading: { fontWeight: '800', fontSize: 18, color: c.ink, marginTop: 8 },
+  name: { color: c.ink },
   meta: { color: c.muted },
   link: { color: c.coral, fontWeight: '700' },
   error: { color: c.danger },

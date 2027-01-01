@@ -380,7 +380,7 @@ function makeStyles(c: Colors) {
   return StyleSheet.create({
   statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   statCard: { flex: 1, minWidth: 180, flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 20, padding: 16 },
-  statIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center' },
+  statIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center' },
   statValue: { fontSize: 24, fontWeight: '800', color: c.ink },
   statLabel: { fontWeight: '600', fontSize: 13 },
   body: { flex: 1 },
