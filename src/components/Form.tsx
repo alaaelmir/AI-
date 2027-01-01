@@ -43,17 +43,19 @@ export function ErrorNotice({ message, onRetry, style }: {
 }
 
 // A form that folds away behind one button, so the list below gets the screen.
-export function FoldingForm({ open, onToggle, openLabel, title, children }: {
+export function FoldingForm({ open, onToggle, openLabel, icon, title, children }: {
   open: boolean;
   onToggle: (open: boolean) => void;
   openLabel: string;
+  icon?: string; // shown instead of "+" on a button that does not add anything
   title: string;
   children: ReactNode;
 }) {
   if (!open) {
     return (
-      <Pressable accessibilityRole="button" onPress={() => onToggle(true)} style={styles.opener}>
-        <Text style={styles.openerText}>+ {openLabel}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={icon ? openLabel : undefined}
+        onPress={() => onToggle(true)} style={styles.opener}>
+        <Text style={styles.openerText}>{icon ?? '+'} {openLabel}</Text>
       </Pressable>
     );
   }
