@@ -76,6 +76,17 @@ To get them on an Android phone (ADR 0017), from `src/`:
    `.easignore` that keeps it.
 5. Run `npx expo start --dev-client`, open the app on the phone, and turn on **Profile > Phone notifications**.
 
+## CI
+
+CI runs on the team's self-hosted runner.
+
+- **Windows runners:** install Git for Windows in its default folder (`C:\Program Files\Git`). The
+  workflow puts its `bin` first on `PATH`, so WSL's `bash.exe` is not picked.
+- A pull request may not add a migration numbered at or below the highest on `main`
+  (`scripts/check-migrations.sh`). The check runs when the pull request is pushed; if `main` has moved
+  since, run `git fetch` and then the script, or update the branch.
+- A new push to a pull request cancels its older run.
+
 ## Tests
 
 ```bash

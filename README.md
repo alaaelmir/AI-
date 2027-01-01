@@ -126,6 +126,7 @@ docs/setup.md
 scripts
 scripts/check-deploy.sh
 scripts/check-docs.sh
+scripts/check-migrations.sh
 scripts/setup.sh
 scripts/update-structure.sh
 src
@@ -136,6 +137,7 @@ src/app.json
 src/assets
 src/components
 src/e2e
+src/eas.json
 src/index.ts
 src/lib
 src/package-lock.json

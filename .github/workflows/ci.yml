@@ -10,6 +10,12 @@ on:
     branches: [main]
   pull_request:
 
+# A new push to a pull request cancels its older run. Each push to main keeps its own group,
+# so those runs are never cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   checks:
     # Our own self-hosted runner. CI waits in the queue while that machine is offline.
@@ -18,10 +24,28 @@ jobs:
       run:
         shell: bash
     steps:
+      # On Windows, "bash" can resolve to WSL's System32\bash.exe, where npm ci fails. Put Git
+      # Bash first for every later step. cmd, because it needs no execution policy.
+      - name: Use Git Bash on Windows
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          if not exist "%ProgramFiles%\Git\bin\bash.exe" (
+            echo ::error::Git for Windows is not installed in "%ProgramFiles%\Git".
+            exit /b 1
+          )
+          >>"%GITHUB_PATH%" echo %ProgramFiles%\Git\bin
+
       - name: Check out code
         uses: actions/checkout@v4
         with:
           fetch-depth: 0   # full history, so the docs check can diff commits
+
+      - name: Migration numbers
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.base_ref }}
+        run: bash scripts/check-migrations.sh "origin/$BASE"
 
       # Node 24 runs the .ts tests directly (native type stripping).
       - name: Set up Node 24
