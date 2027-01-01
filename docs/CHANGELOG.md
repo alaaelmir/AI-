@@ -14,6 +14,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Scope: AI lecture chat, push notifications and read-only offline study material are now planned after the MVP (#108, #118, #121). None is built.
 
 ### Added
+- Push notifications, server side only: `push_tokens` table, migration 0029 with SQL tests, and a `send-push` function with generic text. The app cannot register a phone yet (#118, ADR 0017).
 - Plan shows how many sessions are done, with a progress bar (#101).
 - Overdue Plan sessions show a banner with Reschedule overdue sessions (#100).
 - Plan: filters for status (To do by default), course and exam, status badges with days remaining, the exam and course on every session card, and finished days collapsed (#94, #95, #96, #97, #99).
