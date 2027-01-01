@@ -13,3 +13,24 @@ export function replaceConfirmText(count: number): string {
   const noun = count === 1 ? 'session' : 'sessions';
   return `Generate will replace ${count} unfinished ${noun} for the selected exams, including any you rescheduled. Finished sessions stay.`;
 }
+
+// Same label the Plan list uses for a local calendar day (FR-2.5).
+export function planDayTitle(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, {
+    weekday: 'long', month: 'short', day: 'numeric',
+  });
+}
+
+// Earliest unfinished session, including one that is already overdue (#98).
+export function nextUnfinishedSession<T extends { done: boolean; starts_at: string }>(sessions: T[]): T | null {
+  let next: T | null = null;
+  for (const session of sessions) {
+    if (session.done) continue;
+    if (!next || Date.parse(session.starts_at) < Date.parse(next.starts_at)) next = session;
+  }
+  return next;
+}
+
+export function todaySectionIndex(dayTitles: string[], todayTitle: string): number {
+  return dayTitles.indexOf(todayTitle);
+}
