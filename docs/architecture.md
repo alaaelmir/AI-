@@ -226,7 +226,7 @@ sequenceDiagram
 
 ## 6. The AI-assisted components
 
-Seven features call the LLM, all only from Edge Functions, both through an
+Seven features call the LLM, all only from Edge Functions, through an
 OpenAI-compatible `chat/completions` call configured by `LLM_BASE_URL`,
 `LLM_API_KEY` and `LLM_MODEL` (Groq `openai/gpt-oss-120b`):
 
