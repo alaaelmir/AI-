@@ -1,4 +1,5 @@
 import { useFirstLoad } from '../components/Busy';
+import WeakTopics from '../components/WeakTopics';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { daysLeft, formatDue } from '../lib/dates';
@@ -108,6 +109,8 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
           </Pressable>
         ))}
       </View>
+
+      <WeakTopics docs={docs} onOpen={setOpenId} />
     </ScrollView>
   );
 }
