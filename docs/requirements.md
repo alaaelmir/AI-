@@ -143,6 +143,9 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | FR-4.3 | Members can create tasks (description, due date) and assign each to at most one member. |
 | FR-4.4 | The assignee or owner can update task status (`TODO`, `IN_PROGRESS`, `DONE`). |
 | FR-4.5 | The system computes project progress as `DONE` tasks / total tasks (0% if none). |
+| FR-4.6 | The owner can reassign a task that is not done to another member or to nobody. |
+| FR-4.7 | Each member's done, open and overdue task counts are shown, and overdue tasks are marked. |
+| FR-4.8 | The owner can get suggested tasks and due dates, and edits and confirms them before anything is saved. A suggestion counts against the FR-3.12 limit. |
 | FR-4.6 | An assignee receives an in-app notification when another member assigns a task to them. |
 | FR-4.7 | The owner can delete a task or the whole project; deleting a project removes its members and tasks. |
 
@@ -250,7 +253,7 @@ object is not used.
 | LLM API | Study plans, lecture summaries and quizzes | OpenAI-compatible HTTP API; Groq `openai/gpt-oss-120b`; set by `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` as Edge Function secrets |
 | Supabase Auth | Accounts and sessions | Email and password |
 | Supabase Storage | Lecture PDFs | Private `lectures` bucket, PDF only, 10 MB, per-user folder policies |
-| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0022` in `supabase/migrations/` |
+| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0023` in `supabase/migrations/` |
 | Supabase Edge Functions | LLM and privileged work | `generate-plan`, `process-document`, `reschedule-session` |
 | `pg_cron` | Deadline reminders | Scans every 15 minutes (migration `0007`; the extension must be enabled) |
 | Notifications | Reminders | In-app `notifications` rows; no email in v1; push planned after the MVP (#118) |
