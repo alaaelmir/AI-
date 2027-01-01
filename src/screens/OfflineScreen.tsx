@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { card, cardShadow, coral, cream, ink, muted, tap } from '../lib/design';
+import { tap } from '../lib/design';
+import { useTheme } from '../lib/ThemeProvider';
+import type { Colors } from '../lib/theme';
 import { offlineCache } from '../lib/offline';
 import type { SavedLecture } from '../lib/offline-cache';
 
 // #121: read-only view of the lectures saved on this device.
 export default function OfflineScreen({ offline, onBack }: { offline: boolean; onBack?: () => void }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   const [lectures, setLectures] = useState<SavedLecture[] | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const open = lectures?.find((l) => l.id === openId);
@@ -59,16 +63,18 @@ export default function OfflineScreen({ offline, onBack }: { offline: boolean; o
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: cream },
+function makeStyles(c: Colors) {
+  return StyleSheet.create({
+  container: { flex: 1, backgroundColor: c.cream },
   pad: { padding: 20, gap: 10 },
-  notice: { backgroundColor: '#fff4f0', borderRadius: 14, padding: 14 },
-  noticeText: { color: '#b00020', fontWeight: '700' },
-  title: { fontSize: 24, fontWeight: '800', color: ink },
-  heading: { fontSize: 18, fontWeight: '800', color: ink, marginTop: 12 },
-  card: { backgroundColor: card, borderRadius: 18, padding: 14, gap: 6, boxShadow: cardShadow },
-  cardTitle: { fontWeight: '800', color: ink },
-  body: { color: ink },
-  meta: { color: muted },
-  link: { color: coral, fontWeight: '700' },
-});
+  notice: { backgroundColor: c.warm, borderRadius: 14, padding: 14 },
+  noticeText: { color: c.danger, fontWeight: '700' },
+  title: { fontSize: 24, fontWeight: '800', color: c.ink },
+  heading: { fontSize: 18, fontWeight: '800', color: c.ink, marginTop: 12 },
+  card: { backgroundColor: c.card, borderRadius: 18, padding: 14, gap: 6, boxShadow: c.shadow },
+  cardTitle: { fontWeight: '800', color: c.ink },
+  body: { color: c.ink },
+  meta: { color: c.muted },
+  link: { color: c.coral, fontWeight: '700' },
+  });
+}

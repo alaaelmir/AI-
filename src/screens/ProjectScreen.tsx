@@ -4,7 +4,9 @@ import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { Field } from '../components/Form';
 import SuggestTasks from '../components/SuggestTasks';
 import { formatDue, parseDueDate } from '../lib/dates';
-import { card, cardShadow, CHIP_TONES, coral, ink, muted, tap } from '../lib/design';
+import { tap } from '../lib/design';
+import { useTheme } from '../lib/ThemeProvider';
+import type { Colors } from '../lib/theme';
 import { canCreateTasks, displayName, isOverdue, memberError, memberWork, progress } from '../lib/projects';
 import { supabase } from '../lib/supabase';
 import { Profile, Project, TASK_COLUMNS, Task, TaskStatus } from '../lib/types';
@@ -15,6 +17,8 @@ const STATUS_LABEL: Record<TaskStatus, string> = { TODO: 'To do', IN_PROGRESS: '
 type Props = { project: Project; meId: string; onBack: () => void; onDeleted: () => void };
 
 export default function ProjectScreen({ project, meId, onBack, onDeleted }: Props) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   const isOwner = project.owner_id === meId;
   const [members, setMembers] = useState<Profile[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -246,27 +250,29 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(c: Colors) {
+  return StyleSheet.create({
   pad: { gap: 10, paddingBottom: 24 },
-  title: { fontSize: 24, fontWeight: '800', color: ink },
-  heading: { fontWeight: '800', fontSize: 18, color: ink, marginTop: 8 },
-  meta: { color: muted },
-  link: { color: coral, fontWeight: '700' },
-  error: { color: '#b00020' },
+  title: { fontSize: 24, fontWeight: '800', color: c.ink },
+  heading: { fontWeight: '800', fontSize: 18, color: c.ink, marginTop: 8 },
+  meta: { color: c.muted },
+  link: { color: c.coral, fontWeight: '700' },
+  error: { color: c.danger },
   line: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
-  label: { color: ink, fontWeight: '700', fontSize: 13 },
-  box: { gap: 10, backgroundColor: card, borderRadius: 18, padding: 16, boxShadow: cardShadow, marginTop: 8 },
+  label: { color: c.ink, fontWeight: '700', fontSize: 13 },
+  box: { gap: 10, backgroundColor: c.card, borderRadius: 18, padding: 16, boxShadow: c.shadow, marginTop: 8 },
   inviteRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
-  smallButton: { backgroundColor: coral, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12, marginTop: 20 },
-  buttonText: { color: '#fff', fontWeight: '700' },
+  button: { backgroundColor: c.coral, borderRadius: 999, padding: 14, alignItems: 'center' },
+  smallButton: { backgroundColor: c.coral, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12, marginTop: 20 },
+  buttonText: { color: c.onAccent, fontWeight: '700' },
   disabled: { opacity: 0.5 },
-  chip: { backgroundColor: CHIP_TONES[1].bg, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, minHeight: 44, justifyContent: 'center' },
-  chipOn: { backgroundColor: CHIP_TONES[1].fg },
-  chipOnText: { color: '#fff', fontWeight: '700' },
-  task: { gap: 6, backgroundColor: card, borderRadius: 18, padding: 14, boxShadow: cardShadow },
-  taskTitle: { fontWeight: '800', color: ink },
-  done: { textDecorationLine: 'line-through', color: muted },
-  bar: { height: 8, borderRadius: 4, backgroundColor: '#ece7de', overflow: 'hidden' },
-  barFill: { height: 8, backgroundColor: '#7dce6a' },
-});
+  chip: { backgroundColor: c.chips[1].bg, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, minHeight: 44, justifyContent: 'center' },
+  chipOn: { backgroundColor: c.chips[1].fg },
+  chipOnText: { color: c.onAccent, fontWeight: '700' },
+  task: { gap: 6, backgroundColor: c.card, borderRadius: 18, padding: 14, boxShadow: c.shadow },
+  taskTitle: { fontWeight: '800', color: c.ink },
+  done: { textDecorationLine: 'line-through', color: c.muted },
+  bar: { height: 8, borderRadius: 4, backgroundColor: c.line, overflow: 'hidden' },
+  barFill: { height: 8, backgroundColor: c.green },
+  });
+}

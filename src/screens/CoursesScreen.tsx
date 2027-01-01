@@ -2,12 +2,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { Field, FoldingForm } from '../components/Form';
-import { card, cardShadow, chipTone, coral, courseMark, ink, muted, tap } from '../lib/design';
+import { courseMark, tap } from '../lib/design';
+import { chipTone } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
+import type { Colors } from '../lib/theme';
 import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course } from '../lib/types';
 import CourseScreen from './CourseScreen';
 
 export default function CoursesScreen() {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   const [courses, setCourses] = useState<Course[]>([]);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -136,13 +141,13 @@ export default function CoursesScreen() {
         keyExtractor={(c) => c.id}
         ListEmptyComponent={loaded ? <Text style={styles.empty}>No courses yet.</Text> : <Loading />}
         renderItem={({ item }) => {
-          const tone = chipTone(courses.findIndex((c) => c.id === item.id));
+          const tone = chipTone(c, courses.findIndex((c) => c.id === item.id));
           return (
             <View style={styles.row}>
             <Pressable accessibilityRole="button" accessibilityLabel={`Open ${item.name}`}
               onPress={() => setOpenId(item.id)} style={styles.rowMain}>
-              <View style={[styles.badge, { backgroundColor: item.archived ? '#ece7de' : tone.bg }]}>
-                <Text style={[styles.badgeText, { color: item.archived ? muted : tone.fg }]}>{courseMark(item.name, item.code)}</Text>
+              <View style={[styles.badge, { backgroundColor: item.archived ? c.line : tone.bg }]}>
+                <Text style={[styles.badgeText, { color: item.archived ? c.muted : tone.fg }]}>{courseMark(item.name, item.code)}</Text>
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.code, { color: tone.fg }, item.archived && styles.archived]}>{item.code}{item.semester ? ` · ${item.semester}` : ''}</Text>
@@ -180,27 +185,29 @@ export default function CoursesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(c: Colors) {
+  return StyleSheet.create({
   container: { flex: 1 },
   toggle: { marginBottom: 10 },
   pair: { flexDirection: 'row', gap: 10 },
   half: { flex: 1 },
-  meta: { color: muted, fontSize: 13, marginTop: 2 },
-  button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
+  meta: { color: c.muted, fontSize: 13, marginTop: 2 },
+  button: { backgroundColor: c.coral, borderRadius: 999, padding: 14, alignItems: 'center' },
   disabled: { opacity: 0.6 },
-  buttonText: { color: '#fff', fontWeight: '700' },
-  link: { color: coral, fontWeight: '700' },
-  error: { color: '#b00020' },
-  empty: { color: muted, textAlign: 'center', marginTop: 24 },
+  buttonText: { color: c.onAccent, fontWeight: '700' },
+  link: { color: c.coral, fontWeight: '700' },
+  error: { color: c.danger },
+  empty: { color: c.muted, textAlign: 'center', marginTop: 24 },
   row: {
     flexDirection: 'row', gap: 12, alignItems: 'center',
-    backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow,
+    backgroundColor: c.card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: c.shadow,
   },
   rowMain: { flex: 1, flexDirection: 'row', gap: 12, alignItems: 'center' },
-  danger: { color: '#b00020', fontWeight: '700' },
+  danger: { color: c.danger, fontWeight: '700' },
   badge: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontWeight: '800' },
   code: { fontWeight: '800' },
-  name: { color: ink, fontWeight: '600' },
-  archived: { color: muted },
-});
+  name: { color: c.ink, fontWeight: '600' },
+  archived: { color: c.muted },
+  });
+}

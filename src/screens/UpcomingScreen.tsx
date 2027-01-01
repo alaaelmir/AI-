@@ -8,7 +8,10 @@ import { downloadTextFile } from '../lib/export-summary';
 import { buildCalendar, calendarEvents } from '../lib/ics';
 import { filterUpcoming, groupUpcoming, openUpcoming, UpcomingFilter } from '../lib/upcoming';
 import { readiness, ReadinessAttempt, ReadinessLecture, ReadinessSession } from '../lib/readiness';
-import { card, cardShadow, CHIP_TONES, chipTone, coral, courseMark, green, ink, muted, tap } from '../lib/design';
+import { courseMark, tap } from '../lib/design';
+import { chipTone } from '../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
+import type { Colors } from '../lib/theme';
 import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course, ITEM_COLUMNS, Item } from '../lib/types';
 
@@ -30,6 +33,8 @@ function toDateInput(dueAt: string): string {
 }
 
 export default function UpcomingScreen() {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   const [items, setItems] = useState<Item[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [courseId, setCourseId] = useState<string | null>(null);
@@ -220,7 +225,7 @@ export default function UpcomingScreen() {
     const left = daysLeft(item.due_at);
     const overdue = !item.done && left < 0;
     const course = courses.find((c) => c.id === item.course_id);
-    const tone = chipTone(Math.max(0, liveCourses.findIndex((c) => c.id === item.course_id)));
+    const tone = chipTone(c, Math.max(0, liveCourses.findIndex((c) => c.id === item.course_id)));
     const percent = item.type === 'assignment' && item.est_hours
       ? Math.min(100, Math.round((item.hours_logged / item.est_hours) * 100))
       : null;
@@ -304,12 +309,12 @@ export default function UpcomingScreen() {
         </View>
         <View style={styles.chips}>
           {(['exam', 'assignment'] as const).map((t) => {
-            const tone = t === 'exam' ? CHIP_TONES[0] : CHIP_TONES[2];
+            const tone = t === 'exam' ? c.chips[0] : c.chips[2];
             const on = type === t;
             return (
               <Pressable key={t} accessibilityRole="radio" accessibilityState={{ checked: on }}
                 onPress={() => setType(t)} style={[styles.choice, { backgroundColor: on ? tone.fg : tone.bg }]}>
-                <Text style={{ color: on ? '#fff' : tone.fg, fontWeight: '700' }}>{t}</Text>
+                <Text style={{ color: on ? c.onAccent : tone.fg, fontWeight: '700' }}>{t}</Text>
               </Pressable>
             );
           })}
@@ -375,6 +380,8 @@ export default function UpcomingScreen() {
 }
 
 function ReadinessLine({ result }: { result: ReturnType<typeof readiness> }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   if (!result.enough) {
     return <Text style={styles.meta}>Readiness: not enough data. Needs {result.missing.join(' and ')}.</Text>;
   }
@@ -386,6 +393,8 @@ function ReadinessLine({ result }: { result: ReturnType<typeof readiness> }) {
 }
 
 function FilterChip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   return (
     <Pressable accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={onPress}
       style={[styles.choice, selected ? styles.filterOn : styles.filterOff]}>
@@ -394,46 +403,48 @@ function FilterChip({ label, selected, onPress }: { label: string; selected: boo
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(c: Colors) {
+  return StyleSheet.create({
   filters: { gap: 8, marginBottom: 12 },
-  filterOff: { backgroundColor: card },
-  filterOn: { backgroundColor: ink },
-  filterText: { color: ink, fontWeight: '700' },
-  filterTextOn: { color: '#fff' },
+  filterOff: { backgroundColor: c.card },
+  filterOn: { backgroundColor: c.ink },
+  filterText: { color: c.ink, fontWeight: '700' },
+  filterTextOn: { color: c.onAccent },
   container: { flex: 1, width: '100%', maxWidth: 900, alignSelf: 'center' },
-  heading: { color: ink, fontWeight: '800', fontSize: 16, marginTop: 6, marginBottom: 8 },
+  heading: { color: c.ink, fontWeight: '800', fontSize: 16, marginTop: 6, marginBottom: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 },
   due: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   overdue: {
-    color: '#fff', backgroundColor: '#b00020', borderRadius: 999, overflow: 'hidden',
+    color: c.onAccent, backgroundColor: c.danger, borderRadius: 999, overflow: 'hidden',
     paddingHorizontal: 8, paddingVertical: 2, fontSize: 11, fontWeight: '800',
   },
   full: { width: '100%' },
   // The limit keeps a last card that is alone in its row at half width.
   cell: { flexGrow: 1, flexBasis: '48%', maxWidth: '49.4%' },
-  label: { color: ink, fontWeight: '700', fontSize: 13 },
+  label: { color: c.ink, fontWeight: '700', fontSize: 13 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choice: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
-  input: { backgroundColor: '#f4f1ea', borderRadius: 16, padding: 14, fontSize: 16, color: ink },
+  input: { backgroundColor: c.cream, borderRadius: 16, padding: 14, fontSize: 16, color: c.ink },
   half: { flex: 1, minWidth: 120 },
-  button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
+  button: { backgroundColor: c.coral, borderRadius: 999, padding: 14, alignItems: 'center' },
   disabled: { opacity: 0.6 },
-  buttonText: { color: '#fff', fontWeight: '700' },
-  link: { color: coral, fontWeight: '700' },
-  error: { color: '#b00020' },
-  empty: { color: muted, textAlign: 'center', marginTop: 24 },
+  buttonText: { color: c.onAccent, fontWeight: '700' },
+  link: { color: c.coral, fontWeight: '700' },
+  error: { color: c.danger },
+  empty: { color: c.muted, textAlign: 'center', marginTop: 24 },
   noMatch: { alignItems: 'center', gap: 12 },
   row: {
     flexDirection: 'row', gap: 12, alignItems: 'flex-start',
-    backgroundColor: card, borderRadius: 18, padding: 12, marginBottom: 10, boxShadow: cardShadow,
+    backgroundColor: c.card, borderRadius: 18, padding: 12, marginBottom: 10, boxShadow: c.shadow,
   },
   badge: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   // Small text, but each action keeps the 44px touch target of `tap`.
   actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, alignItems: 'center', marginBottom: -8 },
-  action: { color: coral, fontWeight: '700', fontSize: 13 },
-  danger: { color: '#b00020', fontSize: 13 },
-  itemTitle: { fontWeight: '800', color: ink },
-  done: { textDecorationLine: 'line-through', color: muted },
-  meta: { color: muted },
-  percent: { color: green, fontWeight: '800' },
-});
+  action: { color: c.coral, fontWeight: '700', fontSize: 13 },
+  danger: { color: c.danger, fontSize: 13 },
+  itemTitle: { fontWeight: '800', color: c.ink },
+  done: { textDecorationLine: 'line-through', color: c.muted },
+  meta: { color: c.muted },
+  percent: { color: c.green, fontWeight: '800' },
+  });
+}

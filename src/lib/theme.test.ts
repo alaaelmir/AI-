@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { contrast, dark, light } from './theme.ts';
+
+function check(name: string, colors: typeof light) {
+  const surfaces = [colors.card, colors.cream, colors.warm, colors.wash];
+  for (const text of [colors.ink, colors.muted, colors.coral, colors.green, colors.teal, colors.danger, colors.accent]) {
+    for (const bg of surfaces) {
+      assert.ok(contrast(text, bg) >= 4.5, `${name}: ${text} on ${bg}`);
+    }
+  }
+  assert.ok(contrast(colors.onAccent, colors.coral) >= 4.5, `${name}: button text on coral`);
+  assert.ok(contrast(colors.onAccent, colors.accent) >= 4.5, `${name}: button text on accent`);
+  for (const chip of colors.chips) {
+    assert.ok(contrast(chip.fg, chip.bg) >= 4.5, `${name}: chip ${chip.fg} on ${chip.bg}`);
+    assert.ok(contrast(chip.fg, colors.card) >= 4.5, `${name}: chip ${chip.fg} on card`);
+    assert.ok(contrast(colors.onAccent, chip.fg) >= 4.5, `${name}: selected chip text`);
+  }
+}
+
+test('light and dark palettes meet WCAG AA contrast', () => {
+  check('light', light);
+  check('dark', dark);
+});
+
+test('screens do not hardcode colours', () => {
+  const dir = new URL('../screens/', import.meta.url);
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.tsx'))) {
+    const src = readFileSync(new URL(file, dir), 'utf8');
+    assert.equal(src.match(/['"]#[0-9a-fA-F]{3,8}['"]/g), null, `${file} has a hardcoded colour`);
+  }
+});

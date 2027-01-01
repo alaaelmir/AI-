@@ -4,7 +4,9 @@ import ExplainAnswer from '../components/ExplainAnswer';
 import Flashcards from '../components/Flashcards';
 import StudyBuddy from '../components/StudyBuddy';
 import Translated, { Language, LANGUAGE_OPTIONS } from '../components/Translated';
-import { card, cardShadow, coral, green, ink, muted, tap } from '../lib/design';
+import { tap } from '../lib/design';
+import { useTheme } from '../lib/ThemeProvider';
+import type { Colors } from '../lib/theme';
 import { downloadTextFile, summaryExport, type SummaryKind } from '../lib/export-summary';
 import { offlineCache } from '../lib/offline';
 import { scoreQuiz } from '../lib/quiz';
@@ -13,6 +15,8 @@ import { Doc } from '../lib/types';
 
 // Summary and quiz for one READY document (FR-3.9).
 export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () => void }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   const quiz = doc.quiz ?? [];
   const [answers, setAnswers] = useState<(number | null)[]>(() => quiz.map(() => null));
   const [submitted, setSubmitted] = useState(false);
@@ -178,25 +182,27 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(c: Colors) {
+  return StyleSheet.create({
   pad: { gap: 10, paddingBottom: 24 },
-  title: { fontSize: 24, fontWeight: '800', color: ink },
-  heading: { fontWeight: '800', fontSize: 18, color: ink, marginTop: 12 },
-  meta: { color: muted },
-  link: { color: coral, fontWeight: '700' },
-  question: { gap: 8, marginTop: 8, backgroundColor: card, borderRadius: 18, padding: 14, boxShadow: cardShadow },
-  q: { fontWeight: '800', color: ink },
-  option: { backgroundColor: '#f4f1ea', borderRadius: 14, padding: 12, minHeight: 44, justifyContent: 'center' },
-  optionOn: { backgroundColor: '#efe4ff' },
-  correct: { backgroundColor: '#e5f6d8' },
-  wrong: { backgroundColor: '#ffe8df' },
-  score: { fontSize: 18, fontWeight: '800', marginTop: 12, color: green },
-  mark: { color: ink, fontWeight: '700', fontSize: 12, marginTop: 4 },
+  title: { fontSize: 24, fontWeight: '800', color: c.ink },
+  heading: { fontWeight: '800', fontSize: 18, color: c.ink, marginTop: 12 },
+  meta: { color: c.muted },
+  link: { color: c.coral, fontWeight: '700' },
+  question: { gap: 8, marginTop: 8, backgroundColor: c.card, borderRadius: 18, padding: 14, boxShadow: c.shadow },
+  q: { fontWeight: '800', color: c.ink },
+  option: { backgroundColor: c.cream, borderRadius: 14, padding: 12, minHeight: 44, justifyContent: 'center' },
+  optionOn: { backgroundColor: c.chips[1].bg },
+  correct: { backgroundColor: c.chips[2].bg },
+  wrong: { backgroundColor: c.chips[0].bg },
+  score: { fontSize: 18, fontWeight: '800', marginTop: 12, color: c.green },
+  mark: { color: c.ink, fontWeight: '700', fontSize: 12, marginTop: 4 },
   exports: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
-  choice: { backgroundColor: '#f4f1ea', borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10 },
-  choiceText: { color: ink, fontWeight: '700' },
-  button: { backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center', marginTop: 8 },
+  choice: { backgroundColor: c.cream, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10 },
+  choiceText: { color: c.ink, fontWeight: '700' },
+  button: { backgroundColor: c.coral, borderRadius: 999, padding: 14, alignItems: 'center', marginTop: 8 },
   disabled: { opacity: 0.5 },
-  buttonText: { color: '#fff', fontWeight: '700' },
-  error: { color: '#b00020' },
-});
+  buttonText: { color: c.onAccent, fontWeight: '700' },
+  error: { color: c.danger },
+  });
+}

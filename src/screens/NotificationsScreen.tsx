@@ -1,18 +1,22 @@
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { card, cardShadow, coral, ink, muted, tap, toneGreen, toneOrange, tonePurple } from '../lib/design';
+import { tap } from '../lib/design';
+import { useTheme } from '../lib/ThemeProvider';
+import type { Colors } from '../lib/theme';
 import { Loading, useFirstLoad } from '../components/Busy';
 import { supabase } from '../lib/supabase';
 import { AppNotification } from '../lib/types';
 
-const TONE: Record<AppNotification['type'], { bg: string; fg: string; mark: string }> = {
-  DEADLINE: { ...toneOrange, mark: '!' },
-  TASK_ASSIGNED: { ...tonePurple, mark: 'T' },
-  DOCUMENT_READY: { ...toneGreen, mark: 'L' },
-  EXAM_SOON: { ...toneOrange, mark: 'E' },
-  MISSED_SESSION: { ...tonePurple, mark: 'S' },
-  BEHIND: { ...toneOrange, mark: '!' },
-};
+function toneOf(c: Colors): Record<AppNotification['type'], { bg: string; fg: string; mark: string }> {
+  return {
+    DEADLINE: { ...c.chips[0], mark: '!' },
+    TASK_ASSIGNED: { ...c.chips[1], mark: 'T' },
+    DOCUMENT_READY: { ...c.chips[2], mark: 'L' },
+    EXAM_SOON: { ...c.chips[0], mark: 'E' },
+    MISSED_SESSION: { ...c.chips[1], mark: 'S' },
+    BEHIND: { ...c.chips[0], mark: '!' },
+  };
+}
 
 // Where each alert type leads (issue #62): the tab that lists the related item.
 type Dest = 'upcoming' | 'plan' | 'groups' | 'documents';
@@ -26,6 +30,9 @@ const DEST: Record<AppNotification['type'], Dest> = {
 };
 
 export default function NotificationsScreen({ onChanged, onOpen }: { onChanged: () => void; onOpen: (tab: Dest) => void }) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
+  const TONE = toneOf(c);
   const [items, setItems] = useState<AppNotification[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -77,7 +84,7 @@ export default function NotificationsScreen({ onChanged, onOpen }: { onChanged: 
             <Pressable accessibilityRole="button" accessibilityLabel={`${item.state === 'UNREAD' ? 'Unread. ' : ''}${item.message}`}
               style={[styles.row, item.state === 'UNREAD' && { backgroundColor: tone.bg }]}
               onPress={() => { markRead(item); onOpen(DEST[item.type]); }}>
-              <View style={[styles.badge, { backgroundColor: item.state === 'UNREAD' ? card : tone.bg }]}>
+              <View style={[styles.badge, { backgroundColor: item.state === 'UNREAD' ? c.card : tone.bg }]}>
                 <Text style={[styles.badgeText, { color: tone.fg }]}>{tone.mark}</Text>
               </View>
               <View style={{ flex: 1 }}>
@@ -93,20 +100,22 @@ export default function NotificationsScreen({ onChanged, onOpen }: { onChanged: 
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(c: Colors) {
+  return StyleSheet.create({
   container: { flex: 1 },
   header: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
-  meta: { color: muted },
-  link: { color: coral, fontWeight: '700' },
-  error: { color: '#b00020' },
-  empty: { color: muted, textAlign: 'center', marginTop: 24, backgroundColor: card, borderRadius: 18, padding: 24 },
+  meta: { color: c.muted },
+  link: { color: c.coral, fontWeight: '700' },
+  error: { color: c.danger },
+  empty: { color: c.muted, textAlign: 'center', marginTop: 24, backgroundColor: c.card, borderRadius: 18, padding: 24 },
   row: {
     flexDirection: 'row', gap: 12, alignItems: 'center',
-    backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow,
+    backgroundColor: c.card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: c.shadow,
   },
   badge: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontWeight: '800' },
-  message: { color: ink, fontWeight: '600' },
+  message: { color: c.ink, fontWeight: '600' },
   bold: { fontWeight: '800' },
   newTag: { fontSize: 11, fontWeight: '800', letterSpacing: 1 },
-});
+  });
+}

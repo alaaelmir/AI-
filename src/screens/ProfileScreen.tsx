@@ -2,12 +2,16 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSubmit } from '../components/Busy';
 import { Field } from '../components/Form';
-import { card, cardShadow, coral, ink, initials, muted, tap } from '../lib/design';
+import { initials, tap } from '../lib/design';
+import { useTheme } from '../lib/ThemeProvider';
+import type { Colors } from '../lib/theme';
 import { DEFAULT_WEEKLY_GOAL, MAX_WEEKLY_GOAL, MIN_WEEKLY_GOAL } from '../lib/rewards';
 import { supabase } from '../lib/supabase';
 
 // FR-6.5: name only. Email change is out of v1.
 export default function ProfileScreen({ email }: { email: string }) {
+  const { colors: c, mode, setMode } = useTheme();
+  const styles = makeStyles(c);
   const [name, setName] = useState('');
   const [message, setMessage] = useState<string | null>(null);
 
@@ -34,6 +38,10 @@ export default function ProfileScreen({ email }: { email: string }) {
           <Text style={styles.buttonText}>{saving ? 'Saving…' : 'Save'}</Text>
         </Pressable>
         {message && <Text style={styles.meta}>{message}</Text>}
+        <View style={styles.row}>
+          <Text style={styles.meta}>Dark mode</Text>
+          <Switch accessibilityLabel="Dark mode" value={mode === 'dark'} onValueChange={(on) => setMode(on ? 'dark' : 'light')} />
+        </View>
         <Pressable accessibilityRole="button" style={tap} onPress={() => supabase.auth.signOut()}>
           <Text style={styles.link}>Log out</Text>
         </Pressable>
@@ -56,6 +64,8 @@ const ALERTS = [
 type AlertKey = (typeof ALERTS)[number][0];
 
 function NotificationSettings() {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   const [settings, setSettings] = useState<Partial<Record<AlertKey, boolean>> | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [saving, submit] = useSubmit();
@@ -93,6 +103,8 @@ function NotificationSettings() {
 
 // #116: rewards can be switched off. While off, nothing is shown and no points are recorded.
 function RewardSettings() {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
   const [settings, setSettings] = useState<{ enabled: boolean; goal: string } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [saving, submit] = useSubmit();
@@ -147,19 +159,21 @@ function RewardSettings() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(c: Colors) {
+  return StyleSheet.create({
   container: { flex: 1 },
   page: { gap: 16, paddingBottom: 24 },
   wide: { alignSelf: 'stretch' },
   row: { alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, minHeight: 44 },
-  label: { color: ink, fontWeight: '700', flexShrink: 1 },
-  card: { backgroundColor: card, borderRadius: 24, padding: 24, gap: 12, alignItems: 'center', boxShadow: cardShadow },
-  photo: { width: 84, height: 84, borderRadius: 42, backgroundColor: '#f3d7c4', alignItems: 'center', justifyContent: 'center' },
-  photoText: { fontSize: 28, fontWeight: '800', color: ink },
-  title: { fontSize: 22, fontWeight: '800', color: ink },
-  meta: { color: muted },
-  input: { alignSelf: 'stretch', backgroundColor: '#f4f1ea', borderRadius: 16, padding: 14, fontSize: 16, color: ink },
-  button: { alignSelf: 'stretch', backgroundColor: coral, borderRadius: 999, padding: 14, alignItems: 'center' },
-  buttonText: { color: '#fff', fontWeight: '700' },
-  link: { color: coral, fontWeight: '700', marginTop: 8 },
-});
+  label: { color: c.ink, fontWeight: '700', flexShrink: 1 },
+  card: { backgroundColor: c.card, borderRadius: 24, padding: 24, gap: 12, alignItems: 'center', boxShadow: c.shadow },
+  photo: { width: 84, height: 84, borderRadius: 42, backgroundColor: c.photo, alignItems: 'center', justifyContent: 'center' },
+  photoText: { fontSize: 28, fontWeight: '800', color: c.ink },
+  title: { fontSize: 22, fontWeight: '800', color: c.ink },
+  meta: { color: c.muted },
+  input: { alignSelf: 'stretch', backgroundColor: c.cream, borderRadius: 16, padding: 14, fontSize: 16, color: c.ink },
+  button: { alignSelf: 'stretch', backgroundColor: c.coral, borderRadius: 999, padding: 14, alignItems: 'center' },
+  buttonText: { color: c.onAccent, fontWeight: '700' },
+  link: { color: c.coral, fontWeight: '700', marginTop: 8 },
+  });
+}
