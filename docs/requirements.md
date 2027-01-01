@@ -124,7 +124,7 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | FR-3.15 | A student studies due cards and marks each known or not. A missed card is due again at once; each correct answer in a row waits 1, 3, 7, 14, then 30 days. |
 | FR-3.16 | After submitting a quiz, a student can ask why the correct answer of a wrongly answered question is correct. The explanation is cached per question; making a new one counts against the FR-3.12 limit. |
 | FR-3.17 | A student can ask questions about a `READY` lecture. Only matching pages are sent to the model, an answer cites those pages or says the lecture does not cover the question, and each student has **10** questions per rolling 24 hours. The conversation is not stored. |
-| FR-3.18 | A student can read a lecture's summary and quiz explanations in French or Arabic (right to left), or the original. The choice is saved, translations are cached, and a new one counts against the FR-3.12 limit. |
+| FR-3.18 | The summary and quiz are written with background from the same course: its name, its syllabus, and the titles and summaries of earlier `READY` lectures, newest first. The background is size-capped inside the text limit (NFR-12), and the summary and quiz stay about the new lecture. (Could) |
 
 ### FR-9 Offline reading (Could), added after the MVP
 
@@ -220,7 +220,7 @@ design; the flows as built are in ADR 0007 and ADR 0008.
 | NFR-4 | Security | All traffic over HTTPS in deployed environments; passwords hashed by Supabase Auth; sessions use short-lived tokens (FR-6.3). |
 | NFR-5 | Security | All inputs validated; per-user authorization on every table (row-level security) and every Edge Function. |
 | NFR-6 | Security | Secrets live in environment variables or Edge Function secrets, never in the repo. The app holds only the Supabase URL and anon key. |
-| NFR-7 | Privacy | Lecture content and student-typed exam data are sent only to the configured LLM provider, are not logged in full, and lecture content is deleted when the student deletes the document. Review the chosen provider's retention terms before first production use. |
+| NFR-7 | Privacy | Lecture content and student-typed exam and course data are sent only to the configured LLM provider, are not logged in full, and lecture content is deleted when the student deletes the document. Review the chosen provider's retention terms before first production use. |
 | NFR-8 | Reliability | Failed jobs never leave a document stuck in `PROCESSING`; each run ends `READY` or `FAILED`. A run killed by the platform time limit is shown as failed after 5 minutes and can be retried. |
 | NFR-9 | Portability | LLM provider swappable by changing `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. |
 | NFR-10 | Usability | Core flows (add item, generate plan, upload PDF) usable on desktop and phone browsers; WCAG 2.1 AA as a target (Could). |
@@ -365,7 +365,7 @@ noted; **Not built** = no code.
 | FR-3.14 to FR-3.15 | Done | `generate-flashcards`, flashcards on the lecture screen, `lib/flashcards.ts` (ADR 0010). |
 | FR-3.16 | Done | `explain-answer`, button under a wrong quiz answer (ADR 0011). |
 | FR-3.17 | Done | `ask-lecture`, Study Buddy on the lecture screen (ADR 0012). |
-| FR-3.18 | Done | `translate-text`, language picker on the lecture screen (ADR 0016). |
+| FR-3.18 | Done | `_shared/course-context.ts`, used by `process-document`. Lectures processed before keep their summary and quiz. |
 | FR-4.1 to FR-4.7 | Done | Groups and Project screens (owner can delete tasks and the project); membership RLS with 28 SQL assertions; assignment notifies the assignee. |
 | FR-5.1 to FR-5.5 | Done | Dashboard: "Study today" list (`lib/today.ts`), next 7 days, overdue, today's sessions, week hours, progress, assigned group tasks. |
 | FR-5.6 | Done | `ask-copilot`, card on the dashboard (ADR 0018). |

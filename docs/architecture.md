@@ -57,7 +57,7 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | Postgres + RLS | Persistence and authorization: one owner per row, membership checks for group projects. Security-definer functions for membership, `add_project_member`, notifications. |
 | `generate-plan` | Checks the caller, reads their upcoming exams and sessions, asks the planner for sessions (the LLM, or rules if `PLAN_STRATEGY=rules`, ADR 0015), validates with `_shared/validate.ts`, then swaps the plan in one transaction (`replace_study_sessions`). Also handles rebalance. |
 | `reschedule-session` | Validates a session move (future, before the exam, daily window, no overlap, day and week caps) and writes it with the service role, because clients cannot update `starts_at`. |
-| `process-document` | Checks ownership, rate limit and claim, answers `202`, then in the background: download, `%PDF-` / size / page checks, text extraction, LLM summary + quiz with up to 3 attempts, validation with `_shared/validate-doc.ts`, ends `READY` or `FAILED`. |
+| `process-document` | Checks ownership, rate limit and claim, answers `202`, then in the background: download, `%PDF-` / size / page checks, text extraction, LLM summary + quiz (with capped course background) with up to 3 attempts, validation with `_shared/validate-doc.ts`, ends `READY` or `FAILED`. |
 | `generate-flashcards` | Checks ownership and the daily lecture limit, makes cards from the stored page text, validates them with `_shared/validate-cards.ts`, saves them (ADR 0010). |
 | `explain-answer` | Checks ownership, returns the cached explanation of a quiz question or makes one within the daily lecture limit, validates it with `_shared/validate-explanation.ts` (ADR 0011). |
 | `ask-lecture` | Checks ownership, picks the pages matching the question (`_shared/pick-pages.ts`), applies the daily question limit, validates the cited pages with `_shared/validate-chat.ts`. Stores no text (ADR 0012). |
@@ -190,7 +190,7 @@ through `reschedule-session`.
    `%PDF-`, 10 MB and 40 pages, extract text. Under 200 characters: `FAILED`
    ("scanned PDFs are not supported").
 4. Ask the LLM for a summary and 5 questions, up to 3 attempts with 1 s and 3 s
-   back-off. The text is capped at 18,000 characters, taken from the start of every page of a long lecture, and wrapped as untrusted.
+   back-off. The text is capped at 18,000 characters, taken from the start of every page of a long lecture, and wrapped as untrusted. The limit includes the course background (`_shared/course-context.ts`): course name, syllabus (1,500) and earlier `READY` lecture titles and summaries of that course (1,500).
 5. `validate-doc.ts` accepts the result or the document ends `FAILED`. On
    success the text of each page is saved (ADR 0009), the row becomes `READY` and a trigger writes a `DOCUMENT_READY`
    notification.
