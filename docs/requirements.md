@@ -338,7 +338,7 @@ noted; **Not built** = no code.
 | FR-3.14 to FR-3.15 | Done | `generate-flashcards`, flashcards on the lecture screen, `lib/flashcards.ts` (ADR 0010). |
 | FR-3.16 | Done | `explain-answer`, button under a wrong quiz answer (ADR 0011). |
 | FR-3.17 | Done | `ask-lecture`, Study Buddy on the lecture screen (ADR 0012). |
-| FR-3.18 | Done | `translate-text`, language picker on the lecture screen (ADR 0013). |
+| FR-3.18 | Done | `translate-text`, language picker on the lecture screen (ADR 0016). |
 | FR-4.1 to FR-4.7 | Done | Groups and Project screens (owner can delete tasks and the project); membership RLS with 28 SQL assertions; assignment notifies the assignee. |
 | FR-5.1 to FR-5.5 | Done | Dashboard: "Study today" list (`lib/today.ts`), next 7 days, overdue, today's sessions, week hours, progress, assigned group tasks. |
 | FR-8.1 to FR-8.3 | Done | "Your progress" card on the Dashboard, settings in Profile, `lib/rewards.ts`; migration 0019, `study_rewards.sql`. |

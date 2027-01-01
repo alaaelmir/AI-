@@ -1,6 +1,6 @@
 // POST { document_id, language, question_index? }
 // Translates the summary of a lecture of the caller, or the explanation of one quiz question
-// (ADR 0013). The source text is read from the database, never taken from the request.
+// (ADR 0016). The source text is read from the database, never taken from the request.
 // Answers { translation }; saved translations are served without calling the LLM.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { MAX_JOBS_PER_DAY, stripLectureTags } from '../_shared/validate-doc.ts';

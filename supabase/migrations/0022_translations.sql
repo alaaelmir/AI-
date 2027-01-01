@@ -1,4 +1,4 @@
--- #112: saved translations of a lecture's summary and quiz explanations (ADR 0013).
+-- #112: saved translations of a lecture's summary and quiz explanations (ADR 0016).
 -- Written only by the translate-text Edge Function (service role); the owner can read.
 
 create table public.translations (

@@ -1,4 +1,4 @@
-// Pure validation for translations (ADR 0013). No Deno/Node APIs (see validate-doc.ts).
+// Pure validation for translations (ADR 0016). No Deno/Node APIs (see validate-doc.ts).
 
 export const LANGUAGES = { fr: 'French', ar: 'Arabic' } as const;
 export type Language = keyof typeof LANGUAGES;

@@ -1,4 +1,4 @@
-# 13. Translations: stored text only, cached, French and Arabic
+# 16. Translations: stored text only, cached, French and Arabic
 
 - **Status:** Proposed
 - **Date:** 2027-01-01
