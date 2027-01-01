@@ -8,13 +8,15 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ## [Unreleased]
 
 ### Changed
+- Upcoming is at most 900px wide and centred, shows two columns on wide screens and one on narrow ones, with more compact cards (#86).
 - The database now calculates the quiz score from the saved answers and the document's quiz; the app can no longer send its own. Earlier attempts are unchanged. Migration 0013 with SQL tests (#105).
 - Scope: AI lecture chat, push notifications and read-only offline study material are now planned after the MVP (#108, #118, #121). None is built.
 
 ### Added
-- Plan shows an "Up next" card for the next unfinished session, with Mark done. Today's day header is highlighted and the list scrolls to it when the screen opens (#98).
 - Plan shows how many sessions are done, with a progress bar (#101).
-- Overdue Plan sessions show a banner with Reschedule overdue sessions, and each overdue card has an Overdue badge (#100).
+- Overdue Plan sessions show a banner with Reschedule overdue sessions (#100).
+- Plan: filters for status (To do by default), course and exam, status badges with days remaining, the exam and course on every session card, and finished days collapsed (#94, #95, #96, #97, #99).
+- Plan shows an "Up next" card for the next unfinished session, with Mark done. Today's day header is highlighted and the list scrolls to it when the screen opens (#98).
 - Upcoming says "No items match these filters", with a button to clear them, when the filters hide everything (#85).
 - Lecture recordings: record in the web app or upload audio (30 minutes, 25 MB, 2 a day) after confirming consent, and get a summary and quiz. The audio is deleted after transcription. New `process-recording` function and migration 0028 with SQL tests (#113, ADR 0013).
 - Import exams and assignments from a course syllabus: review, edit and confirm before they are saved. New `extract-deadlines` function (#92, ADR 0020).

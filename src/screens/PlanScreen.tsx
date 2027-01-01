@@ -6,11 +6,24 @@ import { BusyTimes } from '../components/BusyTimes';
 import { Field, FoldingForm } from '../components/Form';
 import FocusTimer from '../components/FocusTimer';
 import { isOverdueSession, nextUnfinishedSession, planDayTitle, planProgress, replaceConfirmText, sessionsToReplace, todaySectionIndex } from '../lib/plan';
+import { DEFAULT_FILTER, PlanFilter, planDays, relativeDay, sessionStatus } from '../lib/plan-view';
 import { validateReschedule } from '../lib/reschedule';
-import { card, cardShadow, chipTone, coral, green, ink, muted, tap, toneGreen } from '../lib/design';
+import { card, cardShadow, chipTone, coral, courseMark, green, ink, line, muted, tap, toneGreen } from '../lib/design';
 import { supabase } from '../lib/supabase';
 import { BusyTime, clashingBlock } from '../lib/timetable';
 import { ITEM_COLUMNS, Item, StudySession as Session } from '../lib/types';
+
+// The badge says its state in words and a symbol, not by colour alone.
+const STATUS = {
+  done: { label: '✓ Done', bg: toneGreen.bg, fg: green },
+  overdue: { label: '! Overdue', bg: '#ffe8df', fg: '#b00020' },
+  today: { label: '● Today', bg: '#efe4ff', fg: '#6a3df0' },
+  upcoming: { label: '○ Upcoming', bg: '#f4f1ea', fg: ink },
+};
+const STATUS_FILTERS = [['todo', 'To do'], ['all', 'All'], ['done', 'Done'], ['overdue', 'Overdue']] as const;
+
+type ExamName = { id: string; title: string; course_id: string };
+type CourseName = { id: string; code: string; name: string; archived: boolean };
 
 const MESSAGES: Record<string, string> = {
   NoUpcomingExams: 'No upcoming exams selected. Add an exam first.',
@@ -36,6 +49,10 @@ export default function PlanScreen() {
   const [error, setError] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [replaceCount, setReplaceCount] = useState(0);
+  // Names for every session's exam, past and finished ones too (#94).
+  const [names, setNames] = useState<{ exams: ExamName[]; courses: CourseName[] }>({ exams: [], courses: [] });
+  const [filter, setFilter] = useState(DEFAULT_FILTER);
+  const [openedDays, setOpenedDays] = useState<ReadonlySet<string>>(new Set<string>());
 
   const load = useCallback(async () => {
     const [e, s, b] = await Promise.all([
@@ -50,6 +67,15 @@ export default function PlanScreen() {
     if (e.error || s.error) { setError('Could not load your plan. Check your connection and try again.'); return; }
     setExams((e.data ?? []) as Item[]);
     setSessions(s.data ?? []);
+    // Read only: the exams and courses of the sessions, to name them on the cards.
+    const ids = [...new Set((s.data ?? []).map((row) => row.exam_id))];
+    if (ids.length === 0) return;
+    const [x, c] = await Promise.all([
+      supabase.from('items').select('id, title, course_id').in('id', ids).order('due_at'),
+      supabase.from('courses').select('id, code, name, archived').order('code'),
+    ]);
+    if (x.error || c.error) { setError('Could not load exam and course names.'); return; }
+    setNames({ exams: x.data as ExamName[], courses: c.data as CourseName[] });
   }, []);
 
   const loaded = useFirstLoad(load);
@@ -168,33 +194,74 @@ export default function PlanScreen() {
     load();
   }
 
-  // One section per local calendar day (FR-2.5), sessions already sorted by start.
-  const days = sessions.reduce<{ title: string; data: Session[] }[]>((acc, s) => {
-    const title = planDayTitle(s.starts_at);
-    const last = acc[acc.length - 1];
-    if (last?.title === title) last.data.push(s);
-    else acc.push({ title, data: [s] });
-    return acc;
-  }, []);
-
   const missed = sessions.filter((s) => isOverdueSession(s)).length;
   const progress = planProgress(sessions);
   const upNext = nextUnfinishedSession(sessions);
-  const todayTitle = planDayTitle(new Date().toISOString());
+  const now = new Date();
+  const courseOf = new Map(names.exams.map((x) => [x.id, x.course_id]));
+  // One section per local calendar day (FR-2.5), filtered, finished days collapsed.
+  const days = planDays(sessions, filter, courseOf, now, openedDays);
+  const todayTitle = planDayTitle(now.toISOString());
 
   useEffect(() => {
     if (!loaded || scrolledToToday.current || days.length === 0) return;
     const index = todaySectionIndex(days.map((d) => d.title), todayTitle);
     if (index < 0) return;
-    scrolledToToday.current = true;
     // Wait a tick so the section headers exist before the list jumps to today.
     const timer = setTimeout(() => {
+      // Marked here: a re-render before this cancels the timer, and the next one must retry.
+      scrolledToToday.current = true;
       listRef.current?.scrollToLocation({ sectionIndex: index, itemIndex: 0, animated: true });
     }, 250);
     return () => clearTimeout(timer);
   }, [loaded, days, todayTitle]);
 
-  const titleOf = (id: string) => exams.find((e) => e.id === id)?.title ?? 'Exam';
+  const titleOf = (id: string) => (names.exams.find((x) => x.id === id) ?? exams.find((e) => e.id === id))?.title ?? 'Exam';
+  const liveCourses = names.courses.filter((c) => !c.archived);
+  const courseFor = (examId: string) => names.courses.find((c) => c.id === courseOf.get(examId));
+  // The same colour the course has on the other screens.
+  const toneFor = (courseId?: string) => chipTone(Math.max(0, liveCourses.findIndex((c) => c.id === courseId)));
+
+  const toggleDay = (key: string) => setOpenedDays((cur) => {
+    const next = new Set(cur);
+    if (!next.delete(key)) next.add(key);
+    return next;
+  });
+
+  const filtering = filter.status !== 'todo' || filter.courseId !== 'all' || filter.examId !== 'all';
+  const clearFilters = (
+    <Pressable accessibilityRole="button" style={tap} onPress={() => setFilter(DEFAULT_FILTER)}>
+      <Text style={styles.link}>Clear filters</Text>
+    </Pressable>
+  );
+  const examChoices = names.exams.filter((x) => filter.courseId === 'all' || x.course_id === filter.courseId);
+  const filterBar = (
+    <View style={styles.filters}>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Filter by status" style={styles.chips}>
+        {STATUS_FILTERS.map(([value, label]) => (
+          <FilterChip key={value} label={label} selected={filter.status === value}
+            onPress={() => setFilter({ ...filter, status: value as PlanFilter['status'] })} />
+        ))}
+      </View>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Filter by course" style={styles.chips}>
+        <FilterChip label="All courses" selected={filter.courseId === 'all'}
+          onPress={() => setFilter({ ...filter, courseId: 'all', examId: 'all' })} />
+        {names.courses.filter((c) => names.exams.some((x) => x.course_id === c.id)).map((c) => (
+          <FilterChip key={c.id} label={c.code} selected={filter.courseId === c.id}
+            onPress={() => setFilter({ ...filter, courseId: c.id, examId: 'all' })} />
+        ))}
+      </View>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Filter by exam" style={styles.chips}>
+        <FilterChip label="All exams" selected={filter.examId === 'all'}
+          onPress={() => setFilter({ ...filter, examId: 'all' })} />
+        {examChoices.map((x) => (
+          <FilterChip key={x.id} label={x.title} selected={filter.examId === x.id}
+            onPress={() => setFilter({ ...filter, examId: x.id })} />
+        ))}
+      </View>
+      {filtering && clearFilters}
+    </View>
+  );
 
   const settings = (
     <>
@@ -268,6 +335,7 @@ export default function PlanScreen() {
         </View>
       )}
       {error && <Text style={styles.error}>{error}</Text>}
+      {sessions.length > 0 && filterBar}
     </>
   );
 
@@ -311,14 +379,31 @@ export default function PlanScreen() {
           if (formOpen && !busy && replaceCount === 0 && e.nativeEvent.contentOffset.y > 24) setFormOpen(false);
         }}
         keyExtractor={(s) => s.id}
-        ListEmptyComponent={loaded ? <Text style={styles.empty}>No study sessions yet.</Text> : <Loading />}
-        renderSectionHeader={({ section }) => (
-          <Text style={[styles.day, section.title === todayTitle && styles.dayToday]}>
-            {section.title === todayTitle ? `${section.title} · Today` : section.title}
-          </Text>
-        )}
+        ListEmptyComponent={!loaded ? <Loading /> : sessions.length === 0
+          ? <Text style={styles.empty}>No study sessions yet.</Text>
+          : (
+            <View style={styles.emptyBox}>
+              <Text style={styles.empty}>No sessions match these filters.</Text>
+              {filtering && clearFilters}
+            </View>
+          )}
+        renderSectionHeader={({ section }) => {
+          const title = section.isToday ? `${section.title} · Today` : section.title;
+          if (!section.finished) return <Text style={[styles.day, section.isToday && styles.dayToday]}>{title}</Text>;
+          const open = openedDays.has(section.key);
+          return (
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open}
+              style={tap} onPress={() => toggleDay(section.key)}>
+              <Text style={[styles.day, section.isToday && styles.dayToday]}>
+                {open ? '▾' : '▸'} {title} · {section.total} done
+              </Text>
+            </Pressable>
+          );
+        }}
         renderItem={({ item }) => {
-          const tone = chipTone(exams.findIndex((e) => e.id === item.exam_id));
+          const course = courseFor(item.exam_id);
+          const tone = toneFor(course?.id);
+          const status = STATUS[sessionStatus(item, now)];
           const clash = !item.done && Date.parse(item.starts_at) > Date.now()
             ? clashingBlock(item.starts_at, item.duration_minutes, busyTimes ?? [])
             : undefined;
@@ -331,7 +416,15 @@ export default function PlanScreen() {
             </Pressable>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[styles.itemTitle, item.done && styles.done]}>{item.topic}</Text>
-              {isOverdueSession(item) && <Text style={styles.overdueBadge}>Overdue</Text>}
+              <View style={styles.tags}>
+                <Text style={[styles.tag, { backgroundColor: status.bg, color: status.fg }]}>{status.label}</Text>
+                <Text style={styles.meta}>{relativeDay(item.starts_at, now)}</Text>
+                {course && (
+                  <Text style={[styles.tag, { backgroundColor: tone.bg, color: tone.fg }]}>
+                    {courseMark(course.name, course.code)} · {course.name}
+                  </Text>
+                )}
+              </View>
               <Text style={styles.meta}>
                 {titleOf(item.exam_id)} · {new Date(item.starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {item.duration_minutes} min
               </Text>
@@ -362,7 +455,20 @@ export default function PlanScreen() {
   );
 }
 
+function FilterChip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="radio" accessibilityState={{ checked: selected }} aria-checked={selected} onPress={onPress}
+      style={[styles.chip, { backgroundColor: selected ? ink : card }]}>
+      <Text style={{ color: selected ? '#fff' : ink, fontWeight: '700' }}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  filters: { gap: 8, marginBottom: 10, borderTopWidth: 1, borderTopColor: line, paddingTop: 10 },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
+  tag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, fontSize: 12, fontWeight: '700', overflow: 'hidden' },
+  emptyBox: { alignItems: 'center' },
   container: { flex: 1 },
   notice: { marginBottom: 10 },
   progressCard: { gap: 8, backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow },
