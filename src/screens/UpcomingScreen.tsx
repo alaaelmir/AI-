@@ -7,6 +7,7 @@ import { daysLeft, formatDue, parseDueDate } from '../lib/dates';
 import { downloadTextFile } from '../lib/export-summary';
 import { buildCalendar, calendarEvents } from '../lib/ics';
 import { filterUpcoming, openUpcoming, UpcomingFilter } from '../lib/upcoming';
+import { readiness, ReadinessAttempt, ReadinessLecture, ReadinessSession } from '../lib/readiness';
 import { card, cardShadow, CHIP_TONES, chipTone, coral, courseMark, green, ink, muted, tap } from '../lib/design';
 import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course, ITEM_COLUMNS, Item } from '../lib/types';
@@ -348,6 +349,17 @@ export default function UpcomingScreen() {
         }}
       />
     </View>
+  );
+}
+
+function ReadinessLine({ result }: { result: ReturnType<typeof readiness> }) {
+  if (!result.enough) {
+    return <Text style={styles.meta}>Readiness: not enough data. Needs {result.missing.join(' and ')}.</Text>;
+  }
+  return (
+    <Text style={styles.percent}>
+      Readiness {result.score}% (study {result.study}%, quizzes {result.quizzes}%)
+    </Text>
   );
 }
 
