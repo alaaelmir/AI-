@@ -17,12 +17,12 @@ import { Attempt } from '../lib/weak-topics';
 
 type OpenTab = 'upcoming' | 'plan' | 'profile' | 'groups';
 
-function kindOf(c: Colors): Record<CalendarEntry['kind'], { color: string; label: string; dest: OpenTab }> {
+function kindOf(c: Colors): Record<CalendarEntry['kind'], { color: string; tint: string; label: string; dest: OpenTab }> {
   return {
-    exam: { color: c.coral, label: 'Exam', dest: 'upcoming' },
-    assignment: { color: c.green, label: 'Assignment', dest: 'upcoming' },
-    session: { color: c.accent, label: 'Study', dest: 'plan' },
-    task: { color: c.teal, label: 'Group task', dest: 'groups' },
+    exam: { color: c.chips[0].fg, tint: c.tint.pink, label: 'Exam', dest: 'upcoming' },
+    assignment: { color: c.green, tint: c.tint.yellow, label: 'Assignment', dest: 'upcoming' },
+    session: { color: c.accent, tint: c.tint.blue, label: 'Study', dest: 'plan' },
+    task: { color: c.teal, tint: c.tint.olive, label: 'Group task', dest: 'groups' },
   };
 }
 const LOAD_FAILED = 'Could not load your week. Check your connection and try again.';
@@ -144,41 +144,43 @@ export default function DashboardScreen({ name, email, onOpen }: {
 
   return (
     <ScrollView style={styles.body} contentContainerStyle={[styles.page, phone && styles.pagePhone]}>
-      <View>
-        <Text accessibilityRole="header" style={styles.greeting}>{greetingFor(today)}, {firstName(name, email)}</Text>
-        <Text style={styles.meta}>{today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
-      </View>
-
-      <View style={styles.panel}>
-        <Text accessibilityRole="header" style={styles.section}>Study today</Text>
-        {focus.length === 0 && <Text style={styles.meta}>Nothing to do today. No sessions, overdue work or deadlines in the next two weeks.</Text>}
-        {focus.map((e) => (
-          <Pressable key={e.id} accessibilityRole="button" onPress={() => onOpen(KIND[e.kind].dest)} style={[styles.entry, tap]}>
-            <View style={[styles.bar, { backgroundColor: KIND[e.kind].color }]} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.focusTitle} numberOfLines={1}>{e.title}</Text>
-              <Text style={styles.small}>{e.reason}{contextOf(e) ? ` · ${contextOf(e)}` : ''}</Text>
-            </View>
-          </Pressable>
-        ))}
-      </View>
-
-      <Copilot />
-
-      <View style={styles.statRow}>
-        <StatCard tone={c.chips[2]} icon="due" value={String(dash.dueSoon.length)} label="Due this week" onPress={() => onOpen('upcoming')} />
-        <StatCard tone={c.chips[0]} icon="late" value={String(dash.overdue.length)} label="Overdue" onPress={() => onOpen('upcoming')} />
-        <StatCard tone={c.chips[1]} icon="clock" value={`${studyHours}h`} label="Study planned this week" onPress={() => onOpen('plan')} />
-        <StatCard tone={c.chips[4]} icon="bars" value={`${progressPct}%`} label="Overall progress" onPress={() => onOpen('upcoming')} />
-      </View>
-
-      {rewards && <RewardsCard events={rewards.events} goal={rewards.goal} now={today} />}
-
-      <Performance courses={courses} items={items} sessions={sessions} logs={logs} docs={docs}
-        attempts={attempts} failed={analyticsFailed} />
-
       <View style={[styles.split, wide && styles.splitRow]}>
-        <View style={[styles.panel, wide && { flex: 3 }]}>
+        <View style={[styles.column, wide && styles.mainColumn]}>
+        <View>
+          <Text accessibilityRole="header" style={styles.greeting}>{greetingFor(today)}, {firstName(name, email)}</Text>
+          <Text style={styles.meta}>{today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
+        </View>
+
+        <View style={styles.statRow}>
+          <StatCard tone={{ bg: c.tint.olive, fg: c.ink }} icon="due" value={String(dash.dueSoon.length)} label="Due this week" onPress={() => onOpen('upcoming')} />
+          <StatCard tone={{ bg: c.tint.pink, fg: c.ink }} icon="late" value={String(dash.overdue.length)} label="Overdue" onPress={() => onOpen('upcoming')} />
+          <StatCard tone={{ bg: c.tint.yellow, fg: c.ink }} icon="clock" value={`${studyHours}h`} label="Study planned this week" onPress={() => onOpen('plan')} />
+          <StatCard tone={{ bg: c.tint.blue, fg: c.ink }} icon="bars" value={`${progressPct}%`} label="Overall progress" onPress={() => onOpen('upcoming')} />
+        </View>
+
+        <View style={[styles.panel, { backgroundColor: c.tint.pink }]}>
+          <Text accessibilityRole="header" style={styles.section}>Study today</Text>
+          {focus.length === 0 && <Text style={styles.meta}>Nothing to do today. No sessions, overdue work or deadlines in the next two weeks.</Text>}
+          {focus.map((e) => (
+            <Pressable key={e.id} accessibilityRole="button" onPress={() => onOpen(KIND[e.kind].dest)} style={[styles.entry, tap]}>
+              <View style={[styles.bar, { backgroundColor: KIND[e.kind].color }]} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.focusTitle} numberOfLines={1}>{e.title}</Text>
+                <Text style={styles.small}>{e.reason}{contextOf(e) ? ` · ${contextOf(e)}` : ''}</Text>
+              </View>
+            </Pressable>
+          ))}
+        </View>
+
+        <Copilot />
+
+        {rewards && <RewardsCard events={rewards.events} goal={rewards.goal} now={today} />}
+
+        <Performance courses={courses} items={items} sessions={sessions} logs={logs} docs={docs}
+          attempts={attempts} failed={analyticsFailed} />
+        </View>
+        <View style={[styles.column, wide && styles.sideColumn]}>
+        <View style={styles.panel}>
           <View style={styles.calHead}>
             <Pressable accessibilityRole="button" accessibilityLabel="Previous month" style={styles.arrow}
               onPress={() => setView(shiftMonth(view.year, view.month, -1))}>
@@ -229,7 +231,6 @@ export default function DashboardScreen({ name, email, onOpen }: {
           </View>
         </View>
 
-        <View style={[styles.side, wide && { flex: 2 }]}>
         <View style={styles.panel}>
           <Text accessibilityRole="header" style={styles.section}>
             {new Date(`${shownDay}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
@@ -237,16 +238,12 @@ export default function DashboardScreen({ name, email, onOpen }: {
           {shownEntries.length === 0 ? (
             <Text style={styles.meta}>Nothing planned. Hover or tap a day with dots to see its work.</Text>
           ) : (
-            shownEntries.map((e) => (
-              <Pressable key={e.key} accessibilityRole="button" onPress={() => onOpen(KIND[e.kind].dest)} style={styles.entry}>
-                <View style={[styles.bar, { backgroundColor: KIND[e.kind].color }]} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.entryTitle, e.done && styles.done]} numberOfLines={1}>{e.title}</Text>
-                  <Text style={styles.small} numberOfLines={1}>
-                    {KIND[e.kind].label}
-                    {e.kind === 'session' ? ` · ${new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
-                    {e.detail ? ` · ${e.detail}` : ''}
-                  </Text>
+            [...shownEntries].sort((x, y) => x.at.localeCompare(y.at)).map((e) => (
+              <Pressable key={e.key} accessibilityRole="button" onPress={() => onOpen(KIND[e.kind].dest)} style={styles.slot}>
+                <Text style={styles.time}>{new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+                <View style={[styles.slotCard, { backgroundColor: KIND[e.kind].tint }]}>
+                  <Text style={[styles.focusTitle, e.done && styles.done]} numberOfLines={1}>{e.title}</Text>
+                  <Text style={styles.onTint} numberOfLines={1}>{KIND[e.kind].label}{e.detail ? ` · ${e.detail}` : ''}</Text>
                 </View>
               </Pressable>
             ))
@@ -330,7 +327,7 @@ function StatCard({ tone, icon, value, label, onPress }: {
     <Pressable accessibilityRole="button" accessibilityLabel={`${value} ${label}`} onPress={onPress}
       style={[styles.statCard, { backgroundColor: tone.bg }]}>
       <View style={styles.statIcon}><StatIcon kind={icon} color={tone.fg} /></View>
-      <View>
+      <View style={styles.statText}>
         <Text style={styles.statValue}>{value}</Text>
         <Text style={[styles.statLabel, { color: tone.fg }]}>{label}</Text>
       </View>
@@ -379,8 +376,9 @@ function StatIcon({ kind, color }: { kind: 'due' | 'late' | 'clock' | 'bars'; co
 function makeStyles(c: Colors) {
   return StyleSheet.create({
   statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
-  statCard: { flex: 1, minWidth: 180, flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 20, padding: 16 },
+  statCard: { flex: 1, minWidth: 150, flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 20, padding: 16 },
   statIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center' },
+  statText: { flexShrink: 1 },
   statValue: { fontSize: 24, fontWeight: '800', color: c.ink },
   statLabel: { fontWeight: '600', fontSize: 13 },
   body: { flex: 1 },
@@ -389,7 +387,13 @@ function makeStyles(c: Colors) {
   greeting: { fontSize: 28, fontWeight: '800', color: c.ink },
   split: { gap: 18 },
   splitRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  side: { gap: 18 },
+  column: { gap: 18 },
+  mainColumn: { flex: 1, minWidth: 0 },
+  sideColumn: { width: 360 },
+  slot: { flexDirection: 'row', gap: 10 },
+  time: { width: 64, color: c.muted, fontSize: 12, paddingTop: 12 },
+  slotCard: { flex: 1, borderRadius: 16, padding: 12 },
+  onTint: { color: c.ink, fontSize: 12 },
   panel: { backgroundColor: c.card, borderRadius: 22, padding: 18, gap: 10, boxShadow: c.shadow },
   calHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   calTitle: { fontSize: 18, fontWeight: '800', color: c.ink },

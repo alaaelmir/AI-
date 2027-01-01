@@ -85,7 +85,7 @@ export default function Performance({ courses, items, sessions, logs, docs, atte
 
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
-  card: { backgroundColor: colors.card, borderRadius: 22, padding: 18, gap: 10, boxShadow: colors.shadow },
+  card: { backgroundColor: colors.tint.yellow, borderRadius: 22, padding: 18, gap: 10, boxShadow: colors.shadow },
   section: { fontSize: 17, fontWeight: '800', color: colors.ink },
   sub: { fontSize: 15, fontWeight: '800', color: colors.ink, marginTop: 6 },
   meta: { color: colors.muted },

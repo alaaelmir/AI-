@@ -65,7 +65,7 @@ export default function Copilot() {
 
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
-  panel: { backgroundColor: colors.card, borderRadius: 22, padding: 18, gap: 10, boxShadow: colors.shadow },
+  panel: { backgroundColor: colors.tint.blue, borderRadius: 22, padding: 18, gap: 10, boxShadow: colors.shadow },
   heading: { fontSize: 17, fontWeight: '800', color: colors.ink },
   reply: { gap: 6 },
   question: { fontWeight: '800', color: colors.ink },
