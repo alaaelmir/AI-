@@ -1,4 +1,4 @@
-# 17. Academic Copilot: one read-only question box, short keys, nothing stored
+# 18. Academic Copilot: one read-only question box, short keys, nothing stored
 
 - **Status:** Proposed
 - **Date:** 2027-01-01

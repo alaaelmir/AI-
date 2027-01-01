@@ -61,7 +61,7 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | `generate-flashcards` | Checks ownership and the daily lecture limit, makes cards from the stored page text, validates them with `_shared/validate-cards.ts`, saves them (ADR 0010). |
 | `explain-answer` | Checks ownership, returns the cached explanation of a quiz question or makes one within the daily lecture limit, validates it with `_shared/validate-explanation.ts` (ADR 0011). |
 | `ask-lecture` | Checks ownership, picks the pages matching the question (`_shared/pick-pages.ts`), applies the daily question limit, validates the cited pages with `_shared/validate-chat.ts`. Stores no text (ADR 0012). |
-| `ask-copilot` | Reads the caller's open work and quiz scores with their JWT, applies the daily limit, validates the cited keys (`_shared/copilot.ts`). Read-only, stores no text (ADR 0017). |
+| `ask-copilot` | Reads the caller's open work and quiz scores with their JWT, applies the daily limit, validates the cited keys (`_shared/copilot.ts`). Read-only, stores no text (ADR 0018). |
 | Storage | Private `lectures` bucket, PDF only, 10 MB, objects under `<user_id>/`. |
 | Notifications | `notifications` rows created only by triggers and `create_deadline_notifications()` (`pg_cron`). The app polls and lets the student mark them read. |
 | Dashboard | Computed in the client from the student's own rows (`src/lib/dashboard.ts`); no server module. |
@@ -236,7 +236,7 @@ OpenAI-compatible `chat/completions` call configured by `LLM_BASE_URL`,
 - **Flashcards** (`generate-flashcards`, ADR 0010): on request, inside the request path.
 - **Quiz explanations** (`explain-answer`, ADR 0011): on request, cached.
 - **Lecture chat** (`ask-lecture`, ADR 0012): per question, nothing stored.
-- **Academic Copilot** (`ask-copilot`, ADR 0017): read-only, per question.
+- **Academic Copilot** (`ask-copilot`, ADR 0018): read-only, per question.
 
 LLM output is untrusted: parsed into a schema, rejected on any violation,
 never executed. Lecture text is never logged. There is no shared adapter

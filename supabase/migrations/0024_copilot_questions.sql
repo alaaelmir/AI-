@@ -1,4 +1,4 @@
--- #114: one row per copilot question that reaches the model, for the daily limit (ADR 0017).
+-- #114: one row per copilot question that reaches the model, for the daily limit (ADR 0018).
 -- No text is stored. Service role only, like chat_messages.
 
 create table public.copilot_questions (

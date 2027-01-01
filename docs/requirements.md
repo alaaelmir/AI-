@@ -340,7 +340,7 @@ noted; **Not built** = no code.
 | FR-3.17 | Done | `ask-lecture`, Study Buddy on the lecture screen (ADR 0012). |
 | FR-4.1 to FR-4.7 | Done | Groups and Project screens (owner can delete tasks and the project); membership RLS with 28 SQL assertions; assignment notifies the assignee. |
 | FR-5.1 to FR-5.5 | Done | Dashboard: "Study today" list (`lib/today.ts`), next 7 days, overdue, today's sessions, week hours, progress, assigned group tasks. |
-| FR-5.6 | Done | `ask-copilot`, card on the dashboard (ADR 0017). |
+| FR-5.6 | Done | `ask-copilot`, card on the dashboard (ADR 0018). |
 | FR-8.1 to FR-8.3 | Done | "Your progress" card on the Dashboard, settings in Profile, `lib/rewards.ts`; migration 0019, `study_rewards.sql`. |
 | FR-7.1 to FR-7.3 | Done | Alerts tab; triggers on tasks and documents; dedupe key per event. |
 | FR-7.4 to FR-7.6 | Done | Migration 0020, run by the 15-minute deadline scan; switches in Profile; `reminders.sql`. |

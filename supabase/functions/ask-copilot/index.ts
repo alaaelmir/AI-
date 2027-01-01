@@ -1,6 +1,6 @@
 // POST { question, tz_offset_minutes? }
 // Answers "what should I study?" from the caller's own courses, deadlines, sessions and quiz
-// results (#114, ADR 0017). Read-only; answers { answer, refs }. Nothing is stored or logged.
+// results (#114, ADR 0018). Read-only; answers { answer, refs }. Nothing is stored or logged.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { buildContext, MAX_COPILOT_QUESTIONS_PER_DAY, type Reply, validateCopilot } from '../_shared/copilot.ts';
 
