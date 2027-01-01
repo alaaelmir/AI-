@@ -1,6 +1,6 @@
 # Groq data retention review (NFR-7)
 
-Review of what Groq does with the data our five Edge Functions send it (`generate-plan` and
+Review of what Groq does with the data our seven Edge Functions send it (`generate-plan` and
 `process-document`, see ADR 0007 and 0008). Done for issue #50.
 
 Read on 2026-12-02 from Groq's own pages. Groq can change them at any time, so re-check before a real launch.

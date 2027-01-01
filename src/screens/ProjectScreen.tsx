@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { Field } from '../components/Form';
+import SuggestTasks from '../components/SuggestTasks';
 import { formatDue, parseDueDate } from '../lib/dates';
 import { card, cardShadow, CHIP_TONES, coral, ink, muted, tap } from '../lib/design';
-import { canCreateTasks, displayName, memberError, progress } from '../lib/projects';
+import { canCreateTasks, displayName, isOverdue, memberError, memberWork, progress } from '../lib/projects';
 import { supabase } from '../lib/supabase';
 import { Profile, Project, TASK_COLUMNS, Task, TaskStatus } from '../lib/types';
 
@@ -31,14 +32,15 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
 
   const load = useCallback(async () => {
     const [m, t] = await Promise.all([
-      supabase.from('project_members').select('user_id').eq('project_id', project.id),
+      supabase.from('project_members').select('user_id').eq('project_id', project.id).order('added_at'),
       supabase.from('tasks').select(TASK_COLUMNS).eq('project_id', project.id).order('due_at'),
     ]);
     if (m.error || t.error) { setError((m.error ?? t.error)!.message); return; }
     const ids = (m.data ?? []).map((r) => r.user_id);
     const p = await supabase.from('profiles').select('id, name, email').in('id', ids);
     if (p.error) { setError(p.error.message); return; }
-    setMembers(p.data ?? []);
+    // Join order: suggest-tasks numbers the members the same way.
+    setMembers(ids.flatMap((id) => (p.data ?? []).filter((x) => x.id === id)));
     setTasks((t.data ?? []) as Task[]);
   }, [project.id]);
 
@@ -48,6 +50,7 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
 
   const nameOf = (id: string | null) => (id ? displayName(members.find((m) => m.id === id)) : 'Unassigned');
   const prog = progress(tasks);
+  const work = memberWork(tasks, members.map((m) => m.id));
 
   async function addMember() {
     setError(null);
@@ -90,6 +93,13 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
     else load();
   }
 
+  async function reassign(task: Task, to: string | null) {
+    setError(null);
+    const { error } = await supabase.rpc('reassign_task', { p_task: task.id, p_assignee: to });
+    if (error) setError('Could not reassign the task.');
+    else load();
+  }
+
   async function deleteTask(id: string) {
     setConfirm(null);
     const { error } = await supabase.from('tasks').delete().eq('id', id);
@@ -117,7 +127,12 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
       <Text accessibilityRole="header" style={styles.heading}>Members ({members.length})</Text>
       {members.map((m) => (
         <View key={m.id} style={styles.line}>
-          <Text style={{ flex: 1 }}>{displayName(m)}{m.id === project.owner_id ? ' (owner)' : ''}</Text>
+          <View style={{ flex: 1 }}>
+            <Text>{displayName(m)}{m.id === project.owner_id ? ' (owner)' : ''}</Text>
+            <Text style={styles.meta}>
+              {work[m.id].done} done · {work[m.id].open} open{work[m.id].overdue > 0 ? ` · ${work[m.id].overdue} overdue` : ''}
+            </Text>
+          </View>
           {isOwner && m.id !== meId && (
             confirm === `member:${m.id}` ? (
               <>
@@ -148,6 +163,18 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
           <View key={t.id} style={styles.task}>
             <Text style={[styles.taskTitle, t.status === 'DONE' && styles.done]}>{t.description}</Text>
             <Text style={styles.meta}>{nameOf(t.assignee_id)} · due {formatDue(t.due_at)}</Text>
+            {isOverdue(t) && <Text style={styles.error}>Overdue</Text>}
+            {isOwner && t.status !== 'DONE' && (
+              <View accessibilityRole="radiogroup" accessibilityLabel={`Reassign ${t.description}`} style={styles.line}>
+                <Text style={styles.meta}>Assign to</Text>
+                {[null, ...members.map((m) => m.id)].map((id) => (
+                  <Pressable key={id ?? 'none'} accessibilityRole="radio" accessibilityState={{ checked: t.assignee_id === id }}
+                    onPress={() => reassign(t, id)} style={[styles.chip, t.assignee_id === id && styles.chipOn]}>
+                    <Text style={t.assignee_id === id && styles.chipOnText}>{nameOf(id)}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
             <View style={styles.line}>
               {STATUSES.map((s) => (
                 <Pressable key={s} accessibilityRole="radio" accessibilityState={{ checked: t.status === s, disabled: !canSetStatus }}
@@ -170,6 +197,8 @@ export default function ProjectScreen({ project, meId, onBack, onDeleted }: Prop
           </View>
         );
       })}
+
+      {isOwner && canCreateTasks(members.length) && <SuggestTasks projectId={project.id} members={members} onSaved={load} />}
 
       <View style={styles.box}>
       <Text accessibilityRole="header" style={styles.heading}>New task</Text>
