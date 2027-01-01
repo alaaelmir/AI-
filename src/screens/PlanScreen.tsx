@@ -48,6 +48,7 @@ export default function PlanScreen() {
   const [moveText, setMoveText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [emergency, setEmergency] = useState(false);
   const [replaceCount, setReplaceCount] = useState(0);
   // Names for every session's exam, past and finished ones too (#94).
   const [names, setNames] = useState<{ exams: ExamName[]; courses: CourseName[] }>({ exams: [], courses: [] });
@@ -59,13 +60,18 @@ export default function PlanScreen() {
   const columns = useWindowDimensions().width >= 900 ? 2 : 1;
 
   const load = useCallback(async () => {
-    const [e, s, b] = await Promise.all([
+    const [e, s, b, p] = await Promise.all([
       supabase.from('items').select(ITEM_COLUMNS)
         .eq('type', 'exam').eq('done', false).gt('due_at', new Date().toISOString()).order('due_at'),
       supabase.from('study_sessions').select('id, exam_id, topic, starts_at, duration_minutes, done')
         .order('starts_at'),
       supabase.from('busy_times').select('id, label, weekday, start_minute, end_minute'),
+      supabase.auth.getUser().then(async ({ data }) => {
+        if (!data.user) return { data: null, error: null };
+        return supabase.from('profiles').select('emergency_study').eq('id', data.user.id).maybeSingle();
+      }),
     ]);
+    if (!p.error) setEmergency(p.data?.emergency_study === true);
     // Reported inside its own section: the plan itself can still be shown.
     setBusyTimes(b.error ? null : b.data ?? []);
     if (e.error || s.error) { setError('Could not load your plan. Check your connection and try again.'); return; }
@@ -330,6 +336,23 @@ export default function PlanScreen() {
         </View>
         <Field label="Topics (optional)" placeholder="recursion, graphs, sorting"
           value={topics} onChangeText={setTopics} maxLength={500} />
+        <Pressable accessibilityRole="switch" accessibilityState={{ checked: emergency }}
+          onPress={async () => {
+            const next = !emergency;
+            const { data } = await supabase.auth.getUser();
+            if (!data.user) return;
+            const { error: saveErr } = await supabase.from('profiles').update({ emergency_study: next }).eq('id', data.user.id);
+            if (saveErr) setError('Could not save emergency study mode. The database change may not be applied yet.');
+            else setEmergency(next);
+          }}
+          style={styles.secondary}>
+          <Text style={styles.link}>{emergency ? 'Emergency study mode is on' : 'Turn on emergency study mode'}</Text>
+        </Pressable>
+        <Text style={styles.meta}>
+          {emergency
+            ? 'Up to 5 hours a day, with a 10 minute break between sessions. Sleep hours stay inside your study window. After a session, use the lecture quiz as practice.'
+            : 'Off: at most 3 hours of study a day. Turn this on only when an exam is close.'}
+        </Text>
         {replaceCount > 0 ? (
           <View style={styles.confirm}>
             <Text style={styles.confirmText}>{replaceConfirmText(replaceCount)}</Text>

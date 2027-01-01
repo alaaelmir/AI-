@@ -21,7 +21,19 @@ export type Rules = {
   maxDayMinutes: number;
   // Weekly times no session may fall in. They are not study, so no cap counts them.
   busy?: Busy[];
+  // Emergency study (#110): minutes that must stay free between sessions. 0 or omitted: no break.
+  minBreakMinutes?: number;
 };
+
+export const NORMAL_DAY_MINUTES = 180;
+export const EMERGENCY_DAY_MINUTES = 300;
+export const EMERGENCY_BREAK_MINUTES = 10;
+
+export function studyLimits(emergency: boolean): { maxDayMinutes: number; minBreakMinutes: number } {
+  return emergency
+    ? { maxDayMinutes: EMERGENCY_DAY_MINUTES, minBreakMinutes: EMERGENCY_BREAK_MINUTES }
+    : { maxDayMinutes: NORMAL_DAY_MINUTES, minBreakMinutes: 0 };
+}
 
 // A session that stays on the calendar and constrains the new ones: finished sessions and
 // unfinished sessions of exams that are not being (re)planned.
@@ -101,6 +113,10 @@ export function validatePlan(
 
     const end = start + dur * MIN_MS;
     if (taken.some(([a, b]) => start < b && a < end)) return { ok: false, error: 'sessions overlap' };
+    const br = (rules.minBreakMinutes ?? 0) * MIN_MS;
+    if (br > 0 && taken.some(([a, b]) => start < b + br && a < end + br)) {
+      return { ok: false, error: 'sessions need a break' };
+    }
     taken.push([start, end]);
     newMinutes += dur;
 
