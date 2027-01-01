@@ -5,6 +5,7 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from '
 import CourseChip from '../components/CourseChip';
 import { Loading, useFirstLoad } from '../components/Busy';
 import { FoldingForm } from '../components/Form';
+import { offlineCache } from '../lib/offline';
 import { card, cardShadow, chipTone, coral, courseMark, ink, muted, tap, toneGreen, toneOrange, tonePurple } from '../lib/design';
 import { isStale, MAX_UPLOAD_BYTES, validateUpload } from '../lib/quiz';
 import { supabase } from '../lib/supabase';
@@ -35,6 +36,8 @@ export default function DocumentsScreen() {
     ]);
     if (d.error || c.error) { setError('Could not load your lectures. Check your connection and try again.'); return; }
     setDocs((d.data ?? []) as Doc[]);
+    // Also covers lectures deleted here or on another device.
+    offlineCache.keepOnly((d.data ?? []).map((x) => x.id)).catch(() => {});
     setCourses(c.data ?? []);
   }, []);
 
