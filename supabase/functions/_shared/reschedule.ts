@@ -1,5 +1,6 @@
 // Pure server-side check for moving one study session (FR-2.6). No Deno/Node APIs, so it is
 // testable with `node --test` and importable from the Edge Function.
+import { clashesBusy, type Busy } from './busy.ts';
 import { weekStart } from './validate.ts';
 
 export type Slot = { starts_at: string; duration_minutes: number };
@@ -17,6 +18,7 @@ export type RescheduleInput = {
   maxDayMinutes: number;
   // The student's weekly study limit (Mon-Sun, local). Omitted by older clients: not checked.
   weeklyMinutes?: number;
+  busy?: Busy[];
 };
 
 export type RescheduleResult = { ok: true; startsAt: string } | { ok: false; error: string };
@@ -36,6 +38,10 @@ export function validateReschedule(i: RescheduleInput, now: Date): RescheduleRes
   const startMin = (((local % DAY_MS) + DAY_MS) % DAY_MS) / MIN_MS;
   if (startMin < i.dayStartHour * 60 || startMin + i.durationMinutes > i.dayEndHour * 60) {
     return { ok: false, error: `Session must fit between ${i.dayStartHour}:00 and ${i.dayEndHour}:00.` };
+  }
+
+  if (clashesBusy(start, i.durationMinutes, i.tzOffsetMinutes, i.busy ?? [])) {
+    return { ok: false, error: 'That is during a busy time.' };
   }
 
   const day = Math.floor(local / DAY_MS);
