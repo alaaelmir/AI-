@@ -1,4 +1,4 @@
--- Test for migration 0021 (translations). Rolls back.
+-- Test for migration 0022 (translations). Rolls back.
 -- Success: the last notice reads "ALL TRANSLATION TESTS PASSED".
 
 begin;
