@@ -6,6 +6,7 @@ import StudyBuddy from '../components/StudyBuddy';
 import Translated, { Language, LANGUAGE_OPTIONS } from '../components/Translated';
 import { card, cardShadow, coral, green, ink, muted, tap } from '../lib/design';
 import { downloadTextFile, summaryExport, type SummaryKind } from '../lib/export-summary';
+import { offlineCache } from '../lib/offline';
 import { scoreQuiz } from '../lib/quiz';
 import { supabase } from '../lib/supabase';
 import { Doc } from '../lib/types';
@@ -33,6 +34,12 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
     const { error } = await supabase.auth.updateUser({ data: { language: next } });
     if (error) setError('Your language choice was not saved.');
   }
+
+  // Opening a lecture keeps a copy for reading offline (#121). Failing to is not an error.
+  useEffect(() => {
+    offlineCache.save({ id: doc.id, title: doc.title, page_count: doc.page_count, summary: doc.summary ?? '' })
+      .catch(() => {});
+  }, [doc.id, doc.title, doc.page_count, doc.summary]);
 
   // Lectures processed before page text was stored get it filled in quietly (ADR 0009).
   // Nothing on this screen depends on it, so a failure is retried on the next visit.

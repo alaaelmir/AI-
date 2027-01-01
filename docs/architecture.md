@@ -350,4 +350,5 @@ diagrams in §2 (components), §4 (data model) and §5 (the two flows).
 - A processing run must finish inside the Edge Function wall-clock limit; a
   PDF that needs more would need the worker back (ADR 0008).
 - Deadline reminders need the `pg_cron` extension enabled by hand.
-- Native store releases, LMS, chat between students, OCR and email stay out of v1. AI lecture chat (#108), push (#118) and offline material (#121) are planned after the MVP, not built.
+- Native store releases, LMS, chat between students, OCR and email stay out of v1. AI lecture chat (#108) and offline reading (#121) were added after the MVP; push (#118) is planned, not built.
+- Offline reading: the app keeps opened summaries and flashcards in device storage (cleared on logout), and `public/sw.js` caches the web app's own files only.
