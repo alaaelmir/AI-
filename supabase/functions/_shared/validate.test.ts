@@ -107,6 +107,24 @@ test('rejects a day over the daily limit, accepts exactly the limit', () => {
   assert.equal(run(plan(a, b), { weeklyHours: 10, maxDayMinutes: 240 }).ok, true);
 });
 
+test('emergency mode allows a longer day and still rejects a session at night', () => {
+  const a = { ...ok, starts_at: '2026-11-03T09:00:00Z', duration_minutes: 150 };
+  const b = { ...ok, starts_at: '2026-11-03T12:00:00Z', duration_minutes: 150 };
+  assert.equal(run(plan(a, b), { weeklyHours: 10, maxDayMinutes: 180 }).ok, false);
+  assert.equal(run(plan(a, b), { weeklyHours: 10, maxDayMinutes: 300, minBreakMinutes: 10 }).ok, true);
+  const night = { ...ok, starts_at: '2026-11-03T22:00:00Z', duration_minutes: 30 };
+  assert.equal(run(plan(night), { maxDayMinutes: 300, minBreakMinutes: 10 }).ok, false);
+});
+
+test('emergency mode rejects sessions closer than the break', () => {
+  const a = { ...ok, starts_at: '2026-11-03T09:00:00Z', duration_minutes: 60 };
+  const close = { ...ok, starts_at: '2026-11-03T10:05:00Z', duration_minutes: 60 };
+  const apart = { ...ok, starts_at: '2026-11-03T10:10:00Z', duration_minutes: 60 };
+  assert.equal(run(plan(a, close), { minBreakMinutes: 10 }).ok, false);
+  assert.equal(run(plan(a, apart), { minBreakMinutes: 10 }).ok, true);
+  assert.equal(run(plan(a, close)).ok, true);
+});
+
 test('daily limit counts per local day, not UTC day', () => {
   // At UTC-5 (offset 300): both sessions are on Nov 4 in UTC, but 03:00Z is 22:00 on the 3rd
   // and 07:00Z is 02:00 on the 4th local. Window opened fully so only the day rule is tested.

@@ -77,3 +77,10 @@ test('enforces the daily cap on the student-local day, not the UTC day', () => {
     null,
   );
 });
+
+test('emergency reschedule needs a break and still refuses night hours', () => {
+  const others = [slot('2026-11-10T09:00:00Z', 60)];
+  assert.notEqual(err(input({ startsAt: '2026-11-10T10:05:00Z', others, minBreakMinutes: 10 })), null);
+  assert.equal(err(input({ startsAt: '2026-11-10T10:10:00Z', others, minBreakMinutes: 10 })), null);
+  assert.notEqual(err(input({ startsAt: '2026-11-10T22:00:00Z', maxDayMinutes: 300, minBreakMinutes: 10 })), null);
+});
