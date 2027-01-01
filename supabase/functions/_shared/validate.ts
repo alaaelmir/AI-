@@ -1,5 +1,6 @@
 // Pure validation of an LLM-proposed study plan. No Deno/Node APIs, so it is
 // testable with `node --test` and importable from the Edge Function.
+import { clashesBusy, type Busy } from './busy.ts';
 
 export type Exam = { id: string; due_at: string };
 
@@ -18,6 +19,8 @@ export type Rules = {
   dayStartHour: number;
   dayEndHour: number;
   maxDayMinutes: number;
+  // Weekly times no session may fall in. They are not study, so no cap counts them.
+  busy?: Busy[];
 };
 
 // A session that stays on the calendar and constrains the new ones: finished sessions and
@@ -90,6 +93,10 @@ export function validatePlan(
     const startMin = (((local % DAY_MS) + DAY_MS) % DAY_MS) / MIN_MS;
     if (startMin < rules.dayStartHour * 60 || startMin + dur > rules.dayEndHour * 60) {
       return { ok: false, error: 'session outside waking hours' };
+    }
+
+    if (clashesBusy(start, dur, rules.tzOffsetMinutes, rules.busy ?? [])) {
+      return { ok: false, error: 'session during a busy time' };
     }
 
     const end = start + dur * MIN_MS;

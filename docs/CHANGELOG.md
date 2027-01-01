@@ -13,6 +13,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 
 ### Added
 - Group projects: the owner can reassign tasks and get suggested tasks to edit before saving; each member's done, open and overdue counts are shown. New `suggest-tasks` function and migration 0023 (#122, ADR 0014).
+- Busy times: add weekly classes or work on the Plan screen. Generate, rebalance and reschedule keep sessions out of them, and they do not count toward study limits. Migration 0021 with SQL tests (#120).
 - Reminders for an exam in the next 3 days, an unfinished study session and falling behind, and a switch in Profile for each notification type. Migration 0020 with SQL tests (#117).
 - Study rewards: XP for finished sessions, deadlines, group tasks and lecture quizzes, with a streak, badges and a weekly goal on the Dashboard. The database awards the points once per event, and the student can switch rewards off in Profile. Migration 0019 with SQL tests (#116).
 - Study Buddy: ask questions about a lecture and get answers with page numbers, 10 a day. New `ask-lecture` function and migration 0018 (#108, ADR 0012).

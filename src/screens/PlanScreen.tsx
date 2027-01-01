@@ -2,11 +2,13 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
+import { BusyTimes } from '../components/BusyTimes';
 import { Field, FoldingForm } from '../components/Form';
 import { replaceConfirmText, sessionsToReplace } from '../lib/plan';
 import { validateReschedule } from '../lib/reschedule';
 import { card, cardShadow, chipTone, coral, green, ink, muted, tap, toneGreen } from '../lib/design';
 import { supabase } from '../lib/supabase';
+import { BusyTime, clashingBlock } from '../lib/timetable';
 import { ITEM_COLUMNS, Item, StudySession as Session } from '../lib/types';
 
 const MESSAGES: Record<string, string> = {
@@ -21,6 +23,7 @@ const MESSAGES: Record<string, string> = {
 export default function PlanScreen() {
   const [exams, setExams] = useState<Item[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
+  const [busyTimes, setBusyTimes] = useState<BusyTime[] | null>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [hours, setHours] = useState('');
   const [startHour, setStartHour] = useState('8');
@@ -34,12 +37,15 @@ export default function PlanScreen() {
   const [replaceCount, setReplaceCount] = useState(0);
 
   const load = useCallback(async () => {
-    const [e, s] = await Promise.all([
+    const [e, s, b] = await Promise.all([
       supabase.from('items').select(ITEM_COLUMNS)
         .eq('type', 'exam').eq('done', false).gt('due_at', new Date().toISOString()).order('due_at'),
       supabase.from('study_sessions').select('id, exam_id, topic, starts_at, duration_minutes, done')
         .order('starts_at'),
+      supabase.from('busy_times').select('id, label, weekday, start_minute, end_minute'),
     ]);
+    // Reported inside its own section: the plan itself can still be shown.
+    setBusyTimes(b.error ? null : b.data ?? []);
     if (e.error || s.error) { setError('Could not load your plan. Check your connection and try again.'); return; }
     setExams((e.data ?? []) as Item[]);
     setSessions(s.data ?? []);
@@ -233,6 +239,7 @@ export default function PlanScreen() {
           <Text style={styles.link}>Rebalance remaining sessions</Text>
         </Pressable>
       </FoldingForm>
+      <BusyTimes blocks={busyTimes} onChanged={load} />
       {missed > 0 && (
         <Pressable accessibilityRole="button" onPress={() => setFormOpen(true)} style={styles.notice}>
           <Text style={styles.meta}>
@@ -260,6 +267,9 @@ export default function PlanScreen() {
         renderSectionHeader={({ section }) => <Text style={styles.day}>{section.title}</Text>}
         renderItem={({ item }) => {
           const tone = chipTone(exams.findIndex((e) => e.id === item.exam_id));
+          const clash = !item.done && Date.parse(item.starts_at) > Date.now()
+            ? clashingBlock(item.starts_at, item.duration_minutes, busyTimes ?? [])
+            : undefined;
           return (
           <View style={styles.row}>
             <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: item.done }}
@@ -272,6 +282,7 @@ export default function PlanScreen() {
               <Text style={styles.meta}>
                 {titleOf(item.exam_id)} · {new Date(item.starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {item.duration_minutes} min
               </Text>
+              {clash && <Text style={styles.error}>Clashes with a busy time: {clash.label}</Text>}
               {!item.done && (
                 <Pressable accessibilityRole="button" style={tap} onPress={() => { setMoveId(moveId === item.id ? null : item.id); setMoveText(''); }}>
                   <Text style={styles.link}>Reschedule</Text>

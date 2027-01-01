@@ -96,6 +96,7 @@ is not built and remains the intended later replacement (FR-2.8).
 | FR-2.10 | The whole plan is rejected, never repaired, if the LLM output is not valid JSON or if any session: is not for a selected upcoming exam, has an empty topic, lasts under 5 or over 480 minutes, starts in the past, ends after its exam, falls outside the daily window, or overlaps another session; or if the plan has more than 60 sessions, more than 3 hours on one day, or more than the weekly hours in one calendar week (Monday to Sunday). Logic: `supabase/functions/_shared/validate.ts`. |
 | FR-2.11 | The function makes up to 2 attempts. If none passes it returns `PlanGenerationFailed` and changes nothing. A passing plan replaces the student's unfinished sessions for those exams in one database transaction (`replace_study_sessions`); completed sessions are kept as history. If the unfinished sessions changed meanwhile (for example a parallel request) it returns `PlanChanged` and writes nothing. |
 | FR-2.12 | Each student is limited to **20** `generate-plan` runs (generate and rebalance together) per rolling 24 hours (NFR-12). Each run is recorded in `plan_jobs` before the count is taken, inside one locked database call (`claim_plan_run`), so parallel requests cannot slip past the limit. Over the limit the function returns `RateLimited` and does not call the LLM. Refused calls, and requests rejected by the input checks before the LLM step, do not use up quota. The Plan screen shows a daily-limit message. |
+| FR-2.13 | A student can add and remove weekly busy times (name, weekday, start, end). Generated, rebalanced and moved sessions never overlap one, and busy time does not count toward the daily or weekly study limits. Existing sessions that clash are marked, not moved. (Should) |
 
 ### FR-3 Lecture assistance (Must) — MVP
 
@@ -208,7 +209,7 @@ design; the flows as built are in ADR 0007 and ADR 0008.
 As built, persistence is Supabase Postgres, every table protected by row-level
 security. Tables: `courses`, `items` (`type` = `exam` or `assignment`),
 `study_sessions`, `documents`, `document_pages`, `quiz_attempts`, `document_jobs`, `profiles`,
-`group_projects`, `project_members`, `tasks`, `notifications`, `reward_settings`, `xp_events`, `notification_settings`. Lab 5's
+`group_projects`, `project_members`, `tasks`, `notifications`, `reward_settings`, `xp_events`, `notification_settings`, `busy_times`. Lab 5's
 `StudyPlan` and `ProcessingJob` entities are not tables: a plan is the set of a
 student's sessions, and job state lives on `documents` and `document_jobs`.
 Lecture PDFs are in the private `lectures` Storage bucket under `<user_id>/`.
@@ -239,7 +240,7 @@ object is not used.
 | LLM API | Study plans, lecture summaries and quizzes | OpenAI-compatible HTTP API; Groq `openai/gpt-oss-120b`; set by `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` as Edge Function secrets |
 | Supabase Auth | Accounts and sessions | Email and password |
 | Supabase Storage | Lecture PDFs | Private `lectures` bucket, PDF only, 10 MB, per-user folder policies |
-| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0020` in `supabase/migrations/` |
+| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0021` in `supabase/migrations/` |
 | Supabase Edge Functions | LLM and privileged work | `generate-plan`, `process-document`, `reschedule-session` |
 | `pg_cron` | Deadline reminders | Scans every 15 minutes (migration `0007`; the extension must be enabled) |
 | Notifications | Reminders | In-app `notifications` rows; no email in v1; push planned after the MVP (#118) |
@@ -330,6 +331,7 @@ noted; **Not built** = no code.
 | FR-2.8 | Not built | No strategy interface; logic is in the Edge Function and validator. |
 | FR-2.9 to FR-2.11 | Done | As specified; `validate.test.ts` and `reschedule.test.ts` cover the rules. |
 | FR-2.12 | Done | `plan_jobs` and `claim_plan_run` (migration 0010); `RateLimited` over 20 in 24 hours; 12 SQL assertions in `plan_jobs.sql`. |
+| FR-2.13 | Done | "Busy times" on the Plan screen; `_shared/busy.ts`; migration 0021, `busy_times_rls.sql`. Times use the offset the device has when the plan is made, so a clock change can shift them by an hour. |
 | FR-3.1 to FR-3.9 | Done | Documents tab (picker, status, retry), `process-document`, quiz screen with stored attempts. |
 | FR-3.10 | Done | A READY lecture has Save, then a choice of Markdown or plain text. The file name is the document title. |
 | FR-3.11 | Done | Deleting a document removes the row and its results. |
