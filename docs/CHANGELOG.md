@@ -12,6 +12,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Scope: AI lecture chat, push notifications and read-only offline study material are now planned after the MVP (#108, #118, #121). None is built.
 
 ### Added
+- Ask your copilot: on the Dashboard, ask what to study and get an answer from your deadlines, plan and quiz results, 10 a day. Read-only. New `ask-copilot` function and migration 0024 (#114, ADR 0018).
 - Study rooms under Groups: invite classmates, run one shared focus timer and tick shared goals. Migration 0026 with SQL tests (#123, ADR 0019).
 - Focus timer on the Plan screen: focus and break rounds with an objective, history and totals. Time stays right in the background. Migration 0025 with SQL tests (#115).
 - Group projects: the owner can reassign tasks and get suggested tasks to edit before saving; each member's done, open and overdue counts are shown. New `suggest-tasks` function and migration 0023 (#122, ADR 0014).
