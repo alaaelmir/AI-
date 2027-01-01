@@ -32,7 +32,7 @@ quiz, retry, delete, export), FR-4 (group projects and tasks), FR-5
 real-time chat between students, OCR for scanned PDFs, email delivery.
 
 **Added after the MVP:** AI chat about a lecture (#108, FR-3.17) and study
-rewards (#116, FR-8).
+rewards (#116, FR-8). Voice recordings to notes (#113, FR-3.20, FR-3.21).
 
 **Planned after the MVP (not built):** push notifications (#118).
 
@@ -127,6 +127,8 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | FR-3.17 | A student can ask questions about a `READY` lecture. Only matching pages are sent to the model, an answer cites those pages or says the lecture does not cover the question, and each student has **10** questions per rolling 24 hours. The conversation is not stored. |
 | FR-3.18 | The summary and quiz are written with background from the same course: its name, its syllabus, and the titles and summaries of earlier `READY` lectures, newest first. The background is size-capped inside the text limit (NFR-12), and the summary and quiz stay about the new lecture. (Could) |
 | FR-3.19 | Each new quiz question has a topic. A course lists its weak topics, under 60% correct over at least 3 answers, counting only the latest attempt of each lecture, with the lectures to revise. Quizzes made before topics are not counted. (Could) |
+| FR-3.20 | A student can record a lecture in the web app or upload an audio file (flac, mp3, mp4, m4a, ogg, wav or webm), at most **30 minutes and 25 MB**, after confirming that the lecturer and the people recorded agreed. The recording is transcribed and then gets a summary, quiz and chat like a PDF. A summary of a long transcript is made from parts of it, and the screen says so. |
+| FR-3.21 | A student can have at most 2 recordings transcribed per rolling 24 hours, with 3 attempts each; processing also counts against the FR-3.12 limit. The audio is deleted as soon as the transcript is saved, and with the recording if the student deletes it first (ADR 0013). |
 
 ### FR-9 Offline reading (Could), added after the MVP
 
@@ -370,6 +372,7 @@ noted; **Not built** = no code.
 | FR-3.17 | Done | `ask-lecture`, Study Buddy on the lecture screen (ADR 0012). |
 | FR-3.18 | Done | `_shared/course-context.ts`, used by `process-document`. Lectures processed before keep their summary and quiz. |
 | FR-3.19 | Done | `lib/weak-topics.ts`, "Weak topics" on the course screen; topics written by `process-document`. |
+| FR-3.20 to FR-3.21 | Done | `process-recording`, recording and audio upload on the Documents tab (ADR 0013). Not yet tried with real audio against Groq. |
 | FR-4.1 to FR-4.7 | Done | Groups and Project screens (owner can delete tasks and the project); membership RLS with 28 SQL assertions; assignment notifies the assignee. |
 | FR-5.1 to FR-5.5 | Done | Dashboard: "Study today" list (`lib/today.ts`), next 7 days, overdue, today's sessions, week hours, progress, assigned group tasks. |
 | FR-5.6 | Done | `ask-copilot`, card on the dashboard (ADR 0018). |
