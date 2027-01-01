@@ -59,7 +59,7 @@ MVP (what is built, see `docs/architecture.md`):
 - Authorization is Postgres RLS. Every new table gets RLS and an owner or membership policy. Clients get only the writes they need (column-level grants, no update policy where the server owns the field).
 - Anything privileged goes through an Edge Function or a security-definer SQL function, never the client.
 - PDF extraction and LLM calls never run in the client. `process-document` answers 202 and does the work after the response (ADR 0008).
-- Only `generate-plan`, `process-document`, `generate-flashcards`, `explain-answer` and `ask-lecture` call the LLM (ADR 0007, 0008, 0010 to 0012). Never call the LLM from the client, and never expose the LLM key to the app.
+- Only `generate-plan`, `process-document`, `generate-flashcards`, `explain-answer`, `ask-lecture`, `suggest-tasks` and `translate-text` call the LLM (ADR 0007, 0008, 0010 to 0012, 0014, 0016). Never call the LLM from the client, and never expose the LLM key to the app.
 - Validate LLM output with `supabase/functions/_shared/validate.ts` (plans) or `validate-doc.ts` (summary + quiz) before saving. Reject, never repair.
 - Every Edge Function checks the JWT and resource ownership.
 
