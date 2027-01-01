@@ -38,6 +38,7 @@ export default function UpcomingScreen() {
   const [due, setDue] = useState('');
   const [estHours, setEstHours] = useState('');
   const [weight, setWeight] = useState('');
+  const [grade, setGrade] = useState('');
   const [duration, setDuration] = useState('');
   const [topics, setTopics] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -101,6 +102,7 @@ export default function UpcomingScreen() {
     setDue('');
     setEstHours('');
     setWeight('');
+    setGrade('');
     setDuration('');
     setTopics('');
     setFormOpen(false);
@@ -114,9 +116,11 @@ export default function UpcomingScreen() {
     if (!dueAt) return setError('Date must be a real date like 2026-12-15.');
     const est = optionalNumber(estHours, 0, 500);
     const wt = optionalNumber(weight, 0, 100);
+    const gr = optionalNumber(grade, 0, 100);
     const dur = optionalNumber(duration, 1, 720);
     if (type === 'assignment' && est === undefined) return setError('Estimated hours must be 0 to 500.');
     if (wt === undefined) return setError('Weight must be 0 to 100.');
+    if (gr === undefined) return setError('Grade must be 0 to 100, or left blank.');
     if (type === 'exam' && (dur === undefined || (dur !== null && !Number.isInteger(dur)))) {
       return setError('Duration must be whole minutes, 1 to 720.');
     }
@@ -127,9 +131,10 @@ export default function UpcomingScreen() {
       title: title.trim(),
       due_at: dueAt.toISOString(),
       est_hours: type === 'assignment' ? est : null,
-      weight: wt, // exams too: the syllabus import saves one (#92)
+      weight: wt,
       duration_min: type === 'exam' ? dur : null,
       topics: type === 'exam' ? topics.trim() || null : null,
+      grade: gr,
     };
     const { error } = editingId
       ? await supabase.from('items').update(fields).eq('id', editingId)
@@ -147,6 +152,7 @@ export default function UpcomingScreen() {
     setDue(toDateInput(item.due_at));
     setEstHours(item.est_hours?.toString() ?? '');
     setWeight(item.weight?.toString() ?? '');
+    setGrade(item.grade?.toString() ?? '');
     setDuration(item.duration_min?.toString() ?? '');
     setTopics(item.topics ?? '');
     setFormOpen(true);
@@ -246,12 +252,15 @@ export default function UpcomingScreen() {
             <Text style={styles.meta}>
               {item.hours_logged}h logged{item.est_hours != null ? ` of ${item.est_hours}h` : ''}
               {item.weight != null ? ` · ${item.weight}%` : ''}
+              {item.grade != null ? ` · grade ${item.grade}%` : ''}
             </Text>
           )}
-          {item.type === 'exam' && (item.duration_min != null || item.topics) && (
+          {item.type === 'exam' && (item.duration_min != null || item.topics || item.weight != null || item.grade != null) && (
             <Text style={styles.meta}>
               {item.duration_min != null ? `${item.duration_min} min` : ''}
               {item.duration_min != null && item.topics ? ' · ' : ''}{item.topics ?? ''}
+              {item.weight != null ? `${item.duration_min != null || item.topics ? ' · ' : ''}${item.weight}%` : ''}
+              {item.grade != null ? `${item.duration_min != null || item.topics || item.weight != null ? ' · ' : ''}grade ${item.grade}%` : ''}
             </Text>
           )}
           {percent != null && <Text style={styles.percent}>{percent}%</Text>}
@@ -316,12 +325,14 @@ export default function UpcomingScreen() {
         </View>
         <Field label="Title" placeholder={type === 'exam' ? 'Algorithms midterm' : 'Lab 3 report'} value={title} onChangeText={setTitle} />
         <Field label="Due date" placeholder="2026-12-15" hint="Format: YYYY-MM-DD" value={due} onChangeText={setDue} />
-        <Field label="Weight (%, optional)" placeholder="20" keyboardType="numeric"
-          value={weight} onChangeText={setWeight} />
         {type === 'assignment' ? (
           <View style={styles.chips}>
             <Field style={styles.half} label="Estimated hours" placeholder="6" keyboardType="numeric"
               value={estHours} onChangeText={setEstHours} />
+            <Field style={styles.half} label="Weight (%)" placeholder="20" keyboardType="numeric"
+              value={weight} onChangeText={setWeight} />
+            <Field style={styles.half} label="Grade (%)" placeholder="optional" keyboardType="numeric"
+              value={grade} onChangeText={setGrade} />
           </View>
         ) : (
           <View style={styles.chips}>
@@ -329,6 +340,10 @@ export default function UpcomingScreen() {
               value={duration} onChangeText={setDuration} />
             <Field style={styles.half} label="Topics (optional)" placeholder="graphs, sorting" maxLength={500}
               value={topics} onChangeText={setTopics} />
+            <Field style={styles.half} label="Weight (%)" placeholder="40" keyboardType="numeric"
+              value={weight} onChangeText={setWeight} />
+            <Field style={styles.half} label="Grade (%)" placeholder="optional" keyboardType="numeric"
+              value={grade} onChangeText={setGrade} />
           </View>
         )}
         <Pressable accessibilityRole="button" style={[styles.button, saving && styles.disabled]} disabled={saving} onPress={() => submitSave(save)}>
