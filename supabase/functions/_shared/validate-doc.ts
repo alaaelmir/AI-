@@ -11,7 +11,9 @@ export const QUESTION_COUNT = 5; // FR-3.5
 // has a hard wall-clock limit, so a longer-lived PROCESSING row means it was killed.
 export const STALE_AFTER_MS = 5 * 60_000;
 
-export type QuizQuestion = { question: string; options: string[]; correct_index: number };
+// Quizzes saved before #93 have no topic; new ones must.
+export type QuizQuestion = { question: string; options: string[]; correct_index: number; topic: string };
+export const MAX_TOPIC_CHARS = 60;
 export type DocumentResult = { summary: string; quiz: QuizQuestion[] };
 
 export type DocResult = { ok: true; value: DocumentResult } | { ok: false; error: string };
@@ -52,7 +54,9 @@ export function validateDocumentResult(raw: unknown): DocResult {
     if (new Set(options.map((o) => o.toLowerCase())).size !== 4) return { ok: false, error: 'duplicate options' };
     const c = q.correct_index;
     if (typeof c !== 'number' || !Number.isInteger(c) || c < 0 || c > 3) return { ok: false, error: 'bad correct_index' };
-    quiz.push({ question: q.question.trim(), options, correct_index: c });
+    const topic = typeof q.topic === 'string' ? q.topic.trim() : '';
+    if (!topic || topic.length > MAX_TOPIC_CHARS) return { ok: false, error: 'bad topic' };
+    quiz.push({ question: q.question.trim(), options, correct_index: c, topic });
   }
   return { ok: true, value: { summary, quiz } };
 }

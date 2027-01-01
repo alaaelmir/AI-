@@ -4,10 +4,11 @@
 export const MAX_NAME_CHARS = 100;
 export const MAX_SYLLABUS_CHARS = 1500;
 export const MAX_EARLIER_CHARS = 1500;
+export const MAX_TOPICS_CHARS = 400;
 const MAX_ONE_SUMMARY_CHARS = 500;
 
 export type Course = { name: string | null; syllabus: string | null };
-export type Earlier = { title: string; summary: string | null };
+export type Earlier = { title: string; summary: string | null; quiz?: unknown };
 
 // Removes the prompt's wrapper tags, repeating until stable so a tag cannot rebuild itself.
 export function stripPromptTags(text: string): string {
@@ -23,6 +24,24 @@ export function stripPromptTags(text: string): string {
 // One line, at most max characters, without half an emoji at the cut.
 function clip(text: string | null | undefined, max: number): string {
   return stripPromptTags(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max).replace(/[\uD800-\uDBFF]$/, '');
+}
+
+// Topics of earlier quizzes, so the model names a subject the same way again (#93).
+function topicList(earlier: Earlier[]): string {
+  const seen = new Map<string, string>();
+  for (const { quiz } of earlier) {
+    for (const q of Array.isArray(quiz) ? quiz : []) {
+      const topic = typeof q?.topic === 'string' ? clip(q.topic, MAX_NAME_CHARS) : '';
+      if (topic && !seen.has(topic.toLowerCase())) seen.set(topic.toLowerCase(), topic);
+    }
+  }
+  let list = '';
+  for (const topic of seen.values()) {
+    const next = list ? `${list}; ${topic}` : topic;
+    if (next.length > MAX_TOPICS_CHARS) break;
+    list = next;
+  }
+  return list;
 }
 
 // earlier must be newest first: the oldest are the ones left out. '' when there is nothing to say.
@@ -44,5 +63,7 @@ export function buildCourseContext(course: Course | null, earlier: Earlier[]): s
     if (left < 20) break;
   }
   if (lines.length > 0) parts.push(`Earlier lectures of this course:\n${lines.join('\n')}`);
+  const topics = topicList(earlier);
+  if (topics) parts.push(`Topics used so far: ${topics}`);
   return parts.join('\n');
 }
