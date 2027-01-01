@@ -34,3 +34,14 @@ export function nextUnfinishedSession<T extends { done: boolean; starts_at: stri
 export function todaySectionIndex(dayTitles: string[], todayTitle: string): number {
   return dayTitles.indexOf(todayTitle);
 }
+
+// Done count for the Plan progress bar. Zero sessions stays 0%, never divides by zero (#101).
+export function planProgress(sessions: { done: boolean }[]): { done: number; total: number; pct: number } {
+  const total = sessions.length;
+  const done = sessions.filter((s) => s.done).length;
+  return { done, total, pct: total === 0 ? 0 : Math.round((done / total) * 100) };
+}
+
+export function isOverdueSession(session: { done: boolean; starts_at: string }, now = Date.now()): boolean {
+  return !session.done && Date.parse(session.starts_at) < now;
+}

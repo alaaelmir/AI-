@@ -5,7 +5,7 @@ import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { BusyTimes } from '../components/BusyTimes';
 import { Field, FoldingForm } from '../components/Form';
 import FocusTimer from '../components/FocusTimer';
-import { nextUnfinishedSession, planDayTitle, replaceConfirmText, sessionsToReplace, todaySectionIndex } from '../lib/plan';
+import { isOverdueSession, nextUnfinishedSession, planDayTitle, planProgress, replaceConfirmText, sessionsToReplace, todaySectionIndex } from '../lib/plan';
 import { validateReschedule } from '../lib/reschedule';
 import { card, cardShadow, chipTone, coral, green, ink, muted, tap, toneGreen } from '../lib/design';
 import { supabase } from '../lib/supabase';
@@ -177,7 +177,8 @@ export default function PlanScreen() {
     return acc;
   }, []);
 
-  const missed = sessions.filter((s) => !s.done && Date.parse(s.starts_at) < Date.now()).length;
+  const missed = sessions.filter((s) => isOverdueSession(s)).length;
+  const progress = planProgress(sessions);
   const upNext = nextUnfinishedSession(sessions);
   const todayTitle = planDayTitle(new Date().toISOString());
 
@@ -257,11 +258,14 @@ export default function PlanScreen() {
       <FocusTimer />
       <BusyTimes blocks={busyTimes} onChanged={load} />
       {missed > 0 && (
-        <Pressable accessibilityRole="button" onPress={() => setFormOpen(true)} style={styles.notice}>
-          <Text style={styles.meta}>
-            {missed} unfinished session(s) are overdue. <Text style={styles.link}>Open settings to rebalance</Text>
+        <View style={styles.overdueBanner}>
+          <Text style={styles.overdueTitle}>
+            {missed} unfinished session{missed === 1 ? '' : 's'} {missed === 1 ? 'is' : 'are'} overdue
           </Text>
-        </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => setFormOpen(true)} style={styles.secondary}>
+            <Text style={styles.link}>Reschedule overdue sessions</Text>
+          </Pressable>
+        </View>
       )}
       {error && <Text style={styles.error}>{error}</Text>}
     </>
@@ -269,6 +273,19 @@ export default function PlanScreen() {
 
   return (
     <View style={styles.container}>
+      <View style={styles.progressCard}>
+        <Text style={styles.label}>{progress.done} of {progress.total} sessions done</Text>
+        <View
+          accessibilityRole="progressbar"
+          accessibilityLabel={`${progress.done} of ${progress.total} sessions done`}
+          aria-valuemin={0}
+          aria-valuemax={progress.total}
+          aria-valuenow={progress.done}
+          style={styles.track}
+        >
+          <View style={[styles.fill, { width: `${progress.pct}%` }]} />
+        </View>
+      </View>
       {upNext && (
         <View style={styles.upNext}>
           <Text style={styles.label}>Up next</Text>
@@ -314,6 +331,7 @@ export default function PlanScreen() {
             </Pressable>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[styles.itemTitle, item.done && styles.done]}>{item.topic}</Text>
+              {isOverdueSession(item) && <Text style={styles.overdueBadge}>Overdue</Text>}
               <Text style={styles.meta}>
                 {titleOf(item.exam_id)} · {new Date(item.starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {item.duration_minutes} min
               </Text>
@@ -347,6 +365,12 @@ export default function PlanScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   notice: { marginBottom: 10 },
+  progressCard: { gap: 8, backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow },
+  track: { height: 10, borderRadius: 5, backgroundColor: '#f4f1ea', overflow: 'hidden' },
+  fill: { height: 10, borderRadius: 5, backgroundColor: coral },
+  overdueBanner: { gap: 8, backgroundColor: '#fff4f0', borderRadius: 18, padding: 14, marginBottom: 10 },
+  overdueTitle: { color: coral, fontWeight: '800' },
+  overdueBadge: { color: coral, fontWeight: '800', fontSize: 12 },
   day: { fontWeight: '800', fontSize: 16, color: ink, paddingTop: 8, paddingBottom: 8 },
   dayToday: { color: coral, backgroundColor: '#fff4f0', borderRadius: 12, paddingHorizontal: 10 },
   upNext: {
