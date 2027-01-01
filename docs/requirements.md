@@ -123,6 +123,7 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | FR-3.15 | A student studies due cards and marks each known or not. A missed card is due again at once; each correct answer in a row waits 1, 3, 7, 14, then 30 days. |
 | FR-3.16 | After submitting a quiz, a student can ask why the correct answer of a wrongly answered question is correct. The explanation is cached per question; making a new one counts against the FR-3.12 limit. |
 | FR-3.17 | A student can ask questions about a `READY` lecture. Only matching pages are sent to the model, an answer cites those pages or says the lecture does not cover the question, and each student has **10** questions per rolling 24 hours. The conversation is not stored. |
+| FR-3.18 | A student can read a lecture's summary and quiz explanations in French or Arabic (right to left), or the original. The choice is saved, translations are cached, and a new one counts against the FR-3.12 limit. |
 
 ### FR-9 Offline reading (Could), added after the MVP
 
@@ -142,6 +143,9 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | FR-4.3 | Members can create tasks (description, due date) and assign each to at most one member. |
 | FR-4.4 | The assignee or owner can update task status (`TODO`, `IN_PROGRESS`, `DONE`). |
 | FR-4.5 | The system computes project progress as `DONE` tasks / total tasks (0% if none). |
+| FR-4.6 | The owner can reassign a task that is not done to another member or to nobody. |
+| FR-4.7 | Each member's done, open and overdue task counts are shown, and overdue tasks are marked. |
+| FR-4.8 | The owner can get suggested tasks and due dates, and edits and confirms them before anything is saved. A suggestion counts against the FR-3.12 limit. |
 | FR-4.6 | An assignee receives an in-app notification when another member assigns a task to them. |
 | FR-4.7 | The owner can delete a task or the whole project; deleting a project removes its members and tasks. |
 
@@ -249,7 +253,7 @@ object is not used.
 | LLM API | Study plans, lecture summaries and quizzes | OpenAI-compatible HTTP API; Groq `openai/gpt-oss-120b`; set by `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` as Edge Function secrets |
 | Supabase Auth | Accounts and sessions | Email and password |
 | Supabase Storage | Lecture PDFs | Private `lectures` bucket, PDF only, 10 MB, per-user folder policies |
-| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0021` in `supabase/migrations/` |
+| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0023` in `supabase/migrations/` |
 | Supabase Edge Functions | LLM and privileged work | `generate-plan`, `process-document`, `reschedule-session` |
 | `pg_cron` | Deadline reminders | Scans every 15 minutes (migration `0007`; the extension must be enabled) |
 | Notifications | Reminders | In-app `notifications` rows; no email in v1; push planned after the MVP (#118) |
@@ -349,6 +353,7 @@ noted; **Not built** = no code.
 | FR-3.14 to FR-3.15 | Done | `generate-flashcards`, flashcards on the lecture screen, `lib/flashcards.ts` (ADR 0010). |
 | FR-3.16 | Done | `explain-answer`, button under a wrong quiz answer (ADR 0011). |
 | FR-3.17 | Done | `ask-lecture`, Study Buddy on the lecture screen (ADR 0012). |
+| FR-3.18 | Done | `translate-text`, language picker on the lecture screen (ADR 0016). |
 | FR-4.1 to FR-4.7 | Done | Groups and Project screens (owner can delete tasks and the project); membership RLS with 28 SQL assertions; assignment notifies the assignee. |
 | FR-5.1 to FR-5.5 | Done | Dashboard: "Study today" list (`lib/today.ts`), next 7 days, overdue, today's sessions, week hours, progress, assigned group tasks. |
 | FR-8.1 to FR-8.3 | Done | "Your progress" card on the Dashboard, settings in Profile, `lib/rewards.ts`; migration 0019, `study_rewards.sql`. |
