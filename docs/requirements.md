@@ -133,6 +133,13 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | FR-9.3 | Logging out, or signing in to another account, deletes the saved copies. |
 | FR-9.4 | Web: after one online visit the app opens without a connection (service worker). Only the app's own files are cached there, never data from Supabase. Private windows and cleared browser data lose the copies. |
 
+### FR-10 Focus and study rooms (Could), added after the MVP
+
+| ID | Requirement |
+| --- | --- |
+| FR-10.1 | A student runs a focus timer with a chosen focus length, break length, number of rounds and an optional objective. Time is computed from the clock, so a background tab or a closed screen does not change it. |
+| FR-10.2 | Finished or stopped sessions of at least one minute are saved, visible only to their owner, with totals for today and this week. |
+
 ### FR-4 Group projects (Should) — MVP
 
 | ID | Requirement |
@@ -352,6 +359,7 @@ noted; **Not built** = no code.
 | FR-4.1 to FR-4.7 | Done | Groups and Project screens (owner can delete tasks and the project); membership RLS with 28 SQL assertions; assignment notifies the assignee. |
 | FR-5.1 to FR-5.5 | Done | Dashboard: "Study today" list (`lib/today.ts`), next 7 days, overdue, today's sessions, week hours, progress, assigned group tasks. |
 | FR-8.1 to FR-8.3 | Done | "Your progress" card on the Dashboard, settings in Profile, `lib/rewards.ts`; migration 0019, `study_rewards.sql`. |
+| FR-10.1, FR-10.2 | Done | Focus timer on the Plan screen, `lib/focus.ts`, `focus_logs`. |
 | FR-9.1 to FR-9.4 | Done (web) | `lib/offline-cache.ts`, Offline screen, `public/sw.js`. Offline is detected in the browser only; a native build shows saved lectures only when loading the session fails. |
 | FR-7.1 to FR-7.3 | Done | Alerts tab; triggers on tasks and documents; dedupe key per event. |
 | FR-7.4 to FR-7.6 | Done | Migration 0020, run by the 15-minute deadline scan; switches in Profile; `reminders.sql`. |
