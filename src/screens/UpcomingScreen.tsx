@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import CourseChip from '../components/CourseChip';
 import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { ErrorNotice, Field, FoldingForm } from '../components/Form';
@@ -47,6 +47,8 @@ export default function UpcomingScreen() {
   const [error, setError] = useState<string | null>(null); // form: validation and save failures
   const [listError, setListError] = useState<string | null>(null); // list: load, done, delete, log hours
   const [formOpen, setFormOpen] = useState(false);
+  // Two columns need room for the side rail and two readable cards.
+  const columns = useWindowDimensions().width >= 900 ? 2 : 1;
   const [filter, setFilter] = useState(NO_FILTER);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   // null until loaded, or if it could not be: then no readiness line is shown.
@@ -270,6 +272,10 @@ export default function UpcomingScreen() {
       </Pressable>
       {exportNotice && <Text style={styles.meta}>{exportNotice}</Text>}
       <FlatList
+        // React Native cannot change numColumns on a mounted list.
+        key={columns}
+        numColumns={columns}
+        columnWrapperStyle={columns > 1 ? styles.columns : undefined}
         data={shown}
         ListHeaderComponent={sorted.length > 0 ? filterBar : undefined}
         scrollEventThrottle={100}
@@ -298,7 +304,7 @@ export default function UpcomingScreen() {
             ? Math.min(100, Math.round((item.hours_logged / item.est_hours) * 100))
             : null;
           return (
-            <View style={styles.row}>
+            <View style={[styles.row, columns > 1 && styles.cell]}>
               <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: item.done }}
                 accessibilityLabel={`Done: ${item.title}`}
                 onPress={() => toggle(item)} style={[styles.badge, { backgroundColor: tone.bg }]}>
@@ -329,19 +335,19 @@ export default function UpcomingScreen() {
                   <ReadinessLine result={readiness(item, prep.sessions, prep.lectures, prep.attempts)} />
                 )}
                 <View style={styles.actions}>
-                  <Pressable accessibilityRole="button" onPress={() => edit(item)} style={tap}><Text style={styles.link}>Edit</Text></Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => edit(item)} style={tap}><Text style={styles.action}>Edit</Text></Pressable>
                   {item.type === 'assignment' && (
                     <Pressable accessibilityRole="button" style={tap} onPress={() => { setLogId(logId === item.id ? null : item.id); setLogText(''); }}>
-                      <Text style={styles.link}>Log hours</Text>
+                      <Text style={styles.action}>Log hours</Text>
                     </Pressable>
                   )}
                   {deleteId === item.id ? (
                     <>
-                      <Pressable accessibilityRole="button" style={tap} onPress={() => remove(item.id)}><Text style={styles.error}>Confirm delete</Text></Pressable>
-                      <Pressable accessibilityRole="button" style={tap} onPress={() => setDeleteId(null)}><Text style={styles.link}>Cancel</Text></Pressable>
+                      <Pressable accessibilityRole="button" style={tap} onPress={() => remove(item.id)}><Text style={styles.danger}>Confirm delete</Text></Pressable>
+                      <Pressable accessibilityRole="button" style={tap} onPress={() => setDeleteId(null)}><Text style={styles.action}>Cancel</Text></Pressable>
                     </>
                   ) : (
-                    <Pressable accessibilityRole="button" style={tap} onPress={() => setDeleteId(item.id)}><Text style={styles.error}>Delete</Text></Pressable>
+                    <Pressable accessibilityRole="button" style={tap} onPress={() => setDeleteId(item.id)}><Text style={styles.danger}>Delete</Text></Pressable>
                   )}
                 </View>
                 {logId === item.id && (
@@ -388,7 +394,10 @@ const styles = StyleSheet.create({
   filterOn: { backgroundColor: ink },
   filterText: { color: ink, fontWeight: '700' },
   filterTextOn: { color: '#fff' },
-  container: { flex: 1 },
+  container: { flex: 1, width: '100%', maxWidth: 900, alignSelf: 'center' },
+  columns: { gap: 10 },
+  // The limit keeps a last card that is alone in its row at half width.
+  cell: { flex: 1, maxWidth: '50%' },
   label: { color: ink, fontWeight: '700', fontSize: 13 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choice: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
@@ -403,10 +412,13 @@ const styles = StyleSheet.create({
   noMatch: { alignItems: 'center', gap: 12 },
   row: {
     flexDirection: 'row', gap: 12, alignItems: 'flex-start',
-    backgroundColor: card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: cardShadow,
+    backgroundColor: card, borderRadius: 18, padding: 12, marginBottom: 10, boxShadow: cardShadow,
   },
   badge: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  actions: { flexDirection: 'row', gap: 14, alignItems: 'center', marginTop: 4 },
+  // Small text, but each action keeps the 44px touch target of `tap`.
+  actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, alignItems: 'center', marginBottom: -8 },
+  action: { color: coral, fontWeight: '700', fontSize: 13 },
+  danger: { color: '#b00020', fontSize: 13 },
   itemTitle: { fontWeight: '800', color: ink },
   done: { textDecorationLine: 'line-through', color: muted },
   meta: { color: muted },
