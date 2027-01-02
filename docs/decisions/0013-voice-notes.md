@@ -58,3 +58,7 @@ the account's limits page. Nothing was measured: no audio was sent to Groq.
 - Audio goes to Groq in the US and may be kept up to 30 days unless Zero Data Retention is on (see
   [groq-data-retention.md](../groq-data-retention.md)). It was turned on on 2027-01-01 (#192).
 - Lifting the limits means a paid Groq plan, and splitting audio needs the worker of ADR 0005.
+
+## Amendment
+
+The app no longer offers recording or audio upload. The function, bucket and stored lectures are unchanged, so this can be reversed in the client.

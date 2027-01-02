@@ -132,7 +132,7 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | FR-3.19 | Each new quiz question has a topic. A course lists its weak topics, under 60% correct over at least 3 answers, counting only the latest attempt of each lecture, with the lectures to revise. Quizzes made before topics are not counted. (Could) |
 | FR-3.20 | A student can record a lecture in the web app or upload an audio file (flac, mp3, mp4, m4a, ogg, wav or webm), at most **30 minutes and 25 MB**, after confirming that the lecturer and the people recorded agreed. The recording is transcribed and then gets a summary, quiz and chat like a PDF. A summary of a long transcript is made from parts of it, and the screen says so. |
 | FR-3.21 | A student can have at most 2 recordings transcribed per rolling 24 hours, with 3 attempts each; processing also counts against the FR-3.12 limit. The audio is deleted as soon as the transcript is saved, and with the recording if the student deletes it first (ADR 0013). |
-| FR-3.22 | A student can make a mock exam of 6 to 8 multiple-choice, true/false and short questions from the `READY` lectures of a course. Answers stay hidden until the attempt is submitted; the result is stored, and marks for short answers are shown as estimates. Making an exam and marking short answers share a limit of **5** runs per rolling 24 hours. (Could) |
+| FR-3.22 | A student can make a mock exam of 6 to 8 multiple-choice, true/false and short questions from the `READY` lectures of a course, or of all courses. Answers stay hidden until the attempt is submitted; the result is stored, and marks for short answers are shown as estimates. Making an exam and marking short answers share a limit of **5** runs per rolling 24 hours. (Could) |
 | FR-3.23 | A student can share a `READY` lecture with another account by email. The recipient reads its summary, quiz and flashcards, never the original file. The owner sees who has access and can revoke it. (Could) |
 | FR-3.24 | A student can ask for the examples and definitions of a `READY` lecture they own. They are written from the lecture's page text, saved, shown as sections of the summary when present, and each new request counts against the FR-3.12 limit. (Could) |
 
@@ -278,7 +278,7 @@ object is not used.
 | Transcription API | Lecture recordings | Groq Whisper, `TRANSCRIBE_MODEL` |
 | Supabase Auth | Accounts and sessions | Email and password |
 | Supabase Storage | Lecture PDFs | Private `lectures` bucket (PDF, 10 MB), `recordings` bucket (audio, 25 MB) and `avatars` bucket (jpg, png, webp, 2 MB), per-user folder policies |
-| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0036` (no `0024`) in `supabase/migrations/` |
+| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0038` (no `0024`) in `supabase/migrations/` |
 | Supabase Edge Functions | LLM and privileged work | One folder each in `supabase/functions/`; see [architecture.md](architecture.md) |
 | `pg_cron` | Deadline reminders | Scans every 15 minutes (migration `0007`; the extension must be enabled) |
 | Notifications | Reminders | In-app `notifications` rows; no email in v1; push in the Android app after the MVP (#193) |
@@ -383,10 +383,10 @@ noted; **Not built** = no code.
 | FR-3.17 | Done | `ask-lecture`, Study Buddy on the lecture screen (ADR 0012). |
 | FR-3.18 | Done | `_shared/course-context.ts`, used by `process-document`. Lectures processed before keep their summary and quiz. |
 | FR-3.19 | Done | `lib/weak-topics.ts`, "Weak topics" on the course screen; topics written by `process-document`. |
-| FR-3.20 to FR-3.21 | Done | `process-recording`, recording and audio upload on the Documents tab (ADR 0013). Not yet tried with real audio against Groq. |
-| FR-3.22 | Done | `generate-exam`, `submit-exam`, mock exam card on the course screen, migration 0030. |
+| FR-3.20 to FR-3.21 | Removed from the app | Recording and audio upload were taken off the Documents tab. `process-recording` is still deployed, for retries of earlier recordings (ADR 0013). |
+| FR-3.22 | Done | `generate-exam`, `submit-exam`, mock exam view on the Lectures page (one course or all), migrations 0030 and 0038. |
 | FR-3.23 | Done | "Share with a classmate" on the lecture screen, "Shared with me" on the Documents tab, migration 0034, `material_shares.sql`. |
-| FR-3.24 | Done | `study-notes`, "Find examples and definitions" on the summary, migration 0036, `study_notes_rls.sql` (ADR 0023). Not yet tried against Groq. |
+| FR-3.24 | Done | `study-notes`, "Find examples & definitions" on the summary, migration 0036, `study_notes_rls.sql` (ADR 0023). Not yet tried against Groq. |
 | FR-4.1 to FR-4.7 | Done | Groups and Project screens (owner can delete tasks and the project); membership RLS with 28 SQL assertions; assignment notifies the assignee. |
 | FR-4.8 | Done | `suggest-tasks`, "Suggest a task split" on the project screen (ADR 0014). |
 | FR-4.9, FR-4.10 | Done | `reassign_task()` (migration 0023); per-member counts from `lib/projects.ts`. |
@@ -422,5 +422,5 @@ Groups (and a project view, study rooms), Alerts, Profile, Offline, plus sign in
 | NFR-9 | Provider set by environment variables; the call is inline in each function, not a shared adapter. |
 | NFR-10 | Met on 2027-01-01 on a physical phone: add an item, generate a plan, and upload a PDF worked. The bottom bar, forms and dark mode were usable. Earlier check in a 390px-wide browser: the side rail becomes a labelled bottom bar. Contrast ratios and control labels are guarded by unit tests (#55, #56), and Lighthouse accessibility on the login page scored 100 (Edge, mobile). WCAG 2.1 AA remains a target. |
 | NFR-11 | `npm test` in `src/` runs unit tests (validators, dashboard maths, quiz scoring) and SQL RLS tests in PGlite. `npm run test:e2e` runs an end-to-end check (Playwright login + add course in the web build, and a script that calls each Edge Function with a test account). It needs a Supabase project and a dedicated test account, so it is not part of `npm test` or CI. |
-| NFR-12 | Met: 20 runs per student per rolling 24 hours for documents (FR-3.12) and for plans (FR-2.12). Separate limits: 2 recordings, 10 lecture questions, 10 copilot questions and 5 mock exam runs per 24 hours. |
+| NFR-12 | Cost | LLM spend bounded by FR-3.12 and FR-2.12 (20 runs/user/day each), FR-3.2 (40 pages) and an 18,000-character cap on text sent to the model. |
 | NFR-14 | Met: switch in Profile, `lib/theme.ts`. Tests check contrast and that screens and components use no hardcoded hex colours. |

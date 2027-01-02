@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
+import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, useWindowDimensions, View, type ViewInstance, Platform } from 'react-native';
 import { SaveIcon, ShareIcon } from '../components/ActionIcons';
 import Flashcards from '../components/Flashcards';
 import Quiz from '../components/Quiz';
@@ -12,6 +12,7 @@ import { PAGE_MAX } from '../lib/layout';
 import { offlineCache } from '../lib/offline';
 import { supabase } from '../lib/supabase';
 import { Doc } from '../lib/types';
+import { useHoverCards } from '../lib/hover-card';
 
 const TABS = [['summary', 'Summary'], ['ask', 'Ask'], ['cards', 'Flashcards'], ['quiz', 'Quiz'], ['share', 'Share']] as const;
 type TabId = (typeof TABS)[number][0];
@@ -66,8 +67,23 @@ export default function DocumentScreen({ doc, onBack, backLabel = 'Back to Lectu
     })();
   }, [doc.id]);
 
+  useHoverCards(c.blue);
+
+  // A pastel blue glow on hover and keyboard focus, inside the lecture page only. A filter leaves
+  // each element's own shadow and outline alone.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const style = document.createElement('style');
+    const glow = `{filter:drop-shadow(0 0 5px ${c.blue});}`;
+    style.textContent = `#lecture :focus-visible:not([data-ringless])${glow}`
+      + `@media (hover:hover){#lecture [role="button"]:hover,#lecture [role="tab"]:hover${glow}}`
+      + `#lecture textarea{border-color:${c.blue};}`;
+    document.head.appendChild(style);
+    return () => { style.remove(); };
+  }, [c.blue]);
+
   return (
-    <View style={styles.screen}>
+    <View nativeID="lecture" style={styles.screen}>
       <View style={styles.gutter}>
       <View style={styles.column}>
         <Pressable accessibilityRole="button" style={(s) => [styles.back, isHovered(s) && styles.hover]} onPress={onBack}>
@@ -117,7 +133,7 @@ export default function DocumentScreen({ doc, onBack, backLabel = 'Back to Lectu
         scrollEventThrottle={50} onScroll={(e) => onSummaryScroll.current?.(e)}>
         <View style={[styles.panel, tab !== 'summary' && styles.hidden]}>
           <SummaryWorkspace doc={doc} concepts={topics} active={tab === 'summary'} scroll={scroll} viewport={viewport}
-            onScrollRef={onSummaryScroll} choosingFormat={choosingFormat} setChoosingFormat={setChoosingFormat}
+            onScrollRef={onSummaryScroll} room={room} choosingFormat={choosingFormat} setChoosingFormat={setChoosingFormat}
             onAsk={(text) => { setDraft({ text, n: Date.now() }); open('ask'); }} />
         </View>
 
@@ -160,11 +176,11 @@ function makeStyles(c: Colors) {
   pad: { paddingTop: 8, paddingBottom: 24 },
   panel: { gap: 12 },
   hidden: { display: 'none' },
-  back: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, minHeight: 44, paddingLeft: 8, paddingRight: 14, borderRadius: 999, borderWidth: 1, borderColor: c.line, marginTop: 4, marginBottom: 10 },
+  back: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, minHeight: 44, paddingLeft: 8, paddingRight: 14, borderRadius: 999, borderWidth: 1, borderColor: c.blueLine, marginTop: 4, marginBottom: 10 },
   backIcon: { width: 28, height: 28, borderRadius: 999, backgroundColor: c.purple, alignItems: 'center', justifyContent: 'center' },
   backArrow: { color: c.onPurple, fontWeight: '800', fontSize: 15, lineHeight: 18 },
-  // A light purple wash under the pointer.
-  hover: { backgroundColor: 'rgba(185, 154, 232, 0.25)', borderColor: c.purple },
+  // A light blue wash under the pointer.
+  hover: { backgroundColor: c.blueWash, borderColor: c.blue },
   tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   tab: { minHeight: 44, minWidth: 108, paddingHorizontal: 18, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: c.cream, borderWidth: 1, borderColor: c.purple, ...({ transitionDuration: '150ms' } as object) },
   // Five tabs share one row on a phone.

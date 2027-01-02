@@ -13,10 +13,26 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ### Changed
 - Plan has the same layout as Upcoming: counts, then sessions by day, with the focus timer, busy times and streak card beside them. The exam and overdue filters are gone; overdue sessions are counted and outlined.
 - The focus timer is a card with an animated studying robot, a progress ring, reset and skip buttons, and Pomodoro, Deep Focus and Custom modes. Skipped minutes are not counted as studied. Its yellow outline glows while focusing. Past sessions are behind a History button.
+- Flashcards: the deck shows how many cards are due, learning and mastered, the next review date is clearer, studying has a smoother card flip and larger rating buttons, and each rating says when it was saved. The Edit cards list is compact, with numbered cards and small Edit and Delete buttons.
+- Quiz: clearer progress and question buttons, larger question text, clearer disabled buttons, a "Saving your score" state, and a results view with correct and incorrect totals and a Review answers button. A score reply that arrives after a retake is now ignored.
+- Share: the email field and button form one control, people with access show as profile rows with initials, and removing access asks in a dialog that names the person.
+- Study Buddy: suggestions send at once, answers are laid out as study notes with follow-up buttons, Shift+Enter adds a line, and a failed question can be retried. Formatted answers need the updated `ask-lecture` function.
+
+### Changed
+- The lecture Summary is easier to read: a centred text column, clearer sections, a contents list that stays in view (a one-line bar on phones), and the three languages grouped as one control.
+
+### Changed
+- The Lectures page has a new layout: title beside the upload button, a search bar with an icon, clearer lecture cards and a shorter upload panel in two steps. It fits phones and tablets.
+
+### Changed
 - Upcoming shows exam, assignment and due-this-week counts under the title, then the filters and every open exam and assignment. Save, edit, delete, hours and export still work.
 - Profile has Overview and Settings tabs. Overview shows the student's XP, streak, weekly goal, badges and courses. Settings keeps name, photo, rewards, notifications, dark mode and log out. `#settings` opens the Settings tab.
 
+### Removed
+- Lecture recording and audio upload from the app (FR-3.20). Recordings already transcribed still open; the backend is unchanged.
+
 ### Fixed
+- The upload form no longer keeps the last course selected, which could file a new lecture under the wrong course.
 - Quiz explanations stay in the language of the quiz: the summary language choice no longer translates them, and the AI is told which language to write in (#126).
 - Study Buddy no longer says a lecture does not cover questions such as "What are the key concepts?": it now also reads the summary, and sends pages even when no word matches (#108).
 - Proposed assignment steps can no longer be dated before today.
@@ -32,9 +48,9 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - The quiz shows one question at a time with Previous, Next and numbered buttons, asks before submitting, and ends on a results view with the percentage and each answer.
 - Quiz results show the accuracy, topics to revise and a filterable question review, and can practice only the missed questions (not saved as an attempt).
 - Study Buddy is a chat window with message bubbles, a typing indicator and the question box at the bottom.
-- Flashcards open on Study now and the deck, with the due, learning and mastered counts below; studying adds card flip, Previous, Next and Shuffle.
+- Flashcards open on one card with the number waiting and a Start studying button; studying adds card flip, Previous, Next, Shuffle and Edit cards.
 - The summary has numbered collapsible sections, a clickable contents list and key concepts, reading progress and PDF export. It opens in its original language and is translated only on request.
-- "Find examples and definitions" on the summary adds both as sections with contents links, written by the AI from the lecture (FR-3.24, migration 0036).
+- "Find examples & definitions" on the summary adds both as sections with contents links, written by the AI from the lecture (FR-3.24, migration 0036).
 - The lecture page's five tabs share one width, alignment and spacing, with a clearer back button and header.
 - The Share tab shows who has access (with confirmation before removing it), and checks the email before sharing.
 - The dashboard shows the study streak: a flame with the day count beside the greeting, and a streak card with the week and a quote that changes on each visit under the copilot. It replaces the "Your progress" card and holds the XP, weekly goal and badges.
@@ -45,6 +61,11 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - The copilot hint fits on one line, and the small flame on the Dashboard is animated.
 - Removed the "Next up" card from the dashboard: it repeated "Study today" and the calendar.
 - The copilot has an animated robot, and on wide screens sits under Next up.
+- The Lectures list is a library with search, filters, compact cards that open on click, a three-dot menu and a delete confirmation.
+- Mock exams moved from the course page to a Mock Exam view on the Lectures page, and can cover all courses (migration 0038).
+- Cards on the Lectures pages lift and gain a pastel blue edge under the mouse; no movement with reduced motion.
+- The upload form has course cards, and a drag-and-drop area for PDFs.
+- The lecture page uses pastel blue (#B9CDE9) as a second accent beside purple: borders, input outlines, hover and focus glow.
 - New look: cream pages with pastel cards, a dark sidebar with section names and Log out, and a dashboard with the calendar and day timeline on the right.
 - FR-6.3 accepts the Supabase Auth default session lifetimes (1-hour access token, single-use refresh token without expiry) and is marked Done (#194).
 - Zero Data Retention was turned on in the Groq console on 2027-01-01; the retention review and NFR-7 status record it (#192).

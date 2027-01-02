@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dueAt, dueCards, type Review, deckStats, shuffled } from './flashcards.ts';
+import { dueAt, dueCards, type Review, deckStats, shuffled, daysUntil } from './flashcards.ts';
 
 const day = 86_400_000;
 const t0 = Date.parse('2026-12-01T12:00:00.000Z');
@@ -44,4 +44,11 @@ test('shuffled keeps every item and leaves the input alone', () => {
   const items = [1, 2, 3, 4];
   assert.deepEqual(shuffled(items, () => 0), [2, 3, 4, 1]);
   assert.deepEqual(items, [1, 2, 3, 4]);
+});
+
+test('daysUntil counts calendar days, not periods of 24 hours', () => {
+  const now = new Date(2027, 0, 2, 23, 0);
+  assert.equal(daysUntil(new Date(2027, 0, 2, 23, 30).getTime(), now), 0);
+  assert.equal(daysUntil(new Date(2027, 0, 3, 0, 30).getTime(), now), 1);
+  assert.equal(daysUntil(new Date(2027, 0, 9, 8, 0).getTime(), now), 7);
 });

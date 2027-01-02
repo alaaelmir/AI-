@@ -9,7 +9,9 @@ const PAGE_CHARS = 3000; // so one long page cannot crowd out the others
 const COMMON = new Set(('a an and are as at be but by can could do does did example examples explain for from give had has have '
   + 'how i in into is it its lecture me mean means more my not of on one or page please say simple simply so some tell '
   + 'than that the their them then there these they this those to us was we were what when where which who why will with '
-  + 'would you your again about also any all explained').split(' '));
+  + 'would you your again about also any all explained '
+  // The wording of the suggested questions: the subject then comes from the earlier ones.
+  + 'another answer ask compare practice question real related something understanding world').split(' '));
 
 // Words that ask about the lecture as a whole. Slides rarely contain them, so they match no page.
 const OVERVIEW = new Set('key concept concepts main idea ideas topic topics point points overview summary summarize summarise'.split(' '));

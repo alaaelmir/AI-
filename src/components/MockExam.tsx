@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ErrorNotice } from './Form';
+import { hoverCard } from '../lib/hover-card';
 import { tap } from '../lib/design';
 import { Colors } from '../lib/theme';
 import { useTheme } from '../lib/ThemeProvider';
@@ -16,10 +17,17 @@ type Report = { score: number; total: number; report: { items: ReportItem[]; sho
 const FAILURES: Record<string, string> = {
   ProviderBusy: BUSY_MESSAGE,
   RateLimited: 'You used all 5 mock exams for the last 24 hours. Try again later.',
-  NotReady: 'Add a lecture to this course first, and wait until it is ready.',
+  NotReady: 'Add a lecture first, and wait until it is ready.',
+  // The deployed function before it accepted "all courses".
+  'course_id required': 'An exam from all courses is not available yet. Pick one course.',
 };
 
-export default function MockExam({ courseId, ready }: { courseId: string; ready: boolean }) {
+// courseId null means every course. onOpenChange tells the page while an exam is on screen.
+export default function MockExam({ courseId, ready, onOpenChange }: {
+  courseId: string | null;
+  ready: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   const [busy, setBusy] = useState(false);
@@ -29,9 +37,12 @@ export default function MockExam({ courseId, ready }: { courseId: string; ready:
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [result, setResult] = useState<Report | null>(null);
 
+  useEffect(() => { onOpenChange?.(!!examId); }, [examId]);
+  useEffect(() => { setError(null); }, [courseId]);
+
   const start = async () => {
     setBusy(true); setError(null); setResult(null);
-    const { data, error: fnError } = await supabase.functions.invoke('generate-exam', { body: { course_id: courseId } });
+    const { data, error: fnError } = await supabase.functions.invoke('generate-exam', { body: courseId ? { course_id: courseId } : {} });
     setBusy(false);
     if (fnError || !data?.exam_id) {
       const code = await fnError?.context?.json?.().then((b: { error?: string }) => b.error, () => undefined);
@@ -55,9 +66,9 @@ export default function MockExam({ courseId, ready }: { courseId: string; ready:
   };
 
   return (
-    <View style={styles.card}>
+    <View {...hoverCard} style={styles.card}>
       <Text accessibilityRole="header" style={styles.section}>Mock exam</Text>
-      <Text style={styles.meta}>A practice exam from this course's ready lectures. Answers stay hidden until you submit.</Text>
+      <Text style={styles.meta}>A practice exam from {courseId ? 'this course\'s' : 'all your'} ready lectures. Answers stay hidden until you submit.</Text>
       {!ready && <Text style={styles.meta}>Upload and process a lecture first.</Text>}
       {error && <ErrorNotice message={error} />}
       {ready && !examId && (
@@ -118,14 +129,14 @@ export default function MockExam({ courseId, ready }: { courseId: string; ready:
 
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
-  card: { backgroundColor: colors.card, borderRadius: 20, padding: 18, gap: 10, boxShadow: colors.shadow },
+  card: { backgroundColor: colors.card, borderRadius: 20, borderWidth: 1, borderColor: colors.blueLine, padding: 18, gap: 10, boxShadow: colors.shadow },
   section: { fontSize: 17, fontWeight: '800', color: colors.ink },
   meta: { color: colors.muted },
   body: { color: colors.ink, lineHeight: 22 },
   prompt: { fontWeight: '700', color: colors.ink },
   q: { gap: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.line },
-  btn: { ...tap, backgroundColor: colors.accent, borderRadius: 12, alignItems: 'center', paddingHorizontal: 14 },
-  btnText: { color: colors.onAccent, fontWeight: '800' },
+  btn: { ...tap, backgroundColor: colors.purple, borderRadius: 12, alignItems: 'center', paddingHorizontal: 14 },
+  btnText: { color: colors.onPurple, fontWeight: '800' },
   choice: { ...tap, borderWidth: 1, borderColor: colors.line, borderRadius: 12, paddingHorizontal: 12 },
   choiceOn: { borderColor: colors.accent, backgroundColor: colors.wash },
   choiceText: { color: colors.ink, fontWeight: '600' },

@@ -1,5 +1,6 @@
-// POST { course_id }
-// Makes a mock exam from the caller's READY lectures of that course (ADR 0021).
+// POST { course_id? }
+// Makes a mock exam from the caller's READY lectures of that course, or of every course when
+// no course_id is sent (ADR 0021).
 // The answer key is saved with the service role and is not returned.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { fitPages, MAX_PROMPT_CHARS, stripLectureTags } from '../_shared/validate-doc.ts';
@@ -23,8 +24,8 @@ Deno.serve(async (req) => {
   if (!auth) return json({ error: 'Unauthorized' }, 401);
 
   const body = await req.json().catch(() => null);
-  const courseId: unknown = body?.course_id;
-  if (typeof courseId !== 'string' || courseId === '') return json({ error: 'course_id required' }, 400);
+  const courseId: unknown = body?.course_id ?? null;
+  if (!body || (courseId !== null && (typeof courseId !== 'string' || courseId === ''))) return json({ error: 'BadRequest' }, 400);
 
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
     global: { headers: { Authorization: auth } },
@@ -32,12 +33,17 @@ Deno.serve(async (req) => {
   const { data: u, error: authErr } = await db.auth.getUser();
   if (authErr || !u.user) return json({ error: 'Unauthorized' }, 401);
 
-  const { data: course, error: courseErr } = await db.from('courses').select('id, name').eq('id', courseId).maybeSingle();
-  if (courseErr) return json({ error: 'DbError' }, 500);
-  if (!course) return json({ error: 'NotFound' }, 404);
+  let course: { id: string; name: string } | null = null;
+  if (courseId !== null) {
+    const found = await db.from('courses').select('id, name').eq('id', courseId).maybeSingle();
+    if (found.error) return json({ error: 'DbError' }, 500);
+    if (!found.data) return json({ error: 'NotFound' }, 404);
+    course = found.data;
+  }
 
-  const { data: docs, error: docsErr } = await db
-    .from('documents').select('id').eq('course_id', course.id).eq('status', 'READY');
+  // Row-level security keeps both queries to the caller's own lectures.
+  const ready = db.from('documents').select('id').eq('status', 'READY');
+  const { data: docs, error: docsErr } = await (course ? ready.eq('course_id', course.id) : ready);
   if (docsErr) return json({ error: 'DbError' }, 500);
   if (!docs.length) return json({ error: 'NotReady' }, 409);
 
@@ -56,13 +62,13 @@ Deno.serve(async (req) => {
   if (typeof run !== 'string') return run;
   const undoRun = () => admin.from('mock_exam_runs').delete().eq('id', run);
 
-  const questions = await askLlm(course.name, fitPages(pages.map((p) => p.text), MAX_PROMPT_CHARS), baseUrl, apiKey, model);
+  const questions = await askLlm(course?.name ?? 'all the student\'s courses', fitPages(pages.map((p) => p.text), MAX_PROMPT_CHARS), baseUrl, apiKey, model);
 
   if (questions === BUSY) { await undoRun(); return json({ error: PROVIDER_BUSY }, 503); }
   if (!questions) return json({ error: 'GenerationFailed' }, 502);
 
   const { data: exam, error: examErr } = await admin
-    .from('mock_exams').insert({ user_id: u.user.id, course_id: course.id }).select('id').single();
+    .from('mock_exams').insert({ user_id: u.user.id, course_id: course?.id ?? null }).select('id').single();
   if (examErr || !exam) return json({ error: 'DbError' }, 500);
 
   const { error: saveErr } = await admin.from('mock_exam_questions').insert(questions.map((q, i) => ({

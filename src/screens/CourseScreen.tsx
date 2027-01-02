@@ -2,7 +2,6 @@ import { useFirstLoad } from '../components/Busy';
 import AssignmentSteps from '../components/AssignmentSteps';
 import GradeCalculator from '../components/GradeCalculator';
 import ImportDeadlines from '../components/ImportDeadlines';
-import MockExam from '../components/MockExam';
 import WeakTopics from '../components/WeakTopics';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -116,7 +115,7 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
 
       <View style={styles.card}>
         <Text accessibilityRole="header" style={styles.section}>Lectures</Text>
-        {loaded && docs.length === 0 && <Text style={styles.meta}>No lecture PDFs uploaded for this course.</Text>}
+        {loaded && docs.length === 0 && <Text style={styles.meta}>No lectures uploaded for this course.</Text>}
         {docs.map((d) => (
           <Pressable key={d.id} accessibilityRole="button" accessibilityLabel={`${d.title}, ${statusLabel(d.status)}`}
             accessibilityState={{ disabled: d.status !== 'READY' }} disabled={d.status !== 'READY'}
@@ -126,8 +125,6 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
           </Pressable>
         ))}
       </View>
-
-      <MockExam courseId={course.id} ready={docs.some((d) => d.status === 'READY')} />
 
       <WeakTopics docs={docs} onOpen={setOpenId} />
     </ScrollView>

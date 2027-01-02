@@ -87,6 +87,9 @@ async function askLlm(question: string, history: Turn[], summary: string, pages:
     'The facts must come from the summary or the pages. You may make up a simple example or analogy to illustrate what they say, when asked or when it helps.',
     'A follow-up such as "give me an example" is about the subject of the earlier exchanges.',
     'List in "pages" the numbers of the pages you used. Cite the pages whose content you explained or illustrated. If only the summary holds the answer, "pages" may be empty. Only if neither the summary nor the pages deal with the subject asked about, reply with covered false, an empty answer and no pages.',
+    // The app lays this out as study notes (lib/answer-blocks.ts).
+    'Write the answer as short study notes in Markdown where it helps: "###" headings, **bold** for important terms, "-" bullets or numbered steps, ``` fences for code, and an example on its own line starting "Example:".',
+    'If asked to test the student or for a practice question, ask one question about the lecture and do not give its answer.',
     'Reply with JSON only: {"covered":boolean,"answer":string,"pages":[integer]}',
     'Earlier exchanges (JSON): ' + stripLectureTags(JSON.stringify(history)),
     'Question (JSON): ' + stripLectureTags(JSON.stringify(question)),

@@ -4,6 +4,7 @@ import { tap } from '../lib/design';
 import { Colors } from '../lib/theme';
 import { useTheme } from '../lib/ThemeProvider';
 import { QuizQuestion } from '../lib/types';
+import { hoverCard } from '../lib/hover-card';
 
 export type SharedMaterial = {
   share_id: string;
@@ -20,17 +21,17 @@ export default function SharedMaterialScreen({ item, onBack }: { item: SharedMat
   const styles = makeStyles(colors);
   const quiz = item.quiz ?? [];
   return (
-    <ScrollView contentContainerStyle={styles.pad}>
+    <ScrollView nativeID="lecture" contentContainerStyle={styles.pad}>
       <Pressable accessibilityRole="button" style={tap} onPress={onBack}><Text style={styles.link}>‹ Lectures</Text></Pressable>
       <Text accessibilityRole="header" style={styles.title}>{item.title}</Text>
-      <Text style={styles.meta}>Shared by {item.owner_name}. The original PDF is not included.</Text>
+      <Text style={styles.meta}>Shared by {item.owner_name}. The original file is not included.</Text>
       <Text accessibilityRole="header" style={styles.heading}>Summary</Text>
       <Text style={styles.body}>{item.summary ?? 'No summary.'}</Text>
       {item.cards.length > 0 && (
         <>
           <Text accessibilityRole="header" style={styles.heading}>Flashcards</Text>
           {item.cards.map((c, i) => (
-            <View key={i} style={styles.card}>
+            <View {...hoverCard} key={i} style={styles.card}>
               <Text style={styles.q}>{c.front}</Text>
               <Text style={styles.body}>{c.back}</Text>
             </View>
@@ -40,7 +41,7 @@ export default function SharedMaterialScreen({ item, onBack }: { item: SharedMat
       <Text accessibilityRole="header" style={styles.heading}>Quiz</Text>
       {quiz.length === 0 && <Text style={styles.meta}>No quiz.</Text>}
       {quiz.map((q, i) => (
-        <View key={i} style={styles.card}>
+        <View {...hoverCard} key={i} style={styles.card}>
           <Text style={styles.q}>{i + 1}. {q.question}</Text>
           {q.options.map((opt, oi) => (
             <Text key={oi} style={showAnswers && oi === q.correct_index ? styles.correct : styles.body}>
