@@ -29,6 +29,9 @@ export type Colors = {
   // The study streak: flame colours, the text on the flame, and the streak caption.
   flame: { outer: string; inner: string; number: string; text: string };
   chips: ChipTone[];
+  // Pastel purple for buttons and the active choice on the lecture page; dark text on it.
+  purple: string;
+  onPurple: string;
 };
 
 export const light: Colors = {
@@ -50,6 +53,8 @@ export const light: Colors = {
   tint: { yellow: '#f6d978', pink: '#f0bde4', olive: '#c3d184', blue: '#bfd3ea' },
   kind: { exam: '#a62c82', assignment: '#f2b705', session: '#2b5c99', task: '#566a10' },
   side: { bg: '#141414', text: '#f5eedb', muted: '#b1ac9b', on: '#f5eedb', onText: '#141414', brand: '#f0bde4' },
+  purple: '#b99ae8',
+  onPurple: '#161616',
   robot: { shell: '#ffffff', edge: '#c9c4b6', screen: '#141414', glow: '#5fe3e8' },
   flame: { outer: '#ff9600', inner: '#ffc800', number: '#2b1400', text: '#9a4d00' },
   chips: [
@@ -80,6 +85,8 @@ export const dark: Colors = {
   tint: { yellow: '#453a12', pink: '#47213e', olive: '#2e3515', blue: '#1c2d43' },
   kind: { exam: '#f0bde4', assignment: '#f6d978', session: '#bfd3ea', task: '#c3d184' },
   side: { bg: '#050505', text: '#f5eedb', muted: '#b1ac9b', on: '#f5eedb', onText: '#141414', brand: '#f0bde4' },
+  purple: '#b99ae8',
+  onPurple: '#161616',
   robot: { shell: '#ffffff', edge: '#c9c4b6', screen: '#141414', glow: '#5fe3e8' },
   flame: { outer: '#ff9600', inner: '#ffc800', number: '#2b1400', text: '#ffb347' },
   chips: [

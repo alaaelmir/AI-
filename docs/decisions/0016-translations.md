@@ -21,5 +21,9 @@ metadata, like the name.
 - One call per lecture, text and language; switching back to the original costs nothing.
 - Another language needs a code change and a new migration (the table lists the allowed ones).
 - The quiz, flashcards and chat are not translated.
+- Amended 2027-01-02: a summary opens in its original language and is translated only when the
+  student picks a language; the choice is no longer kept on the account.
+- Amended 2027-01-02: quiz explanations are no longer translated in the app. The saved language
+  choice turned them French or Arabic under an English quiz.
 - The reply is checked for shape, length and, for Arabic, script. Nothing checks that the
   translation is accurate.

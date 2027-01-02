@@ -45,6 +45,10 @@ select public._t_assert(
 select public._t_assert(
   (select count(*) from public.list_document_shares('00000000-0000-0000-0000-00000000d0b1')) = 1,
   'owner sees the share');
+select public.share_material('00000000-0000-0000-0000-00000000d0b1', 'FRIEND@share.test');
+select public._t_assert(
+  (select count(*) from public.list_document_shares('00000000-0000-0000-0000-00000000d0b1')) = 1,
+  'sharing twice keeps one share');
 select public._t_assert(public._t_fails($q$select public.share_material('00000000-0000-0000-0000-00000000d0b1', 'owner@share.test')$q$),
   'cannot share with yourself');
 select public._t_assert(public._t_fails($q$insert into public.material_shares (recipient_id, document_id) values ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-00000000d0b1')$q$),

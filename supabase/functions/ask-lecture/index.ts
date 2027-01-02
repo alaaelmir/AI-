@@ -1,5 +1,6 @@
 // POST { document_id, question, history? }
-// Answers a question about a READY lecture of the caller from the pages that match it (ADR 0012).
+// Answers a question about a READY lecture of the caller from its summary and the pages that match
+// the question (ADR 0012).
 // Answers { covered, answer, pages }. Nothing of the conversation is stored or logged.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { stripLectureTags } from '../_shared/validate-doc.ts';
@@ -39,7 +40,7 @@ Deno.serve(async (req) => {
   const { data: u, error: authErr } = await db.auth.getUser();
   if (authErr || !u.user) return json({ error: 'Unauthorized' }, 401);
 
-  const { data: doc, error: docErr } = await db.from('documents').select('id, status').eq('id', documentId).maybeSingle();
+  const { data: doc, error: docErr } = await db.from('documents').select('id, status, summary').eq('id', documentId).maybeSingle();
   if (docErr) return json({ error: 'DbError' }, 500);
   if (!doc) return json({ error: 'NotFound' }, 404);
   if (doc.status !== 'READY') return json({ error: 'NotReady' }, 409);
@@ -50,7 +51,7 @@ Deno.serve(async (req) => {
   if (!pages.length) return json({ error: 'NotReady' }, 409);
 
   const picked = pickPages(pages, question, history.map((t) => t.question), MAX_CONTEXT_CHARS);
-  // No page mentions the subject: say so without spending a request or a message.
+  // No page has any text, for example a scanned PDF.
   if (!picked.length) return json({ covered: false, answer: '', pages: [] });
 
   const baseUrl = Deno.env.get('LLM_BASE_URL');
@@ -71,25 +72,26 @@ Deno.serve(async (req) => {
   if (countErr) { await undo(); return json({ error: 'DbError' }, 500); }
   if ((count ?? 0) > MAX_MESSAGES_PER_DAY) { await undo(); return json({ error: 'RateLimited' }, 429); }
 
-  const reply = await askLlm(question, history, picked, baseUrl, apiKey, model);
+  const reply = await askLlm(question, history, doc.summary ?? '', picked, baseUrl, apiKey, model);
 
   if (reply === BUSY) { await undo(); return json({ error: PROVIDER_BUSY }, 503); }
   if (!reply) return json({ error: 'GenerationFailed' }, 502);
   return json(reply);
 });
 
-async function askLlm(question: string, history: Turn[], pages: Page[], baseUrl: string, apiKey: string, model: string): Promise<ChatReply | typeof BUSY | null> {
-  // Question, history and pages are all untrusted data.
+async function askLlm(question: string, history: Turn[], summary: string, pages: Page[], baseUrl: string, apiKey: string, model: string): Promise<ChatReply | typeof BUSY | null> {
+  // Question, history, summary and pages are all untrusted data.
   const prompt = [
-    'Answer the student\'s question about the lecture pages below. Use simple words, in at most 1000 characters.',
+    'Answer the student\'s question about the lecture below, given as its summary and some of its pages. Use simple words, in at most 1000 characters.',
     // Without this, a request for an example was refused because the pages hold none (#108).
-    'The facts must come from the pages. You may make up a simple example or analogy to illustrate what they say, when asked or when it helps.',
+    'The facts must come from the summary or the pages. You may make up a simple example or analogy to illustrate what they say, when asked or when it helps.',
     'A follow-up such as "give me an example" is about the subject of the earlier exchanges.',
-    'List in "pages" the numbers of the pages you used. Cite the pages whose content you explained or illustrated. Only if the pages do not deal with the subject asked about, reply with covered false, an empty answer and no pages.',
+    'List in "pages" the numbers of the pages you used. Cite the pages whose content you explained or illustrated. If only the summary holds the answer, "pages" may be empty. Only if neither the summary nor the pages deal with the subject asked about, reply with covered false, an empty answer and no pages.',
     'Reply with JSON only: {"covered":boolean,"answer":string,"pages":[integer]}',
     'Earlier exchanges (JSON): ' + stripLectureTags(JSON.stringify(history)),
     'Question (JSON): ' + stripLectureTags(JSON.stringify(question)),
     '<lecture>',
+    `[summary] ${stripLectureTags(summary)}`,
     ...pages.map((p) => `[page ${p.page_number}] ${stripLectureTags(p.text)}`),
     '</lecture>',
   ].join('\n');
@@ -116,7 +118,7 @@ async function askLlm(question: string, history: Turn[], pages: Page[], baseUrl:
       });
       if (rateLimited(res)) return BUSY;
       if (!res.ok) continue;
-      const reply = validateChat(JSON.parse((await res.json())?.choices?.[0]?.message?.content), sent);
+      const reply = validateChat(JSON.parse((await res.json())?.choices?.[0]?.message?.content), sent, summary !== '');
       if (reply) return reply;
     } catch {
       // timeout, network error, or non-JSON output: retry. Never log the question or lecture text.

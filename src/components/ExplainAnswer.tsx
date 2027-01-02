@@ -4,16 +4,17 @@ import { tap } from '../lib/design';
 import { Colors } from '../lib/theme';
 import { useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
-import Translated, { Language } from './Translated';
 import { BUSY_MESSAGE } from '../lib/provider';
 
 // Shown under a wrong quiz answer: asks why the correct one is correct (#126).
-export default function ExplainAnswer({ documentId, questionIndex, language }: { documentId: string; questionIndex: number; language: Language }) {
+// It is never translated, so it stays in the language of the quiz.
+export default function ExplainAnswer({ documentId, questionIndex }: { documentId: string; questionIndex: number }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(true);
 
   async function explain() {
     setBusy(true);
@@ -30,7 +31,14 @@ export default function ExplainAnswer({ documentId, questionIndex, language }: {
     setBusy(false);
   }
 
-  if (text) return <Translated documentId={documentId} questionIndex={questionIndex} language={language} original={text} />;
+  if (text) return (
+    <View>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open} style={tap} onPress={() => setOpen((v) => !v)}>
+        <Text style={styles.link}>{open ? '▾ Hide explanation' : '▸ Show explanation'}</Text>
+      </Pressable>
+      {open && <Text accessibilityLiveRegion="polite" style={styles.text}>{text}</Text>}
+    </View>
+  );
   return (
     <View>
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
@@ -43,6 +51,7 @@ export default function ExplainAnswer({ documentId, questionIndex, language }: {
 
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
+  text: { color: colors.ink, fontSize: 15, lineHeight: 24 },
   link: { color: colors.coral, fontWeight: '700' },
   error: { color: colors.danger },
 });

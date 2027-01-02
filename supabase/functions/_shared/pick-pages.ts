@@ -9,10 +9,14 @@ const PAGE_CHARS = 3000; // so one long page cannot crowd out the others
 const COMMON = new Set(('a an and are as at be but by can could do does did example examples explain for from give had has have '
   + 'how i in into is it its lecture me mean means more my not of on one or page please say simple simply so some tell '
   + 'than that the their them then there these they this those to us was we were what when where which who why will with '
-  + 'would you your again about also any all').split(' '));
+  + 'would you your again about also any all explained').split(' '));
+
+// Words that ask about the lecture as a whole. Slides rarely contain them, so they match no page.
+const OVERVIEW = new Set('key concept concepts main idea ideas topic topics point points overview summary summarize summarise'.split(' '));
+const MIN_SHARE = 200; // of each page, when the whole lecture is asked about
 
 const words = (s: string): string[] => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-const terms = (s: string): string[] => [...new Set(words(s).filter((w) => w.length > 1 && !COMMON.has(w)))];
+const terms = (s: string): string[] => [...new Set(words(s).filter((w) => w.length > 1 && !COMMON.has(w) && !OVERVIEW.has(w)))];
 
 export function pickPages(pages: Page[], question: string, earlier: string[], maxChars: number): Page[] {
   const written = pages
@@ -20,9 +24,10 @@ export function pickPages(pages: Page[], question: string, earlier: string[], ma
     .filter((p) => p.text);
   // "Give me an example" names no subject, so the earlier questions supply it.
   const own = terms(question);
-  const query = own.length ? own : terms(earlier.join(' '));
+  const overview = !own.length && words(question).some((w) => OVERVIEW.has(w));
+  const query = own.length || overview ? own : terms(earlier.join(' '));
 
-  let ranked = written;
+  let ranked: Page[] = [];
   if (query.length) {
     const counts = written.map((p) => {
       const c = new Map<string, number>();
@@ -38,10 +43,18 @@ export function pickPages(pages: Page[], question: string, earlier: string[], ma
       .map((x) => x.p);
   }
 
+  // No subject, or a subject no page names (a synonym, another language): send a piece of every
+  // page and let the model decide whether the lecture covers it.
+  let pageChars = PAGE_CHARS;
+  if (!ranked.length) {
+    ranked = written;
+    pageChars = Math.min(PAGE_CHARS, Math.max(MIN_SHARE, Math.floor(maxChars / (written.length || 1))));
+  }
+
   const picked: Page[] = [];
   let left = maxChars;
   for (const p of ranked) {
-    const text = p.text.slice(0, Math.min(PAGE_CHARS, left)).replace(/[\uD800-\uDBFF]$/, '');
+    const text = p.text.slice(0, Math.min(pageChars, left)).replace(/[\uD800-\uDBFF]$/, '');
     if (!text) break;
     picked.push({ page_number: p.page_number, text });
     left -= text.length;

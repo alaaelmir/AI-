@@ -12,6 +12,8 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Profile has Overview and Settings tabs. Overview shows the student's XP, streak, weekly goal, badges and courses. Settings keeps name, photo, rewards, notifications, dark mode and log out. `#settings` opens the Settings tab.
 
 ### Fixed
+- Quiz explanations stay in the language of the quiz: the summary language choice no longer translates them, and the AI is told which language to write in (#126).
+- Study Buddy no longer says a lecture does not cover questions such as "What are the key concepts?": it now also reads the summary, and sends pages even when no word matches (#108).
 - CI rejects a migration numbered at or below the latest on main, stops early if a Windows runner would use WSL, and cancels outdated runs of a PR (#195).
 - When the shared AI rate limit is reached, the app says the service is busy and the run does not count against the daily limit (#204).
 - Dark mode now covers the dashboard cards, course cards, study rooms, lecture tools, quiz choices and project members, which stayed light or unreadable (#196).
@@ -19,11 +21,17 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Upcoming cards fill the screen width on a phone instead of running off the edge (#88).
 
 ### Changed
-- The Performance card holds a green study hours card and a yellow quiz scores card, with clearer titles.
-- The streak card moved to the Plan tab; the flame on the Dashboard opens it.
-- Calendar dots and bars match the card colours; assignments are yellow.
-- The copilot hint fits on one line, and the small flame on the Dashboard is animated.
-- The dashboard shows the study streak: a flame with the day count beside the greeting, and a streak card with the week and a quote that changes on each visit. It replaces the "Your progress" card and holds the XP, weekly goal and badges.
+- The lecture page has tabs (Summary, Ask, Flashcards, Quiz, Share) instead of one long page, a narrower reading column and a summary split into paragraphs.
+- Studying flashcards shows which card you are on, a progress bar and how many remain.
+- The quiz shows one question at a time with Previous, Next and numbered buttons, asks before submitting, and ends on a results view with the percentage and each answer.
+- Quiz results show the accuracy, topics to revise and a filterable question review, and can practice only the missed questions (not saved as an attempt).
+- Study Buddy is a chat window with message bubbles, a typing indicator and the question box at the bottom.
+- Flashcards open on Study now and the deck, with the due, learning and mastered counts below; studying adds card flip, Previous, Next and Shuffle.
+- The summary has numbered collapsible sections, a clickable contents list and key concepts, reading progress and PDF export. It opens in its original language and is translated only on request.
+- "Find examples and definitions" on the summary adds both as sections with contents links, written by the AI from the lecture (FR-3.24, migration 0036).
+- The lecture page's five tabs share one width, alignment and spacing, with a clearer back button and header.
+- The Share tab shows who has access (with confirmation before removing it), and checks the email before sharing.
+- The dashboard shows the study streak: a flame with the day count beside the greeting, and a streak card with the week and a quote that changes on each visit under the copilot. It replaces the "Your progress" card and holds the XP, weekly goal and badges.
 - Removed the "Next up" card from the dashboard: it repeated "Study today" and the calendar.
 - The copilot has an animated robot, and on wide screens sits under Next up.
 - New look: cream pages with pastel cards, a dark sidebar with section names and Log out, and a dashboard with the calendar and day timeline on the right.

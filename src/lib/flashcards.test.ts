@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dueAt, dueCards, type Review } from './flashcards.ts';
+import { dueAt, dueCards, type Review, deckStats, shuffled } from './flashcards.ts';
 
 const day = 86_400_000;
 const t0 = Date.parse('2026-12-01T12:00:00.000Z');
@@ -27,4 +27,21 @@ test('dueCards lists what is due, longest waiting first and new cards last', () 
   const cards = ['new', 'later', 'old', 'missed'].map((id) => ({ id }));
   const reviews = [review('later', 0, true), review('old', -10, true), review('missed', 0, false)];
   assert.deepEqual(dueCards(cards, reviews, new Date(t0 + day / 2)).map((c) => c.id), ['old', 'missed', 'new']);
+});
+
+test('deckStats: mastered needs three in a row, a miss sends a card back to learning', () => {
+  const review = (card_id: string, knew: boolean, day: number) => ({ card_id, knew, created_at: `2026-01-0${day}T00:00:00Z` });
+  const cards = [{ id: 'new' }, { id: 'twice' }, { id: 'thrice' }, { id: 'missed' }];
+  const reviews = [
+    review('twice', true, 1), review('twice', true, 2),
+    review('thrice', true, 1), review('thrice', true, 2), review('thrice', true, 3),
+    review('missed', true, 1), review('missed', true, 2), review('missed', true, 3), review('missed', false, 4),
+  ];
+  assert.deepEqual(deckStats(cards, reviews), { learning: 2, mastered: 1 });
+});
+
+test('shuffled keeps every item and leaves the input alone', () => {
+  const items = [1, 2, 3, 4];
+  assert.deepEqual(shuffled(items, () => 0), [2, 3, 4, 1]);
+  assert.deepEqual(items, [1, 2, 3, 4]);
 });
