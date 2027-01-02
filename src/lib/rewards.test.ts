@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { badgeBoard, badges, currentStreak, longestStreak, totalXp, weekXp, type XpEvent } from './rewards.ts';
+import { badgeBoard, badges, currentStreak, longestStreak, nextQuote, totalXp, weekDays, weekXp, type XpEvent } from './rewards.ts';
 
 // Thursday 2026-12-31, local noon.
 const now = new Date(2026, 11, 31, 12);
