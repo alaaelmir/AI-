@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { badges, currentStreak, nextQuote, weekDays, longestStreak, totalXp, weekXp, type XpEvent } from './rewards.ts';
+import { badgeBoard, badges, currentStreak, longestStreak, nextQuote, totalXp, weekDays, weekXp, type XpEvent } from './rewards.ts';
 
 // Thursday 2026-12-31, local noon.
 const now = new Date(2026, 11, 31, 12);
@@ -38,6 +38,8 @@ test('badges follow the rules and streak badges stay after the streak ends', () 
   assert.equal(currentStreak(events, now), 0);
   assert.equal(longestStreak(events), 5);
   assert.ok(badges([on(1, 'item', 500)]).includes('500 XP'));
+  assert.deepEqual(badgeBoard([]).map((b) => b.earned), [false, false, false, false, false, false]);
+  assert.equal(badgeBoard(events).filter((b) => b.earned).length, 3);
 });
 
 test('the week row marks the days with points, Monday first, and today', () => {

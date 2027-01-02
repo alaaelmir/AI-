@@ -73,7 +73,7 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | `submit-exam` | Grades a mock exam. Choice questions are marked exactly; short answers are AI estimates. The report is stored only after submit (ADR 0021). |
 | `suggest-subtasks` | Drafts steps for an assignment the caller owns, within the daily lecture limit, validates them with `_shared/validate-subtasks.ts`, saves nothing (ADR 0022). |
 | `send-push` | Called on a schedule with `PUSH_SECRET`; sends unsent notifications to registered phones with generic text (ADR 0017). |
-| Storage | Private `lectures` bucket, PDF only, 10 MB, objects under `<user_id>/`. |
+| Storage | Private `lectures` bucket, PDF only, 10 MB, objects under `<user_id>/`. Private `avatars` bucket, jpg, png or webp, 2 MB, one file per student. |
 | Storage (audio) | Private `recordings` bucket, audio types only, 25 MB, objects under `<user_id>/`. Emptied after transcription. |
 | Notifications | `notifications` rows created only by triggers and `create_deadline_notifications()` (`pg_cron`). The app polls and lets the student mark them read. |
 | Dashboard | Computed in the client from the student's own rows (`src/lib/dashboard.ts`); no server module. |
@@ -83,7 +83,7 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | Path | Contents |
 | --- | --- |
 | `src/` | Expo app: `App.tsx`, `screens/`, `components/`, `lib/` |
-| `supabase/migrations/` | `0001` to `0034` (no `0024`): schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations, syllabus, chat limit, study rewards, reminders, busy times, translations, task reassignment, focus timer, study rooms, copilot limit, recordings, push tokens, mock exams, emergency study, item grades, material shares |
+| `supabase/migrations/` | `0001` to `0035` (no `0024`): schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations, syllabus, chat limit, study rewards, reminders, busy times, translations, task reassignment, focus timer, study rooms, copilot limit, recordings, push tokens, mock exams, emergency study, item grades, material shares, profile photos |
 | `supabase/functions/` | `generate-plan`, `reschedule-session`, `process-document`, `process-recording`, `send-push`, `generate-exam`, `submit-exam`, and `_shared/` validators with tests |
 | `supabase/tests/` | SQL tests run on PGlite by `npm test` |
 
@@ -112,7 +112,7 @@ defaulting to `auth.uid()`.
 | `quiz_attempts` | A submitted quiz | Answers, score, total. A trigger calculates score and total; clients send only the answers. |
 | `document_jobs` | One row per processing run | Rate limit (20 per 24 h). Service role only. |
 | `recording_runs` | One row per transcription attempt | 2 recordings per 24 h, 3 attempts each. Service role only. |
-| `profiles` | Name and email | Written by triggers on `auth.users`; visible to people sharing a project. |
+| `profiles` | Name, email and optional photo path | Name and email are written by triggers on `auth.users`. The owner can set `avatar_path`. Visible to people sharing a project. The photo file is in the private `avatars` bucket. |
 | `group_projects`, `project_members`, `tasks` | Group work | Access by membership. Members are added only through `add_project_member`. `group_projects.course_label` copies the course code for display, because members cannot read the owner's courses. Only the owner can delete a task or the project. `tasks.completed_at` follows the `DONE` status, set by a trigger. |
 | `notifications` | In-app notifications | Types `DEADLINE`, `TASK_ASSIGNED`, `DOCUMENT_READY`, `EXAM_SOON`, `MISSED_SESSION`, `BEHIND`. Unique `dedupe_key` per user. |
 | `notification_settings` | On/off switch per notification type | Owner reads and edits. A trigger drops switched-off types. |

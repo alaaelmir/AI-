@@ -1,23 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import CourseChip from '../components/CourseChip';
+import { useCallback, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
-import { ErrorNotice, Field, FoldingForm } from '../components/Form';
-import { daysLeft, formatDue, parseDueDate } from '../lib/dates';
+import { ErrorNotice } from '../components/Form';
+import { daysLeft, parseDueDate } from '../lib/dates';
 import { downloadTextFile } from '../lib/export-summary';
 import { buildCalendar, calendarEvents } from '../lib/ics';
-import { filterUpcoming, groupUpcoming, openUpcoming, UpcomingFilter } from '../lib/upcoming';
+import { dueLabel, filterUpcoming, groupUpcoming, openUpcoming, UpcomingFilter } from '../lib/upcoming';
 import { readiness, ReadinessAttempt, ReadinessLecture, ReadinessSession } from '../lib/readiness';
-import { courseMark, tap } from '../lib/design';
+import { tap } from '../lib/design';
 import { chipTone } from '../lib/theme';
 import { useTheme } from '../lib/ThemeProvider';
 import type { Colors } from '../lib/theme';
 import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course, ITEM_COLUMNS, Item } from '../lib/types';
-
-const NO_FILTER: Required<UpcomingFilter> = { type: 'all', courseId: 'all', status: 'all' };
-const TYPE_FILTERS = [['all', 'All'], ['assignment', 'Assignments'], ['exam', 'Exams']] as const;
-const STATUS_FILTERS = [['all', 'Any date'], ['upcoming', 'Upcoming'], ['overdue', 'Overdue']] as const;
 
 // Empty string -> null; otherwise a number in [min, max], else undefined (invalid).
 function optionalNumber(text: string, min: number, max: number): number | null | undefined {
@@ -32,7 +27,12 @@ function toDateInput(dueAt: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-export default function UpcomingScreen() {
+function dateParts(dueAt: string): { day: string; month: string } {
+  const d = new Date(dueAt);
+  return { day: String(d.getDate()), month: d.toLocaleString('en', { month: 'short' }) };
+}
+
+export default function UpcomingScreen({ onOpenCourses, onOpenPlan }: { onOpenCourses: () => void; onOpenPlan: () => void }) {
   const { colors: c } = useTheme();
   const styles = makeStyles(c);
   const [items, setItems] = useState<Item[]>([]);
@@ -53,9 +53,10 @@ export default function UpcomingScreen() {
   const [error, setError] = useState<string | null>(null); // form: validation and save failures
   const [listError, setListError] = useState<string | null>(null); // list: load, done, delete, log hours
   const [formOpen, setFormOpen] = useState(false);
-  // Two columns need room for the side rail and two readable cards.
-  const columns = useWindowDimensions().width >= 900 ? 2 : 1;
-  const [filter, setFilter] = useState(NO_FILTER);
+  const { width } = useWindowDimensions();
+  const phone = width < 720;
+  const stacked = width < 1100;
+  const [filter, setFilter] = useState<UpcomingFilter>({ type: 'all' });
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   // null until loaded, or if it could not be: then no readiness line is shown.
   const [prep, setPrep] = useState<{
@@ -111,6 +112,7 @@ export default function UpcomingScreen() {
     setDuration('');
     setTopics('');
     setFormOpen(false);
+    setError(null);
   }
 
   async function save() {
@@ -191,109 +193,77 @@ export default function UpcomingScreen() {
     load();
   }
 
-  const liveCourses = courses.filter((c) => !c.archived);
-  const codeOf = (id: string) => courses.find((c) => c.id === id)?.code ?? '';
+  const liveCourses = courses.filter((course) => !course.archived);
+  const courseName = (id: string) => {
+    const course = courses.find((entry) => entry.id === id);
+    return course?.name || course?.code || '';
+  };
+  const toneOf = (id: string) => chipTone(c, Math.max(0, liveCourses.findIndex((course) => course.id === id)));
   const sorted = openUpcoming(items, courses);
   const shown = filterUpcoming(sorted, filter);
-  const filtering = filter.type !== 'all' || filter.courseId !== 'all' || filter.status !== 'all';
-
-  const filterBar = (
-    <View style={styles.filters}>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Filter by type" style={styles.chips}>
-        {TYPE_FILTERS.map(([value, label]) => (
-          <FilterChip key={value} label={label} selected={filter.type === value}
-            onPress={() => setFilter({ ...filter, type: value })} />
-        ))}
-      </View>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Filter by course" style={styles.chips}>
-        <FilterChip label="All courses" selected={filter.courseId === 'all'}
-          onPress={() => setFilter({ ...filter, courseId: 'all' })} />
-        {liveCourses.map((c, index) => (
-          <CourseChip key={c.id} code={c.code} name={c.name} index={index} selected={filter.courseId === c.id}
-            onPress={() => setFilter({ ...filter, courseId: c.id })} />
-        ))}
-      </View>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Filter by status" style={styles.chips}>
-        {STATUS_FILTERS.map(([value, label]) => (
-          <FilterChip key={value} label={label} selected={filter.status === value}
-            onPress={() => setFilter({ ...filter, status: value })} />
-        ))}
-      </View>
-      {filtering && (
-        <Pressable accessibilityRole="button" style={tap} onPress={() => setFilter(NO_FILTER)}>
-          <Text style={styles.link}>Clear filters</Text>
-        </Pressable>
-      )}
-    </View>
-  );
+  const sections = groupUpcoming(shown);
+  const examCount = sorted.filter((item) => item.type === 'exam').length;
+  const assignmentCount = sorted.filter((item) => item.type === 'assignment').length;
+  const weekCount = sorted.filter((item) => {
+    const left = daysLeft(item.due_at);
+    return left >= 0 && left <= 7;
+  }).length;
+  const examTone = c.chips[0];
+  const assignmentTone = c.chips[2];
 
   function renderCard(item: Item) {
     const left = daysLeft(item.due_at);
-    const overdue = !item.done && left < 0;
-    const course = courses.find((c) => c.id === item.course_id);
-    const tone = chipTone(c, Math.max(0, liveCourses.findIndex((c) => c.id === item.course_id)));
+    const overdue = left < 0;
+    const exam = item.type === 'exam';
+    const kind = exam ? examTone : assignmentTone;
+    const parts = dateParts(item.due_at);
     const percent = item.type === 'assignment' && item.est_hours
       ? Math.min(100, Math.round((item.hours_logged / item.est_hours) * 100))
       : null;
     return (
-      <View key={item.id} style={[styles.row, columns > 1 ? styles.cell : styles.full]}>
-        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: item.done }}
-          accessibilityLabel={`Done: ${item.title}`}
-          onPress={() => toggle(item)} style={[styles.badge, { backgroundColor: tone.bg }]}>
-          <Text style={{ color: tone.fg, fontWeight: '800' }}>{item.done ? '✓' : courseMark(course?.name ?? '', course?.code ?? '')}</Text>
-        </Pressable>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={[styles.itemTitle, item.done && styles.done]}>
-            {item.title} ({item.type})
-          </Text>
-          <View style={styles.due}>
-            <Text style={styles.meta}>
-              {codeOf(item.course_id)} · {formatDue(item.due_at)}
-              {item.done || overdue ? '' : ` · ${left} day(s) left`}
-            </Text>
-            {overdue && <Text style={styles.overdue}>Overdue</Text>}
+      <View key={item.id} style={[styles.item, overdue && styles.itemOverdue]}>
+        <View style={[styles.date, { backgroundColor: overdue ? c.warm : kind.bg }]}>
+          <Text style={[styles.dateDay, { color: overdue ? c.danger : kind.fg }]}>{parts.day}</Text>
+          <Text style={[styles.dateMonth, { color: overdue ? c.danger : kind.fg }]}>{parts.month}</Text>
+        </View>
+        <View style={styles.itemBody}>
+          <View style={styles.itemTop}>
+            <Text style={styles.itemTitle}>{item.title}</Text>
+            <Text style={[styles.when, overdue && styles.overdue]}>{dueLabel(left)}</Text>
           </View>
+          <Text style={styles.meta}>
+            {[
+              exam ? 'Exam' : 'Assignment',
+              courseName(item.course_id),
+              exam && item.duration_min != null ? `${item.duration_min} min` : '',
+              item.weight != null ? `${item.weight}% of grade` : '',
+            ].filter(Boolean).join(' · ')}
+          </Text>
           {item.type === 'assignment' && (
             <Text style={styles.meta}>
               {item.hours_logged}h logged{item.est_hours != null ? ` of ${item.est_hours}h` : ''}
-              {item.weight != null ? ` · ${item.weight}%` : ''}
+              {percent != null ? ` · ${percent}%` : ''}
               {item.grade != null ? ` · grade ${item.grade}%` : ''}
             </Text>
           )}
-          {item.type === 'exam' && (item.duration_min != null || item.topics || item.weight != null || item.grade != null) && (
+          {item.type === 'exam' && (item.topics || item.grade != null) && (
             <Text style={styles.meta}>
-              {item.duration_min != null ? `${item.duration_min} min` : ''}
-              {item.duration_min != null && item.topics ? ' · ' : ''}{item.topics ?? ''}
-              {item.weight != null ? `${item.duration_min != null || item.topics ? ' · ' : ''}${item.weight}%` : ''}
-              {item.grade != null ? `${item.duration_min != null || item.topics || item.weight != null ? ' · ' : ''}grade ${item.grade}%` : ''}
+              {item.topics ?? ''}
+              {item.grade != null ? `${item.topics ? ' · ' : ''}grade ${item.grade}%` : ''}
             </Text>
           )}
-          {percent != null && <Text style={styles.percent}>{percent}%</Text>}
-          {item.type === 'exam' && !item.done && prep && (
+          {item.type === 'exam' && prep && (
             <ReadinessLine result={readiness(item, prep.sessions, prep.lectures, prep.attempts)} />
           )}
-          <View style={styles.actions}>
-            <Pressable accessibilityRole="button" onPress={() => edit(item)} style={tap}><Text style={styles.action}>Edit</Text></Pressable>
-            {item.type === 'assignment' && (
-              <Pressable accessibilityRole="button" style={tap} onPress={() => { setLogId(logId === item.id ? null : item.id); setLogText(''); }}>
-                <Text style={styles.action}>Log hours</Text>
-              </Pressable>
-            )}
-            {deleteId === item.id ? (
-              <>
-                <Pressable accessibilityRole="button" style={tap} onPress={() => remove(item.id)}><Text style={styles.danger}>Confirm delete</Text></Pressable>
-                <Pressable accessibilityRole="button" style={tap} onPress={() => setDeleteId(null)}><Text style={styles.action}>Cancel</Text></Pressable>
-              </>
-            ) : (
-              <Pressable accessibilityRole="button" style={tap} onPress={() => setDeleteId(item.id)}><Text style={styles.danger}>Delete</Text></Pressable>
-            )}
-          </View>
+          <ItemActions item={item} deleteId={deleteId} onDone={() => toggle(item)} onEdit={() => edit(item)}
+            onLog={() => { setLogId(logId === item.id ? null : item.id); setLogText(''); }}
+            onDelete={() => setDeleteId(item.id)} onConfirmDelete={() => remove(item.id)} onCancelDelete={() => setDeleteId(null)} />
           {logId === item.id && (
-            <View style={styles.actions}>
-              <TextInput accessibilityLabel="Hours worked" style={[styles.input, styles.half]} placeholder="Hours worked" keyboardType="numeric"
-                value={logText} onChangeText={setLogText} />
-              <Pressable accessibilityRole="button" style={[styles.button, logging && styles.disabled]} disabled={logging} onPress={() => submitLog(() => logHours(item))}>
-                <Text style={styles.buttonText}>{logging ? 'Saving…' : 'Add'}</Text>
+            <View style={styles.logRow}>
+              <TextInput accessibilityLabel="Hours worked" style={styles.input} placeholder="Hours worked" keyboardType="numeric"
+                placeholderTextColor={c.muted} value={logText} onChangeText={setLogText} />
+              <Pressable accessibilityRole="button" style={[styles.pri, logging && styles.disabled]} disabled={logging} onPress={() => submitLog(() => logHours(item))}>
+                <Text style={styles.priText}>{logging ? 'Saving…' : 'Add'}</Text>
               </Pressable>
             </View>
           )}
@@ -302,94 +272,241 @@ export default function UpcomingScreen() {
     );
   }
 
-  return (
-    <View style={styles.container}>
-      <FoldingForm
-        open={formOpen || (loaded && items.length === 0)}
-        onToggle={(next) => (next ? setFormOpen(true) : reset())}
-        openLabel="New exam or assignment"
-        title={editingId ? 'Edit item' : 'New exam or assignment'}
-      >
-        <Text style={styles.label}>Course</Text>
+  const form = formOpen ? (
+    <View style={[styles.form, stacked && styles.formStacked]}>
+      <View style={styles.formHead}>
+        <Text style={styles.formTitle}>{editingId ? 'Edit exam or assignment' : 'New exam or assignment'}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close form" onPress={reset} style={tap}>
+          <Text style={styles.close}>Close</Text>
+        </Pressable>
+      </View>
+      <View style={styles.seg}>
+        {(['exam', 'assignment'] as const).map((value) => {
+          const on = type === value;
+          const exam = value === 'exam';
+          return (
+            <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: on }}
+              onPress={() => setType(value)}
+              style={[styles.segBtn, on && { backgroundColor: exam ? examTone.bg : assignmentTone.bg, borderColor: exam ? examTone.fg : assignmentTone.fg }]}>
+              <Text style={[styles.segText, on && { color: exam ? examTone.fg : assignmentTone.fg }]}>{exam ? 'Exam' : 'Assignment'}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={styles.lab}>Course</Text>
+      {liveCourses.length === 0 ? (
+        <Text style={styles.meta}>
+          No courses yet.{' '}
+          <Text accessibilityRole="link" onPress={onOpenCourses} style={styles.link}>Courses</Text>
+        </Text>
+      ) : (
         <View style={styles.chips}>
-          {liveCourses.map((c, index) => (
-            <CourseChip key={c.id} code={c.code} name={c.name} index={index} selected={courseId === c.id} onPress={() => setCourseId(c.id)} />
-          ))}
-        </View>
-        <View style={styles.chips}>
-          {(['exam', 'assignment'] as const).map((t) => {
-            const tone = t === 'exam' ? c.chips[0] : c.chips[2];
-            const on = type === t;
+          {liveCourses.map((course) => {
+            const on = courseId === course.id;
+            const tone = toneOf(course.id);
             return (
-              <Pressable key={t} accessibilityRole="radio" accessibilityState={{ checked: on }}
-                onPress={() => setType(t)} style={[styles.choice, { backgroundColor: on ? tone.fg : tone.bg }]}>
-                <Text style={{ color: on ? c.onAccent : tone.fg, fontWeight: '700' }}>{t}</Text>
+              <Pressable key={course.id} accessibilityRole="radio" accessibilityState={{ checked: on }}
+                accessibilityLabel={course.name || course.code} onPress={() => setCourseId(course.id)}
+                style={[styles.chip, on && { backgroundColor: tone.bg, borderColor: tone.fg }]}>
+                <Text style={[styles.chipText, on && { color: tone.fg }]}>{course.name || course.code}</Text>
               </Pressable>
             );
           })}
         </View>
-        <Field label="Title" placeholder={type === 'exam' ? 'Algorithms midterm' : 'Lab 3 report'} value={title} onChangeText={setTitle} />
-        <Field label="Due date" placeholder="2026-12-15" hint="Format: YYYY-MM-DD" value={due} onChangeText={setDue} />
-        {type === 'assignment' ? (
-          <View style={styles.chips}>
-            <Field style={styles.half} label="Estimated hours" placeholder="6" keyboardType="numeric"
-              value={estHours} onChangeText={setEstHours} />
-            <Field style={styles.half} label="Weight (%)" placeholder="20" keyboardType="numeric"
-              value={weight} onChangeText={setWeight} />
-            <Field style={styles.half} label="Grade (%)" placeholder="optional" keyboardType="numeric"
-              value={grade} onChangeText={setGrade} />
-          </View>
-        ) : (
-          <View style={styles.chips}>
-            <Field style={styles.half} label="Duration (minutes)" placeholder="90" keyboardType="numeric"
-              value={duration} onChangeText={setDuration} />
-            <Field style={styles.half} label="Topics (optional)" placeholder="graphs, sorting" maxLength={500}
-              value={topics} onChangeText={setTopics} />
-            <Field style={styles.half} label="Weight (%)" placeholder="40" keyboardType="numeric"
-              value={weight} onChangeText={setWeight} />
-            <Field style={styles.half} label="Grade (%)" placeholder="optional" keyboardType="numeric"
-              value={grade} onChangeText={setGrade} />
-          </View>
-        )}
-        <Pressable accessibilityRole="button" style={[styles.button, saving && styles.disabled]} disabled={saving} onPress={() => submitSave(save)}>
-          <Text style={styles.buttonText}>{saving ? 'Saving…' : editingId ? 'Save changes' : 'Add'}</Text>
-        </Pressable>
-        {editingId && <Pressable accessibilityRole="button" onPress={reset} style={tap}><Text style={styles.link}>Cancel edit</Text></Pressable>}
-        {error && <Text style={styles.error}>{error}</Text>}
-      </FoldingForm>
-      {listError && <ErrorNotice message={listError} onRetry={load} />}
-      <Pressable accessibilityRole="button" style={[tap, exporting && styles.disabled]} disabled={exporting || !loaded}
-        onPress={() => submitExport(exportCalendar)}>
-        <Text style={styles.link}>{exporting ? 'Exporting…' : 'Export calendar (.ics)'}</Text>
+      )}
+      <Field label="Title" placeholder={type === 'exam' ? 'Algorithms midterm' : 'Lab 3 report'} value={title} onChangeText={setTitle} />
+      <View style={styles.two}>
+        <View style={styles.grow}>
+          <Field label="Due date" placeholder="2026-12-15" value={due} onChangeText={setDue} />
+          <Text style={styles.hint}>Format: YYYY-MM-DD</Text>
+        </View>
+        <View style={styles.grow}>
+          {type === 'exam' ? (
+            <Field label="Duration (minutes)" placeholder="90" keyboardType="numeric" value={duration} onChangeText={setDuration} />
+          ) : (
+            <Field label="Estimated hours" placeholder="6" keyboardType="numeric" value={estHours} onChangeText={setEstHours} />
+          )}
+        </View>
+      </View>
+      {type === 'exam' && (
+        <Field label="Topics (optional)" placeholder="graphs, sorting" maxLength={500} value={topics} onChangeText={setTopics} />
+      )}
+      <View style={styles.two}>
+        <View style={styles.grow}>
+          <Field label="Weight (%)" placeholder={type === 'exam' ? '40' : '20'} keyboardType="numeric" value={weight} onChangeText={setWeight} />
+        </View>
+        <View style={styles.grow}>
+          <Field label="Grade (%)" placeholder="optional" keyboardType="numeric" value={grade} onChangeText={setGrade} />
+        </View>
+      </View>
+      <Pressable accessibilityRole="button" style={[styles.pri, styles.addBtn, saving && styles.disabled]} disabled={saving} onPress={() => submitSave(save)}>
+        <Text style={styles.priText}>{saving ? 'Saving…' : editingId ? 'Save changes' : 'Add'}</Text>
       </Pressable>
+      {error && <Text style={styles.error}>{error}</Text>}
+    </View>
+  ) : null;
+
+  return (
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
+      <View style={[styles.header, phone && styles.headerPhone]}>
+        <View style={styles.headerText}>
+          <Text accessibilityRole="header" style={[styles.pageTitle, phone && styles.pageTitlePhone]}>Upcoming</Text>
+          <Text style={styles.subtitle}>
+            {loaded && sorted.length > 0
+              ? `${examCount} exam${examCount === 1 ? '' : 's'} and ${assignmentCount} assignment${assignmentCount === 1 ? '' : 's'}, soonest first.`
+              : 'Your exams and assignments, soonest first.'}
+          </Text>
+        </View>
+        <View style={[styles.acts, phone && styles.actsPhone]}>
+          <Pressable accessibilityRole="button" style={[styles.sec, phone && styles.actPhone, (exporting || !loaded) && styles.disabled]}
+            disabled={exporting || !loaded} onPress={() => submitExport(exportCalendar)}>
+            <Text style={styles.secText}>{exporting ? 'Exporting…' : 'Export calendar'}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" style={[styles.pri, phone && styles.actPhone]} onPress={() => setFormOpen(true)}>
+            <Text style={styles.priText}>Add</Text>
+          </Pressable>
+        </View>
+      </View>
       {exportNotice && <Text style={styles.meta}>{exportNotice}</Text>}
-      <FlatList
-        data={groupUpcoming(shown)}
-        ListHeaderComponent={sorted.length > 0 ? filterBar : undefined}
-        scrollEventThrottle={100}
-        onScroll={(e) => {
-          // Fold a fresh form away once the user scrolls the list; an edit in progress stays open.
-          if (formOpen && !editingId && e.nativeEvent.contentOffset.y > 24) setFormOpen(false);
-        }}
-        keyExtractor={(section) => section.title}
-        ListEmptyComponent={!loaded ? <Loading /> : sorted.length === 0 ? (
-          <Text style={styles.empty}>Nothing upcoming.</Text>
-        ) : (
-          // There are items, so the filters hid all of them.
-          <View style={styles.noMatch}>
-            <Text style={styles.empty}>No items match these filters</Text>
-            <Pressable accessibilityRole="button" style={styles.button} onPress={() => setFilter(NO_FILTER)}>
-              <Text style={styles.buttonText}>Clear filters</Text>
-            </Pressable>
+      {listError && <ErrorNotice message={listError} onRetry={load} />}
+      {loaded && (
+        <View style={styles.counts}>
+          <View style={[styles.count, { backgroundColor: examTone.bg }]}>
+            <Text style={[styles.countNum, { color: examTone.fg }]}>{examCount}</Text>
+            <Text style={[styles.countLabel, { color: examTone.fg }]}>Exams</Text>
           </View>
-        )}
-        renderItem={({ item: section }) => (
-          <View>
-            <Text accessibilityRole="header" style={styles.heading}>{section.title} ({section.items.length})</Text>
-            <View style={styles.grid}>{section.items.map(renderCard)}</View>
+          <View style={[styles.count, { backgroundColor: assignmentTone.bg }]}>
+            <Text style={[styles.countNum, { color: assignmentTone.fg }]}>{assignmentCount}</Text>
+            <Text style={[styles.countLabel, { color: assignmentTone.fg }]}>Assignments</Text>
           </View>
-        )}
-      />
+          <View style={[styles.count, { backgroundColor: c.tint.blue }]}>
+            <Text style={[styles.countNum, { color: c.ink }]}>{weekCount}</Text>
+            <Text style={[styles.countLabel, { color: c.ink }]}>Due this week</Text>
+          </View>
+        </View>
+      )}
+      <View style={[styles.grid, stacked && styles.gridStacked]}>
+        {stacked && form}
+        <View style={styles.mainCol}>
+          {!loaded ? <Loading /> : sorted.length === 0 ? (
+            <View style={styles.empty}>
+              <Text style={styles.emptyTitle}>Nothing upcoming</Text>
+              <Text style={styles.emptyText}>Add an exam or assignment and it will appear here, soonest first.</Text>
+              <Pressable accessibilityRole="button" style={styles.pri} onPress={() => setFormOpen(true)}>
+                <Text style={styles.priText}>Add</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <>
+              <View style={styles.filters}>
+                {([['all', 'All'], ['exam', 'Exams'], ['assignment', 'Assignments']] as const).map(([value, label]) => {
+                  const on = (filter.type ?? 'all') === value;
+                  return (
+                    <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: on }}
+                      onPress={() => setFilter({ ...filter, type: value })} style={[styles.filter, on && styles.filterOn]}>
+                      <Text style={[styles.filterText, on && styles.filterTextOn]}>{label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              {liveCourses.length > 1 && (
+                <View style={styles.filters}>
+                  <Pressable accessibilityRole="radio" accessibilityState={{ checked: (filter.courseId ?? 'all') === 'all' }}
+                    onPress={() => setFilter({ ...filter, courseId: 'all' })}
+                    style={[styles.filter, (filter.courseId ?? 'all') === 'all' && styles.filterOn]}>
+                    <Text style={[styles.filterText, (filter.courseId ?? 'all') === 'all' && styles.filterTextOn]}>All courses</Text>
+                  </Pressable>
+                  {liveCourses.map((course) => {
+                    const on = filter.courseId === course.id;
+                    return (
+                      <Pressable key={course.id} accessibilityRole="radio" accessibilityState={{ checked: on }}
+                        onPress={() => setFilter({ ...filter, courseId: course.id })} style={[styles.filter, on && styles.filterOn]}>
+                        <Text style={[styles.filterText, on && styles.filterTextOn]}>{course.name || course.code}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              )}
+              {shown.length === 0 ? (
+                <Text style={styles.meta}>No items match this filter.</Text>
+              ) : sections.map((section) => (
+                <View key={section.title} style={styles.section}>
+                  <View style={styles.group}>
+                    <Text accessibilityRole="header" style={styles.groupTitle}>{section.title}</Text>
+                    <Text style={styles.groupCount}>{section.items.length} {section.items.length === 1 ? 'item' : 'items'}</Text>
+                  </View>
+                  <View style={styles.list}>{section.items.map(renderCard)}</View>
+                </View>
+              ))}
+              {sorted.some((item) => item.type === 'exam') && (
+                <Pressable accessibilityRole="button" onPress={onOpenPlan} style={styles.planLink}>
+                  <Text style={styles.link}>Open Plan to schedule study for the next exam</Text>
+                </Pressable>
+              )}
+            </>
+          )}
+        </View>
+        {!stacked && form}
+      </View>
+    </ScrollView>
+  );
+}
+
+function ItemActions({ item, deleteId, onDone, onEdit, onLog, onDelete, onConfirmDelete, onCancelDelete }: {
+  item: Item;
+  deleteId: string | null;
+  onDone: () => void;
+  onEdit: () => void;
+  onLog: () => void;
+  onDelete: () => void;
+  onConfirmDelete: () => void;
+  onCancelDelete: () => void;
+}) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
+  return (
+    <View style={styles.actions}>
+      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: item.done }}
+        accessibilityLabel={`Done: ${item.title}`} onPress={onDone} style={styles.doneBtn}>
+        <Text style={styles.doneText}>Done</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={onEdit} style={styles.editBtn}>
+        <Text style={styles.action}>Edit</Text>
+      </Pressable>
+      {item.type === 'assignment' && (
+        <Pressable accessibilityRole="button" style={styles.editBtn} onPress={onLog}>
+          <Text style={styles.action}>Log hours</Text>
+        </Pressable>
+      )}
+      <View style={styles.actionGap} />
+      {deleteId === item.id ? (
+        <>
+          <Pressable accessibilityRole="button" style={styles.deleteBtn} onPress={onConfirmDelete}><Text style={styles.danger}>Confirm delete</Text></Pressable>
+          <Pressable accessibilityRole="button" style={styles.editBtn} onPress={onCancelDelete}><Text style={styles.action}>Cancel</Text></Pressable>
+        </>
+      ) : (
+        <Pressable accessibilityRole="button" style={styles.deleteBtn} onPress={onDelete}><Text style={styles.danger}>Delete</Text></Pressable>
+      )}
+    </View>
+  );
+}
+
+function Field({ label, hint, ...input }: {
+  label: string;
+  hint?: string;
+  placeholder?: string;
+  value: string;
+  onChangeText: (text: string) => void;
+  keyboardType?: 'numeric';
+  maxLength?: number;
+}) {
+  const { colors: c } = useTheme();
+  const styles = makeStyles(c);
+  return (
+    <View style={styles.field}>
+      <Text style={styles.lab}>{label}</Text>
+      <TextInput accessibilityLabel={label} placeholderTextColor={c.muted} {...input} style={styles.input} />
+      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
   );
 }
@@ -407,59 +524,85 @@ function ReadinessLine({ result }: { result: ReturnType<typeof readiness> }) {
   );
 }
 
-function FilterChip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  const { colors: c } = useTheme();
-  const styles = makeStyles(c);
-  return (
-    <Pressable accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={onPress}
-      style={[styles.choice, selected ? styles.filterOn : styles.filterOff]}>
-      <Text style={[styles.filterText, selected && styles.filterTextOn]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 function makeStyles(c: Colors) {
   return StyleSheet.create({
-  filters: { gap: 8, marginBottom: 12 },
-  filterOff: { backgroundColor: c.card },
-  filterOn: { backgroundColor: c.ink },
-  filterText: { color: c.ink, fontWeight: '700' },
+  scroll: { flex: 1 },
+  container: { width: '100%', paddingBottom: 28, gap: 18 },
+  header: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' },
+  headerPhone: { alignItems: 'stretch' },
+  headerText: { flexShrink: 1 },
+  pageTitle: { fontSize: 32, lineHeight: 36, fontWeight: '800', color: c.ink },
+  pageTitlePhone: { fontSize: 26, lineHeight: 30 },
+  subtitle: { color: c.muted, marginTop: 6, fontSize: 15 },
+  acts: { flexDirection: 'row', gap: 10 },
+  actsPhone: { width: '100%' },
+  actPhone: { flex: 1 },
+  pri: { minHeight: 46, paddingHorizontal: 20, borderRadius: 23, backgroundColor: c.ink, alignItems: 'center', justifyContent: 'center' },
+  priText: { color: c.onAccent, fontWeight: '700' },
+  sec: { minHeight: 46, paddingHorizontal: 20, borderRadius: 23, borderWidth: 1.5, borderColor: c.ink, alignItems: 'center', justifyContent: 'center' },
+  secText: { color: c.ink, fontWeight: '700' },
+  grid: { flexDirection: 'row', alignItems: 'flex-start', gap: 20 },
+  gridStacked: { flexDirection: 'column' },
+  mainCol: { flex: 1, minWidth: 0, width: '100%', gap: 16 },
+  counts: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  count: { flexGrow: 1, flexBasis: 140, minWidth: 140, minHeight: 96, borderRadius: 22, padding: 16, justifyContent: 'space-between' },
+  countNum: { fontSize: 28, lineHeight: 30, fontWeight: '800' },
+  countLabel: { fontWeight: '700', fontSize: 13 },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  filter: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, borderWidth: 1.5, borderColor: c.line, alignItems: 'center', justifyContent: 'center', backgroundColor: c.card },
+  filterOn: { backgroundColor: c.ink, borderColor: c.ink },
+  filterText: { fontWeight: '700', color: c.ink },
   filterTextOn: { color: c.onAccent },
-  container: { flex: 1, width: '100%', maxWidth: 900, alignSelf: 'center' },
-  heading: { color: c.ink, fontWeight: '800', fontSize: 16, marginTop: 6, marginBottom: 8 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 },
-  due: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  overdue: {
-    color: c.onAccent, backgroundColor: c.danger, borderRadius: 999, overflow: 'hidden',
-    paddingHorizontal: 8, paddingVertical: 2, fontSize: 11, fontWeight: '800',
-  },
-  full: { width: '100%' },
-  // The limit keeps a last card that is alone in its row at half width.
-  cell: { flexGrow: 1, flexBasis: '48%', maxWidth: '49.4%' },
-  label: { color: c.ink, fontWeight: '700', fontSize: 13 },
+  section: { gap: 10 },
+  group: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  groupTitle: { fontSize: 18, fontWeight: '800', color: c.ink },
+  groupCount: { color: c.muted, fontSize: 13, fontWeight: '700' },
+  list: { gap: 10 },
+  item: { backgroundColor: c.card, borderRadius: 20, padding: 14, flexDirection: 'row', gap: 14, boxShadow: c.shadow },
+  itemOverdue: { borderWidth: 1.5, borderColor: c.danger },
+  date: { width: 58, height: 62, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  dateDay: { fontSize: 22, lineHeight: 24, fontWeight: '800' },
+  dateMonth: { fontSize: 12, fontWeight: '700' },
+  itemBody: { flex: 1, minWidth: 0, gap: 6 },
+  itemTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' },
+  itemTitle: { flex: 1, fontSize: 17, fontWeight: '700', color: c.ink },
+  when: { fontSize: 13, fontWeight: '700', color: c.ink },
+  form: { width: 360, backgroundColor: c.card, borderRadius: 22, padding: 20, gap: 12, boxShadow: c.shadow },
+  formStacked: { width: '100%' },
+  formHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  formTitle: { fontSize: 18, fontWeight: '800', color: c.ink, flexShrink: 1 },
+  close: { color: c.ink, fontWeight: '700' },
+  seg: { flexDirection: 'row', gap: 8 },
+  segBtn: { flex: 1, minHeight: 44, borderRadius: 22, borderWidth: 1.5, borderColor: c.line, alignItems: 'center', justifyContent: 'center' },
+  segText: { fontWeight: '700', color: c.ink },
+  lab: { fontWeight: '700', fontSize: 14, color: c.ink, marginBottom: 6 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  choice: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
-  input: { backgroundColor: c.cream, borderRadius: 16, padding: 14, fontSize: 16, color: c.ink },
-  half: { flex: 1, minWidth: 120 },
-  button: { backgroundColor: c.coral, borderRadius: 999, padding: 14, alignItems: 'center' },
-  disabled: { opacity: 0.6 },
-  buttonText: { color: c.onAccent, fontWeight: '700' },
-  link: { color: c.coral, fontWeight: '700' },
+  chip: { minHeight: 44, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1.5, borderColor: c.line, alignItems: 'center', justifyContent: 'center' },
+  chipText: { fontWeight: '700', fontSize: 14, color: c.ink },
+  field: { marginBottom: 0 },
+  input: { minHeight: 44, borderWidth: 1.5, borderColor: c.line, borderRadius: 14, paddingHorizontal: 12, color: c.ink, backgroundColor: 'transparent', fontSize: 15 },
+  hint: { fontSize: 13, color: c.muted, marginTop: 4 },
+  two: { flexDirection: 'row', gap: 12 },
+  grow: { flex: 1, minWidth: 0 },
+  addBtn: { marginTop: 4 },
+  empty: { backgroundColor: c.card, borderRadius: 22, paddingVertical: 48, paddingHorizontal: 24, alignItems: 'center', gap: 12, boxShadow: c.shadow },
+  emptyTitle: { fontSize: 22, fontWeight: '800', color: c.ink },
+  emptyText: { color: c.muted, textAlign: 'center', maxWidth: 420 },
+  meta: { color: c.muted, fontSize: 14 },
+  link: { color: c.ink, fontWeight: '700' },
   error: { color: c.danger },
-  empty: { color: c.muted, textAlign: 'center', marginTop: 24 },
-  noMatch: { alignItems: 'center', gap: 12 },
-  row: {
-    flexDirection: 'row', gap: 12, alignItems: 'flex-start',
-    backgroundColor: c.card, borderRadius: 18, padding: 12, marginBottom: 10, boxShadow: c.shadow,
-  },
-  badge: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  // Small text, but each action keeps the 44px touch target of `tap`.
-  actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, alignItems: 'center', marginBottom: -8 },
-  action: { color: c.coral, fontWeight: '700', fontSize: 13 },
-  danger: { color: c.danger, fontSize: 13 },
-  itemTitle: { fontWeight: '800', color: c.ink },
-  done: { textDecorationLine: 'line-through', color: c.muted },
-  meta: { color: c.muted },
+  overdue: { color: c.danger, fontWeight: '700' },
   percent: { color: c.green, fontWeight: '800' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
+  actionGap: { flexGrow: 1, minWidth: 8 },
+  doneBtn: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: c.ink, alignItems: 'center', justifyContent: 'center' },
+  doneText: { color: c.onAccent, fontWeight: '700', fontSize: 13 },
+  editBtn: { minHeight: 44, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1.5, borderColor: c.line, alignItems: 'center', justifyContent: 'center' },
+  deleteBtn: { minHeight: 44, paddingHorizontal: 14, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  planLink: { minHeight: 44, justifyContent: 'center' },
+  action: { color: c.ink, fontWeight: '700', fontSize: 13 },
+  danger: { color: c.danger, fontSize: 13, fontWeight: '700' },
+  logRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  disabled: { opacity: 0.6 },
   });
 }

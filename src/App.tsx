@@ -80,10 +80,10 @@ function AppShell() {
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     const style = document.createElement('style');
-    style.textContent = ':focus{outline:2px solid #5c4dff;outline-offset:2px;}';
+    style.textContent = `:focus{outline:2px solid ${colors.ink};outline-offset:2px;}`;
     document.head.appendChild(style);
     return () => { style.remove(); };
-  }, []);
+  }, [colors.ink]);
 
   // Before the loading check: offline, restoring an expired session can take a long time.
   if (savedUser && ((!online && (!session || startedOffline.current)) || (failed && !session))) {

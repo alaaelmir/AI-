@@ -29,14 +29,14 @@ export function filterUpcoming(items: Item[], filter: UpcomingFilter = {}, now =
     && (status === 'all' || (!i.done && (Date.parse(i.due_at) <= now.getTime() - DAY_MS) === (status === 'overdue'))));
 }
 
-export type UpcomingSection = { title: 'Overdue' | 'This week' | 'Later'; items: Item[] };
+export type UpcomingSection = { title: 'Overdue' | 'Next 7 days' | 'Later'; items: Item[] };
 
-// Overdue as in filterUpcoming; "This week" is what daysLeft() shows as 0 to 7 days.
+// Overdue as in filterUpcoming; "Next 7 days" is what daysLeft() shows as 0 to 7 days.
 // The order inside a section is kept, and empty sections are left out.
 export function groupUpcoming(items: Item[], now = new Date()): UpcomingSection[] {
   const sections: UpcomingSection[] = [
     { title: 'Overdue', items: [] },
-    { title: 'This week', items: [] },
+    { title: 'Next 7 days', items: [] },
     { title: 'Later', items: [] },
   ];
   for (const i of items) {
@@ -44,4 +44,27 @@ export function groupUpcoming(items: Item[], now = new Date()): UpcomingSection[
     sections[left <= -DAY_MS ? 0 : left <= 7 * DAY_MS ? 1 : 2].items.push(i);
   }
   return sections.filter((s) => s.items.length > 0);
+}
+
+// Card and summary copy. today and tomorrow replace "in 0 days" and "in 1 day".
+export function dueLabel(days: number): string {
+  if (days < 0) return 'overdue';
+  if (days === 0) return 'today';
+  if (days === 1) return 'tomorrow';
+  return `in ${days} days`;
+}
+
+export function dueDateText(dueAt: string): string {
+  const d = new Date(dueAt);
+  const weekday = d.toLocaleString('en', { weekday: 'short' });
+  const month = d.toLocaleString('en', { month: 'short' });
+  return `${weekday} ${d.getDate()} ${month}`;
+}
+
+// The featured card is the first item that is not a full day overdue.
+// The list under it keeps the same order and leaves that item out, so it is not shown twice.
+export function splitFeatured(items: Item[], now = new Date()): { featured: Item | null; rest: Item[] } {
+  if (items.length === 0) return { featured: null, rest: [] };
+  const featured = items.find((i) => Date.parse(i.due_at) > now.getTime() - DAY_MS) ?? items[0];
+  return { featured, rest: items.filter((i) => i.id !== featured.id) };
 }
