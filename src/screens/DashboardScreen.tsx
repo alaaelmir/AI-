@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Copilot from '../components/Copilot';
 import Flame from '../components/Flame';
-import StreakCard from '../components/StreakCard';
 import Performance from '../components/Performance';
 import { ErrorNotice } from '../components/Form';
 import { CalendarEntry, dayKey, groupByDay, monthGrid, shiftMonth } from '../lib/calendar';
@@ -20,10 +19,10 @@ type OpenTab = 'upcoming' | 'plan' | 'profile' | 'groups';
 
 function kindOf(c: Colors): Record<CalendarEntry['kind'], { color: string; tint: string; label: string; dest: OpenTab }> {
   return {
-    exam: { color: c.chips[0].fg, tint: c.tint.pink, label: 'Exam', dest: 'upcoming' },
-    assignment: { color: c.green, tint: c.tint.yellow, label: 'Assignment', dest: 'upcoming' },
-    session: { color: c.accent, tint: c.tint.blue, label: 'Study', dest: 'plan' },
-    task: { color: c.teal, tint: c.tint.olive, label: 'Group task', dest: 'groups' },
+    exam: { color: c.kind.exam, tint: c.tint.pink, label: 'Exam', dest: 'upcoming' },
+    assignment: { color: c.kind.assignment, tint: c.tint.yellow, label: 'Assignment', dest: 'upcoming' },
+    session: { color: c.kind.session, tint: c.tint.blue, label: 'Study', dest: 'plan' },
+    task: { color: c.kind.task, tint: c.tint.olive, label: 'Group task', dest: 'groups' },
   };
 }
 const LOAD_FAILED = 'Could not load your week. Check your connection and try again.';
@@ -147,10 +146,11 @@ export default function DashboardScreen({ name, email, onOpen }: {
           <Text style={styles.meta}>{today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
         </View>
         {rewards && (
-          <View style={styles.streakBadge} accessible accessibilityLabel={`Streak: ${currentStreak(rewards.events, today)} days`}>
-            <Flame size={28} />
+          <Pressable accessibilityRole="button" onPress={() => onOpen('plan')} style={[styles.streakBadge, tap]}
+            accessibilityLabel={`Streak: ${currentStreak(rewards.events, today)} days. Open the streak card on the Plan tab`}>
+            <Flame size={28} flicker />
             <Text style={styles.streakCount}>{currentStreak(rewards.events, today)}</Text>
-          </View>
+          </Pressable>
         )}
       </View>
 
@@ -178,7 +178,6 @@ export default function DashboardScreen({ name, email, onOpen }: {
         </View>
 
         {!wide && <Copilot />}
-      {!wide && rewards && <StreakCard events={rewards.events} goal={rewards.goal} now={today} />}
 
         <Performance courses={courses} items={items} sessions={sessions} logs={logs} docs={docs}
           attempts={attempts} failed={analyticsFailed} />
@@ -255,7 +254,6 @@ export default function DashboardScreen({ name, email, onOpen }: {
         </View>
 
         {wide && <Copilot />}
-        {wide && rewards && <StreakCard events={rewards.events} goal={rewards.goal} now={today} />}
         </View>
       </View>
     </ScrollView>

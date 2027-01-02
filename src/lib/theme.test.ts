@@ -15,6 +15,11 @@ function check(name: string, colors: typeof light) {
   for (const bg of Object.values(colors.tint)) {
     for (const text of [colors.ink, colors.muted]) assert.ok(contrast(text, bg) >= 4.5, `${name}: ${text} on tint ${bg}`);
   }
+  // Assignment is a true yellow by request: a darker one reads as brown. It is named in the legend.
+  const { assignment: _yellow, ...marks } = colors.kind;
+  for (const mark of Object.values(marks)) {
+    for (const bg of [colors.card, colors.tint.pink]) assert.ok(contrast(mark, bg) >= 3, `${name}: calendar mark ${mark} on ${bg}`);
+  }
   const { flame } = colors;
   assert.ok(contrast(flame.text, colors.card) >= 4.5, `${name}: streak caption`);
   for (const bg of [flame.outer, flame.inner]) assert.ok(contrast(flame.number, bg) >= 4.5, `${name}: number on flame`);

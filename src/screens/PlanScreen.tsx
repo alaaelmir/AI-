@@ -5,10 +5,12 @@ import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { BusyTimes } from '../components/BusyTimes';
 import { Field, FoldingForm } from '../components/Form';
 import FocusTimer from '../components/FocusTimer';
+import StreakCard from '../components/StreakCard';
 import { isOverdueSession, nextUnfinishedSession, planDayTitle, planProgress, replaceConfirmText, sessionsToReplace, todaySectionIndex } from '../lib/plan';
 import { DEFAULT_FILTER, PlanFilter, planDays, planWeek, relativeDay, sessionStatus } from '../lib/plan-view';
 import { validateReschedule } from '../lib/reschedule';
 import { courseMark, tap } from '../lib/design';
+import { DEFAULT_WEEKLY_GOAL, XpEvent } from '../lib/rewards';
 import { chipTone } from '../lib/theme';
 import { useTheme } from '../lib/ThemeProvider';
 import type { Colors } from '../lib/theme';
@@ -68,9 +70,11 @@ export default function PlanScreen() {
   const [openedDays, setOpenedDays] = useState<ReadonlySet<string>>(new Set<string>());
   // Same breakpoint as Upcoming: room for the side rail and two readable cards.
   const columns = useWindowDimensions().width >= 900 ? 2 : 1;
+  // null hides the card: rewards are switched off, or could not be loaded.
+  const [rewards, setRewards] = useState<{ events: XpEvent[]; goal: number } | null>(null);
 
   const load = useCallback(async () => {
-    const [e, s, b, p] = await Promise.all([
+    const [e, s, b, p, ev, rs] = await Promise.all([
       supabase.from('items').select(ITEM_COLUMNS)
         .eq('type', 'exam').eq('done', false).gt('due_at', new Date().toISOString()).order('due_at'),
       supabase.from('study_sessions').select('id, exam_id, topic, starts_at, duration_minutes, done')
@@ -80,8 +84,14 @@ export default function PlanScreen() {
         if (!data.user) return { data: null, error: null };
         return supabase.from('profiles').select('emergency_study').eq('id', data.user.id).maybeSingle();
       }),
+      // Newest first: the API caps the rows, and the streak and week need the recent ones.
+      supabase.from('xp_events').select('kind, points, created_at').order('created_at', { ascending: false }),
+      supabase.from('reward_settings').select('enabled, weekly_goal').maybeSingle(),
     ]);
     if (!p.error) setEmergency(p.data?.emergency_study === true);
+    setRewards(ev.error || rs.error || rs.data?.enabled === false
+      ? null
+      : { events: (ev.data ?? []) as XpEvent[], goal: rs.data?.weekly_goal ?? DEFAULT_WEEKLY_GOAL });
     // Reported inside its own section: the plan itself can still be shown.
     setBusyTimes(b.error ? null : b.data ?? []);
     if (e.error || s.error) { setError('Could not load your plan. Check your connection and try again.'); return; }
@@ -228,7 +238,8 @@ export default function PlanScreen() {
     : days;
 
   useEffect(() => {
-    if (!loaded || scrolledToToday.current || days.length === 0) return;
+    // A narrow screen keeps the streak card at the top of the list, so it does not jump past it.
+    if (!loaded || columns === 1 || scrolledToToday.current || days.length === 0) return;
     const index = todaySectionIndex(days.map((d) => d.title), todayTitle);
     if (index < 0) return;
     // Wait a tick so the section headers exist before the list jumps to today.
@@ -238,7 +249,7 @@ export default function PlanScreen() {
       listRef.current?.scrollToLocation({ sectionIndex: index, itemIndex: 0, animated: true });
     }, 250);
     return () => clearTimeout(timer);
-  }, [loaded, days, todayTitle]);
+  }, [loaded, columns, days, todayTitle]);
 
   const titleOf = (id: string) => (names.exams.find((x) => x.id === id) ?? exams.find((e) => e.id === id))?.title ?? 'Exam';
   const liveCourses = names.courses.filter((c) => !c.archived);
@@ -306,8 +317,11 @@ export default function PlanScreen() {
     </View>
   );
 
+  const streakCard = rewards && <StreakCard events={rewards.events} goal={rewards.goal} now={now} />;
+
   const settings = (
     <>
+      {columns === 1 && streakCard && <View style={styles.streakInList}>{streakCard}</View>}
       <FoldingForm
         open={formOpen || (loaded && sessions.length === 0)}
         onToggle={setFormOpen}
@@ -453,6 +467,8 @@ export default function PlanScreen() {
 
   return (
     <View style={styles.container}>
+      <View style={columns > 1 && styles.topRow}>
+      <View style={columns > 1 && styles.topMain}>
       <View style={styles.progressCard}>
         <Text style={styles.label}>{progress.done} of {progress.total} sessions done</Text>
         <View
@@ -480,6 +496,9 @@ export default function PlanScreen() {
           </Pressable>
         </View>
       )}
+      </View>
+      {columns > 1 && streakCard && <View style={styles.streakSide}>{streakCard}</View>}
+      </View>
       <SectionList
         ref={listRef}
         // A SectionList has no columns, so each of its items is one row of cards.
@@ -552,6 +571,10 @@ function makeStyles(c: Colors) {
   cards: { flexDirection: 'row', gap: 10 },
   weekNav: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 14 },
   cell: { flex: 1 },
+  topRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  topMain: { flex: 1 },
+  streakSide: { width: 320, marginBottom: 10 },
+  streakInList: { marginBottom: 10 },
   // The card's side padding counts towards its width, so the empty half needs the same.
   spacer: { paddingHorizontal: 14 },
   notice: { marginBottom: 10 },
