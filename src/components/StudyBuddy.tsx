@@ -30,9 +30,9 @@ const FAILURES: Record<string, string> = {
 };
 
 // Questions about one lecture (#108). The conversation lives only as long as this screen.
-export default function StudyBuddy({ documentId, unit = 'page', height, draft }: {
+export default function StudyBuddy({ documentId, unit, height, draft }: {
   documentId: string;
-  unit?: string; // what the file is made of: page, slide or section
+  unit: string; // what the file is made of: page, slide or section
   height: number;
   draft: { text: string; n: number } | null; // a question to put in the box, not to send
 }) {

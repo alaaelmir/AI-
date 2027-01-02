@@ -13,7 +13,8 @@ import MockExam from '../components/MockExam';
 import { filterLectures, LectureFilter, RECENT_DAYS } from '../lib/lectures';
 import { useTheme } from '../lib/ThemeProvider';
 import type { Colors } from '../lib/theme';
-import { isStale, MAX_UPLOAD_BYTES, validateUpload } from '../lib/quiz';
+import { isStale, MAX_UPLOAD_BYTES, TOO_LARGE, validateUpload } from '../lib/quiz';
+import { FILE_TYPES, fileType } from '../lib/file-types';
 import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course, DOC_COLUMNS, Doc } from '../lib/types';
 import DocumentScreen from './DocumentScreen';
@@ -120,7 +121,11 @@ export default function DocumentsScreen() {
   async function upload() {
     setError(null);
     if (!courseId) return setError('Pick a course first (add one in the Courses tab).');
-    const picked = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
+    const picked = await DocumentPicker.getDocumentAsync({
+      // A browser filters best by extension; phones only know MIME types.
+      type: Object.entries(FILE_TYPES).map(([ext, t]) => (Platform.OS === 'web' ? `.${ext}` : t.mime)),
+      copyToCacheDirectory: true,
+    });
     if (picked.canceled) return;
     const asset = picked.assets[0];
     await sendPdf(asset.name, asset.mimeType, asset.size, async () => (await fetch(asset.uri)).blob());
@@ -140,18 +145,18 @@ export default function DocumentsScreen() {
     try {
       const blob = await read();
       // The picker's size can be missing; the blob is the real thing.
-      if (blob.size > MAX_UPLOAD_BYTES) return setError('The PDF is larger than 10 MB.');
-      await save(blob, name, courseId!);
+      if (blob.size > MAX_UPLOAD_BYTES) return setError(TOO_LARGE);
+      await save(blob, name, fileType(name, type)!, courseId!);
     } finally {
       setBusy(false);
     }
   }
 
   // Adds the row, uploads the file and starts processing. False if the file was not stored.
-  async function save(blob: Blob, name: string, course: string) {
+  async function save(blob: Blob, name: string, ext: keyof typeof FILE_TYPES, course: string) {
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) return setError('You are logged out.');
-    const path = `${auth.user.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.pdf`;
+    const path = `${auth.user.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
     const row = await supabase
       .from('documents')
       .insert({ course_id: course, title: name.slice(0, 200), storage_path: path, kind: 'PDF' })
@@ -159,7 +164,9 @@ export default function DocumentsScreen() {
       .single();
     if (row.error) return setError(row.error.message);
 
-    const up = await supabase.storage.from(BUCKETS.PDF).upload(path, blob, { contentType: 'application/pdf' });
+    // The bucket checks the type the file itself is sent with, which a browser may leave empty.
+    const mime = FILE_TYPES[ext].mime;
+    const up = await supabase.storage.from(BUCKETS.PDF).upload(path, blob.slice(0, blob.size, mime), { contentType: mime });
     if (up.error) {
       await supabase.from('documents').delete().eq('id', row.data.id);
       return setError(up.error.message);

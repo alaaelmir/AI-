@@ -1,6 +1,8 @@
 // Chooses the pages of a lecture to send with a chat question (ADR 0012). Keyword matching:
 // no embeddings and no new dependency. No Deno/Node APIs (see validate-doc.ts).
 
+import { spread } from './validate-doc.ts';
+
 export type Page = { page_number: number; text: string };
 
 const PAGE_CHARS = 3000; // so one long page cannot crowd out the others
@@ -49,8 +51,9 @@ export function pickPages(pages: Page[], question: string, earlier: string[], ma
   // page and let the model decide whether the lecture covers it.
   let pageChars = PAGE_CHARS;
   if (!ranked.length) {
-    ranked = written;
-    pageChars = Math.min(PAGE_CHARS, Math.max(MIN_SHARE, Math.floor(maxChars / (written.length || 1))));
+    // A very long lecture: pages from all of it, not only as many of the first ones as fit.
+    ranked = spread(written, Math.max(1, Math.floor(maxChars / MIN_SHARE)));
+    pageChars = Math.min(PAGE_CHARS, Math.max(MIN_SHARE, Math.floor(maxChars / (ranked.length || 1))));
   }
 
   const picked: Page[] = [];

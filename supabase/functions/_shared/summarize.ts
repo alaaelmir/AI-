@@ -33,11 +33,18 @@ export async function courseContext(
 // Duplicates are ignored, so two runs at once are harmless. False if saving failed.
 // Never log page text.
 export async function savePages(admin: SupabaseClient, documentId: string, pages: string[]): Promise<boolean> {
-  const { error } = await admin
-    .from('document_pages')
-    .upsert(pageRows(documentId, pages), { onConflict: 'document_id,page_number', ignoreDuplicates: true });
-  if (error) console.error('saving pages failed', documentId, error.code);
-  return !error;
+  const rows = pageRows(documentId, pages);
+  // In batches, so that a long lecture is not one huge request.
+  for (let at = 0; at < rows.length; at += 200) {
+    const { error } = await admin
+      .from('document_pages')
+      .upsert(rows.slice(at, at + 200), { onConflict: 'document_id,page_number', ignoreDuplicates: true });
+    if (error) {
+      console.error('saving pages failed', documentId, error.code);
+      return false;
+    }
+  }
+  return true;
 }
 
 // FR-3.7: retry timeouts, API errors and invalid output with back-off, then give up.

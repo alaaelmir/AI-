@@ -3,7 +3,9 @@
 // Answers { explanation }. The first request calls the LLM and saves the result; later ones
 // are served from quiz_explanations and cost nothing.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { fitPages, MAX_JOBS_PER_DAY, stripLectureTags } from '../_shared/validate-doc.ts';
+import { MAX_JOBS_PER_DAY, stripLectureTags } from '../_shared/validate-doc.ts';
+import { readAll } from '../_shared/read-all.ts';
+import { pickPages } from '../_shared/pick-pages.ts';
 import { validateExplanation } from '../_shared/validate-explanation.ts';
 import { BUSY, PROVIDER_BUSY, rateLimited } from '../_shared/provider.ts';
 
@@ -57,8 +59,8 @@ Deno.serve(async (req) => {
   if (!baseUrl || !apiKey || !model) return json({ error: 'LlmNotConfigured' }, 500);
 
   // A lecture without stored pages still gets an explanation, from the question alone.
-  const { data: pages, error: pagesErr } = await db
-    .from('document_pages').select('text').eq('document_id', doc.id).order('page_number');
+  const { data: pages, error: pagesErr } = await readAll((from, to) => db
+    .from('document_pages').select('text').eq('document_id', doc.id).order('page_number').range(from, to));
   if (pagesErr) return json({ error: 'DbError' }, 500);
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
@@ -75,7 +77,9 @@ Deno.serve(async (req) => {
   if (countErr) { await undoJob(); return json({ error: 'DbError' }, 500); }
   if ((count ?? 0) > MAX_JOBS_PER_DAY) { await undoJob(); return json({ error: 'RateLimited' }, 429); }
 
-  const explanation = await askLlm(question, fitPages(pages.map((p) => p.text), MAX_CONTEXT_CHARS), baseUrl, apiKey, model);
+  const explanation = await askLlm(question, // The pages that deal with this question, from anywhere in the lecture.
+    pickPages(pages.map((p, i) => ({ page_number: i + 1, text: p.text })), question.question, [], MAX_CONTEXT_CHARS)
+      .map((p) => p.text).join(' '), baseUrl, apiKey, model);
 
   if (explanation === BUSY) { await undoJob(); return json({ error: PROVIDER_BUSY }, 503); }
   if (!explanation) return json({ error: 'GenerationFailed' }, 502);

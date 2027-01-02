@@ -1,8 +1,10 @@
 // Pure validation for the lecture-PDF flow. No Deno/Node APIs, so it is testable
 // with `node --test` and importable from the Edge Function.
 
-export const MAX_BYTES = 10 * 1024 * 1024; // FR-3.2
-export const MAX_PAGES = 40; // FR-3.2
+// FR-3.2. No page limit: only the file size, which the MAX_UPLOAD_MB secret can change. The
+// lectures bucket refuses anything over 50 MB (migration 0039).
+export const DEFAULT_MAX_UPLOAD_MB = 25;
+export const FILE_TYPES = ['pdf', 'docx', 'doc', 'pptx', 'ppt', 'txt', 'md'];
 export const MAX_JOBS_PER_DAY = 20; // FR-3.12
 export const MIN_TEXT_CHARS = 200; // below this the PDF is treated as scanned (FR-3.6)
 export const MAX_PROMPT_CHARS = 18_000; // keeps one request under Groq's 8,000 tokens per minute (#89)
@@ -18,10 +20,25 @@ export type DocumentResult = { summary: string; quiz: QuizQuestion[] };
 
 export type DocResult = { ok: true; value: DocumentResult } | { ok: false; error: string };
 
+const MIN_SHARE = 200; // below this a piece of a page says too little
+const PASSAGE_CHARS = 600;
+
+// At most `count` of the items, evenly spaced, always with the first and the last.
+export function spread<T>(items: T[], count: number): T[] {
+  if (items.length <= count) return items;
+  if (count < 2) return items.slice(0, count);
+  return Array.from({ length: count }, (_, i) => items[Math.round((i * (items.length - 1)) / (count - 1))]);
+}
+
 // Joins the pages into at most maxChars characters. A lecture that is too long keeps the start
 // of every page, so the end is not lost; what short pages leave unused goes to the longer ones.
+// With so many pages that each would give only a few words, whole passages are taken from pages
+// spread across the lecture instead.
 export function fitPages(pages: string[], maxChars: number): string {
-  const texts = pages.map((p) => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  let texts = pages.map((p) => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const passages = Math.floor(maxChars / PASSAGE_CHARS);
+  const total = texts.reduce((n, t) => n + t.length, 0);
+  if (passages >= 2 && total > maxChars && maxChars / texts.length < MIN_SHARE) texts = spread(texts, passages);
   let left = maxChars - Math.max(texts.length - 1, 0); // the spaces between pages
   const take = texts.map(() => 0);
   const shortestFirst = texts.map((_, i) => i).sort((a, b) => texts[a].length - texts[b].length);

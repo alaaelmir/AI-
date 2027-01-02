@@ -1,3 +1,4 @@
+import { FILE_TYPES, fileType, unitCount } from '../lib/file-types';
 import { useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
 import { useTheme } from '../lib/ThemeProvider';
@@ -26,6 +27,8 @@ export default function LectureCard({ doc, course, stale, onOpen, onRetry, onDel
   const failed = doc.status === 'FAILED' || stale;
   const tone = failed ? c.chips[0] : ready ? c.chips[2] : c.chips[1];
   const status = failed ? 'Failed' : ready ? 'Ready' : doc.kind === 'AUDIO' ? 'Transcribing…' : 'Processing…';
+  const type = doc.kind === 'AUDIO' ? null : fileType(doc.storage_path) ?? 'pdf';
+  const slides = type === 'pptx' || type === 'ppt';
   const uploaded = new Date(doc.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   const fact = (Icon: typeof UserIcon, value: string) => (
     <View style={styles.fact}>
@@ -50,11 +53,11 @@ export default function LectureCard({ doc, course, stale, onOpen, onRetry, onDel
       )}
       <View style={[styles.main, small && styles.mainSmall]}>
         {/* A sheet of paper with the file type on a band. */}
-        <View aria-hidden style={styles.file}>
+        <View aria-hidden style={[styles.file, slides && styles.fileSlides]}>
           {/* The turned-down corner. */}
-          <View style={styles.fold} />
+          <View style={[styles.fold, slides && styles.foldSlides]} />
           <View style={styles.fileLine} /><View style={styles.fileLine} /><View style={[styles.fileLine, styles.fileLineShort]} />
-          <View style={styles.fileBand}><Text style={styles.fileType}>{doc.kind === 'AUDIO' ? 'REC' : 'PDF'}</Text></View>
+          <View style={[styles.fileBand, slides && styles.fileBandSlides]}><Text style={styles.fileType}>{type ? FILE_TYPES[type].label : 'REC'}</Text></View>
         </View>
         <View style={styles.text}>
           <Text numberOfLines={2} style={styles.title}>{doc.title}</Text>
@@ -67,7 +70,7 @@ export default function LectureCard({ doc, course, stale, onOpen, onRetry, onDel
           <View style={styles.facts}>
             {course?.professor ? fact(UserIcon, course.professor) : null}
             {fact(CalendarIcon, uploaded)}
-            {doc.page_count != null ? fact(FileTextIcon, `${doc.page_count} pages`) : null}
+            {doc.page_count != null ? fact(FileTextIcon, unitCount(doc.storage_path, doc.page_count)) : null}
           </View>
           {failed && <Text style={styles.error}>Failed: {stale ? 'processing timed out.' : doc.fail_reason ?? 'unknown error.'}</Text>}
         </View>
@@ -144,10 +147,13 @@ function makeStyles(c: Colors) {
   mainSmall: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', alignItems: 'flex-start', gap: 12, paddingRight: 28 },
   // A sheet of paper: turned corner, three lines of writing and the type on a coloured band.
   file: { width: 52, height: 64, borderRadius: 10, borderTopRightRadius: 16, backgroundColor: c.card, borderWidth: 1.5, borderColor: c.blue, justifyContent: 'flex-end', gap: 4, padding: 6, boxShadow: '0 4px 10px rgba(185, 205, 233, 0.55)' },
+  fileSlides: { borderColor: c.purple, boxShadow: '0 4px 10px rgba(185, 154, 232, 0.35)' },
   fold: { position: 'absolute', top: -1.5, right: -1.5, width: 17, height: 17, backgroundColor: c.blue, borderBottomLeftRadius: 8, borderTopRightRadius: 12 },
+  foldSlides: { backgroundColor: c.purple },
   fileLine: { width: 26, height: 2.5, borderRadius: 2, backgroundColor: c.blueWash },
   fileLineShort: { width: 17 },
   fileBand: { alignSelf: 'stretch', alignItems: 'center', marginTop: 3, paddingVertical: 3, borderRadius: 6, backgroundColor: c.blue },
+  fileBandSlides: { backgroundColor: c.purple },
   fileType: { color: c.onPurple, fontSize: 10, fontWeight: '800', letterSpacing: 0.4 },
   text: { flex: 1, gap: 6, minWidth: 0 },
   title: { color: c.ink, fontSize: 16, lineHeight: 21, fontWeight: '800' },

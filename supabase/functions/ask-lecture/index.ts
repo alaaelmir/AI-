@@ -4,6 +4,7 @@
 // Answers { covered, answer, pages }. Nothing of the conversation is stored or logged.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { stripLectureTags } from '../_shared/validate-doc.ts';
+import { readAll } from '../_shared/read-all.ts';
 import { type Page, pickPages } from '../_shared/pick-pages.ts';
 import { type ChatReply, MAX_MESSAGES_PER_DAY, MAX_QUESTION_CHARS, parseHistory, type Turn, validateChat } from '../_shared/validate-chat.ts';
 import { BUSY, PROVIDER_BUSY, rateLimited } from '../_shared/provider.ts';
@@ -45,8 +46,8 @@ Deno.serve(async (req) => {
   if (!doc) return json({ error: 'NotFound' }, 404);
   if (doc.status !== 'READY') return json({ error: 'NotReady' }, 409);
 
-  const { data: pages, error: pagesErr } = await db
-    .from('document_pages').select('page_number, text').eq('document_id', doc.id).order('page_number');
+  const { data: pages, error: pagesErr } = await readAll((from, to) => db
+    .from('document_pages').select('page_number, text').eq('document_id', doc.id).order('page_number').range(from, to));
   if (pagesErr) return json({ error: 'DbError' }, 500);
   if (!pages.length) return json({ error: 'NotReady' }, 409);
 

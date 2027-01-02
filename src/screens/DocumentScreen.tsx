@@ -5,6 +5,7 @@ import Flashcards from '../components/Flashcards';
 import Quiz from '../components/Quiz';
 import ShareMaterial from '../components/ShareMaterial';
 import StudyBuddy from '../components/StudyBuddy';
+import { FILE_TYPES, fileType, unitCount } from '../lib/file-types';
 import SummaryWorkspace, { type ScrollHandler } from '../components/SummaryWorkspace';
 import { useTheme } from '../lib/ThemeProvider';
 import type { Colors } from '../lib/theme';
@@ -91,11 +92,11 @@ export default function DocumentScreen({ doc, onBack, backLabel = 'Back to Lectu
           <Text style={styles.link}>{backLabel}</Text>
         </Pressable>
         <View style={styles.head}>
-          <View style={styles.fileIcon}><Text style={styles.fileIconText}>{doc.kind === 'AUDIO' ? 'REC' : 'PDF'}</Text></View>
+          <View style={styles.fileIcon}><Text style={styles.fileIconText}>{doc.kind === 'AUDIO' ? 'REC' : FILE_TYPES[fileType(doc.storage_path) ?? 'pdf'].label}</Text></View>
           <View style={styles.headText}>
             <Text accessibilityRole="header" numberOfLines={2} style={[styles.title, narrow && styles.titleNarrow]}>{doc.title}</Text>
             <Text style={styles.meta}>
-              {[doc.page_count != null ? `${doc.page_count} pages` : '', courseCode,
+              {[doc.page_count != null ? unitCount(doc.storage_path, doc.page_count) : '', courseCode,
                 new Date(doc.created_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })]
                 .filter(Boolean).join(' • ')}
             </Text>
@@ -112,7 +113,7 @@ export default function DocumentScreen({ doc, onBack, backLabel = 'Back to Lectu
           </View>
         </View>
         {doc.sampled && (
-          <Text style={styles.meta}>Long recording: the summary and quiz use parts taken from across it, not every word.</Text>
+          <Text style={styles.meta}>Long {doc.kind === 'AUDIO' ? 'recording' : 'lecture'}: the summary and quiz use parts taken from across it, not every word.{doc.kind === 'AUDIO' ? '' : ' Study Buddy searches all of it.'}</Text>
         )}
         <View accessibilityRole="tablist" style={[styles.tabs, narrow && styles.tabsNarrow]}>
           {TABS.map(([id, label]) => (
@@ -138,7 +139,7 @@ export default function DocumentScreen({ doc, onBack, backLabel = 'Back to Lectu
         </View>
 
         <View style={[styles.panel, tab !== 'ask' && styles.hidden]}>
-          <StudyBuddy documentId={doc.id} height={Math.max(360, room - 36)} draft={draft} />
+          <StudyBuddy documentId={doc.id} unit={FILE_TYPES[fileType(doc.storage_path) ?? 'pdf'].unit} height={Math.max(360, room - 36)} draft={draft} />
         </View>
 
         <View style={[styles.panel, tab !== 'cards' && styles.hidden]}>

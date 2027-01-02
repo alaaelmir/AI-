@@ -24,6 +24,10 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ### Changed
 - The Lectures page has a new layout: title beside the upload button, a search bar with an icon, clearer lecture cards and a shorter upload panel in two steps. It fits phones and tablets.
 
+### Added
+- Lectures can be Word (.docx, .doc), PowerPoint (.pptx, .ppt), plain text or Markdown files as well as PDF (ADR 0024). Needs migration 0039 and the updated functions.
+- The 40-page limit is gone and files can be 25 MB. A long lecture is stored in full; Study Buddy searches all of it, while summaries, quizzes, flashcards and exams use parts from across it.
+
 ### Changed
 - Upcoming shows exam, assignment and due-this-week counts under the title, then the filters and every open exam and assignment. Save, edit, delete, hours and export still work.
 - Profile has Overview and Settings tabs. Overview shows the student's XP, streak, weekly goal, badges and courses. Settings keeps name, photo, rewards, notifications, dark mode and log out. `#settings` opens the Settings tab.

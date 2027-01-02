@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import { CloudUploadIcon, ShieldIcon, UserIcon } from './ActionIcons';
 import { useTheme } from '../lib/ThemeProvider';
+import { MAX_UPLOAD_MB } from '../lib/quiz';
 import type { Colors } from '../lib/theme';
 import type { Course } from '../lib/types';
 
@@ -112,8 +113,8 @@ export default function UploadForm(props: {
           <View aria-hidden style={styles.cloud}><CloudUploadIcon color={c.onPurple} size={30} /></View>
           <Text accessibilityRole="header" style={styles.heading}>Upload your lecture materials</Text>
           {Platform.OS === 'web' && <Text style={styles.centered}>Drag and drop a file here, or choose one</Text>}
-          <View accessibilityLabel="PDF" style={styles.formats}>
-            {['PDF'].map((name) => (
+          <View accessibilityLabel="PDF, Word, PowerPoint, TXT and Markdown" style={styles.formats}>
+            {['PDF', 'Word', 'PowerPoint', 'TXT', 'Markdown'].map((name) => (
               <View key={name} style={styles.format}><Text style={styles.formatText}>{name}</Text></View>
             ))}
           </View>
@@ -124,7 +125,7 @@ export default function UploadForm(props: {
           <Text style={styles.destination}>
             {course ? `Will be saved to ${course.code} · ${course.name}` : 'Select a course above first.'}
           </Text>
-          <Text style={styles.helper}>Max 10 MB · Up to 40 pages · Text-based PDFs only</Text>
+          <Text style={styles.helper}>Max {MAX_UPLOAD_MB} MB · No page limit · Scanned pages and pictures are not read</Text>
         </View>
       </View>
 

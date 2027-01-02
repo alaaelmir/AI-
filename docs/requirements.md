@@ -111,12 +111,12 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 
 | ID | Requirement |
 | --- | --- |
-| FR-3.1 | A student can upload a PDF to a course they own. |
-| FR-3.2 | The system accepts only PDF (`application/pdf`, `%PDF-` header), max **10 MB** and **40 pages**. The storage bucket rejects other types and sizes; the function re-checks size, header and page count. |
+| FR-3.1 | A student can upload a lecture file to a course they own: PDF, Word (`.docx`, `.doc`), PowerPoint (`.pptx`, `.ppt`), plain text or Markdown. |
+| FR-3.2 | There is no page limit. A file is at most **25 MB** (configurable, ceiling 50 MB set by the storage bucket). The bucket rejects other types; the function re-checks the size and the content of the file, and stores the text of every page, slide or section (ADR 0024). |
 | FR-3.3 | Upload returns immediately; the function answers `202 Accepted` with the document ID and finishes the work in the background. |
 | FR-3.4 | Document status is one of `PROCESSING`, `READY`, `FAILED`, and is visible to the student. |
 | FR-3.5 | On success the system produces one summary and one quiz of **5** multiple-choice questions (4 distinct options, one correct). |
-| FR-3.6 | Unreadable or scanned PDFs (under 200 characters of extractable text) end as `FAILED` with a student-visible reason. OCR is out of v1. |
+| FR-3.6 | A file that cannot be read (damaged, password protected, or under 200 characters of text, as a scan is) ends as `FAILED` with a student-visible reason. OCR is out of v1. |
 | FR-3.7 | LLM timeouts/errors are retried with back-off (1 s, then 3 s) up to 3 attempts, then `FAILED`. A student can retry a failed document. |
 | FR-3.8 | Malformed LLM output is rejected by schema validation (`validate-doc.ts`) and treated as a failure, never shown as a result. |
 | FR-3.9 | A student can take the quiz, submit answers and see the score and correct answers. Attempts are stored. |
@@ -237,7 +237,7 @@ design; the flows as built are in ADR 0007 and ADR 0008.
 | NFR-9 | Portability | LLM provider swappable by changing `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. |
 | NFR-10 | Usability | Core flows (add item, generate plan, upload PDF) usable on desktop and phone browsers; WCAG 2.1 AA as a target (Could). |
 | NFR-11 | Maintainability | Authorization rules live in the database (RLS and security-definer functions); LLM output is validated in `_shared/` modules; new features include tests. |
-| NFR-12 | Cost | LLM spend bounded by FR-3.12 and FR-2.12 (20 runs/user/day each), FR-3.2 (40 pages) and an 18,000-character cap on text sent to the model. |
+| NFR-12 | Cost | LLM spend bounded by FR-3.12 and FR-2.12 (20 runs/user/day each), an 18,000-character cap on text sent to the model (a longer lecture is sampled from across it, ADR 0024). |
 | NFR-13 | Availability | Best-effort for a student project; no formal SLA. |
 | NFR-14 | Usability | Light and dark themes, chosen in Profile and remembered on the device. Text and background colours come from one theme. |
 
@@ -277,8 +277,8 @@ object is not used.
 | LLM API | Study plans, lecture summaries and quizzes | OpenAI-compatible HTTP API; Groq `openai/gpt-oss-120b`; set by `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` as Edge Function secrets |
 | Transcription API | Lecture recordings | Groq Whisper, `TRANSCRIBE_MODEL` |
 | Supabase Auth | Accounts and sessions | Email and password |
-| Supabase Storage | Lecture PDFs | Private `lectures` bucket (PDF, 10 MB), `recordings` bucket (audio, 25 MB) and `avatars` bucket (jpg, png, webp, 2 MB), per-user folder policies |
-| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0038` (no `0024`) in `supabase/migrations/` |
+| Supabase Storage | Lecture PDFs | Private `lectures` bucket (PDF, Word, PowerPoint, text; 50 MB ceiling), `recordings` bucket (audio, 25 MB) and `avatars` bucket (jpg, png, webp, 2 MB), per-user folder policies |
+| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0039` (no `0024`) in `supabase/migrations/` |
 | Supabase Edge Functions | LLM and privileged work | One folder each in `supabase/functions/`; see [architecture.md](architecture.md) |
 | `pg_cron` | Deadline reminders | Scans every 15 minutes (migration `0007`; the extension must be enabled) |
 | Notifications | Reminders | In-app `notifications` rows; no email in v1; push in the Android app after the MVP (#193) |
@@ -305,7 +305,7 @@ There is no Express API, Node worker, job queue, local-disk storage or Redis.
 | # | Question | Decision |
 | --- | --- | --- |
 | 1 | Is the LLM involved in study-plan scheduling? | **Yes, in the built MVP.** An LLM proposes the plan and fixed rules validate it (FR-2.9 to FR-2.11). Lab 5 said no (`SchedulingStrategy`, ADR 0004); that is now the later replacement. ADR 0007. |
-| 2 | Upload limits and OCR? | PDF only, 10 MB, 40 pages, no OCR. |
+| 2 | Upload limits and OCR? | Was PDF only, 10 MB, 40 pages. Now several formats, no page limit, 25 MB (ADR 0024). No OCR. |
 | 3 | Group-project roles? | Owner adds/removes members; members create tasks; assignee or owner updates status. FR-4. |
 | 4 | Reminder channel? | In-app notifications in v1. Push added after the MVP for Android (#193); email deferred. |
 | 5 | Which LLM provider? | Groq through an OpenAI-compatible API, configured by environment. ADR 0006 (adapter idea) and ADR 0007. |
@@ -422,5 +422,5 @@ Groups (and a project view, study rooms), Alerts, Profile, Offline, plus sign in
 | NFR-9 | Provider set by environment variables; the call is inline in each function, not a shared adapter. |
 | NFR-10 | Met on 2027-01-01 on a physical phone: add an item, generate a plan, and upload a PDF worked. The bottom bar, forms and dark mode were usable. Earlier check in a 390px-wide browser: the side rail becomes a labelled bottom bar. Contrast ratios and control labels are guarded by unit tests (#55, #56), and Lighthouse accessibility on the login page scored 100 (Edge, mobile). WCAG 2.1 AA remains a target. |
 | NFR-11 | `npm test` in `src/` runs unit tests (validators, dashboard maths, quiz scoring) and SQL RLS tests in PGlite. `npm run test:e2e` runs an end-to-end check (Playwright login + add course in the web build, and a script that calls each Edge Function with a test account). It needs a Supabase project and a dedicated test account, so it is not part of `npm test` or CI. |
-| NFR-12 | Cost | LLM spend bounded by FR-3.12 and FR-2.12 (20 runs/user/day each), FR-3.2 (40 pages) and an 18,000-character cap on text sent to the model. |
+| NFR-12 | Met: 20 runs per student per rolling 24 hours for documents (FR-3.12) and for plans (FR-2.12). Separate limits: 2 recordings, 10 lecture questions, 10 copilot questions and 5 mock exam runs per 24 hours. |
 | NFR-14 | Met: switch in Profile, `lib/theme.ts`. Tests check contrast and that screens and components use no hardcoded hex colours. |

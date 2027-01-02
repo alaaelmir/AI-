@@ -4,6 +4,7 @@
 // the LLM and saves the result; later ones are served from study_notes and cost nothing.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { fitPages, MAX_JOBS_PER_DAY, stripLectureTags } from '../_shared/validate-doc.ts';
+import { readAll } from '../_shared/read-all.ts';
 import { type Notes, validateNotes } from '../_shared/validate-notes.ts';
 import { BUSY, PROVIDER_BUSY, rateLimited } from '../_shared/provider.ts';
 
@@ -45,8 +46,8 @@ Deno.serve(async (req) => {
   if (cached.error) return json({ error: 'DbError' }, 500);
   if (cached.data) return json(cached.data);
 
-  const { data: pages, error: pagesErr } = await db
-    .from('document_pages').select('text').eq('document_id', doc.id).order('page_number');
+  const { data: pages, error: pagesErr } = await readAll((from, to) => db
+    .from('document_pages').select('text').eq('document_id', doc.id).order('page_number').range(from, to));
   if (pagesErr) return json({ error: 'DbError' }, 500);
   if (!pages.length) return json({ error: 'NotReady' }, 409);
 

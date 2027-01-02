@@ -1,5 +1,6 @@
 // POST { document_id }
-// Verifies the caller owns the document, answers 202, then extracts the PDF text, asks the
+// Verifies the caller owns the document, answers 202, then extracts the text of the file (PDF,
+// Word, PowerPoint, TXT or Markdown, by the extension of its storage path), asks the
 // LLM for a summary + 5-question quiz, validates it, and ends the document READY or FAILED
 // (FR-3.3 .. FR-3.8, NFR-8). The LLM runs after the response, never inside the request path.
 // The course name, syllabus and earlier summaries go along as background (FR-3.18).
@@ -8,12 +9,13 @@
 // only extracts and stores it: no LLM call, no daily-limit slot, no change to the document.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { extractText, getDocumentProxy } from 'npm:unpdf@1.9.1';
+import { ExtractError, extractPages } from '../_shared/extract.ts';
 import {
   canProcess,
+  DEFAULT_MAX_UPLOAD_MB,
+  FILE_TYPES,
   fitPages,
-  MAX_BYTES,
   MAX_JOBS_PER_DAY,
-  MAX_PAGES,
   MAX_PROMPT_CHARS,
   MIN_TEXT_CHARS,
   type Status,
@@ -123,7 +125,7 @@ Deno.serve(async (req) => {
       if ('error' in read) return await fail(read.error);
       const text = read.pages.join(' ').replace(/\s+/g, ' ').trim();
       if (text.length < MIN_TEXT_CHARS) {
-        return await fail('No readable text found. Scanned PDFs are not supported.');
+        return await fail('No readable text found. Scanned pages and pictures are not read.');
       }
 
       // The background counts against the same limit as the lecture text.
@@ -144,6 +146,8 @@ Deno.serve(async (req) => {
         status: 'READY',
         fail_reason: null,
         page_count: read.pages.length,
+        // The summary and quiz saw parts of a long lecture, not every word.
+        sampled: read.pages.reduce((n, p) => n + p.length, 0) > MAX_PROMPT_CHARS - context.length,
         summary: result.summary,
         quiz: result.quiz,
       });
@@ -161,19 +165,27 @@ Deno.serve(async (req) => {
 const adminClient = () => createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 type Admin = ReturnType<typeof adminClient>;
 
-// Downloads the PDF, checks it, and returns the text of each page. The limits are re-checked
-// every time: the owner can replace the stored file.
+// Downloads the file, checks it, and returns the text of each page, slide or section. The
+// limits are re-checked every time: the owner can replace the stored file.
 async function readPages(admin: Admin, path: string): Promise<{ pages: string[] } | { error: string }> {
   const file = await admin.storage.from('lectures').download(path);
   if (file.error || !file.data) return { error: 'The uploaded file could not be found.' };
-  if (file.data.size > MAX_BYTES) return { error: 'The PDF is larger than 10 MB.' };
+  const maxMb = Number(Deno.env.get('MAX_UPLOAD_MB')) || DEFAULT_MAX_UPLOAD_MB;
+  if (file.data.size > maxMb * 1024 * 1024) return { error: `The file is larger than ${maxMb} MB.` };
   const bytes = new Uint8Array(await file.data.arrayBuffer());
+  const ext = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
+  if (!FILE_TYPES.includes(ext)) return { error: 'This file type is not supported.' };
+  if (ext !== 'pdf') {
+    try {
+      return { pages: await extractPages(ext, bytes) };
+    } catch (e) {
+      return { error: e instanceof ExtractError ? e.message : 'The file could not be read.' };
+    }
+  }
   // The client claims a type; check the file itself.
   if (new TextDecoder().decode(bytes.slice(0, 5)) !== '%PDF-') return { error: 'The file is not a PDF.' };
   try {
-    const pdf = await getDocumentProxy(bytes);
-    if (pdf.numPages > MAX_PAGES) return { error: `The PDF has more than ${MAX_PAGES} pages.` };
-    return { pages: (await extractText(pdf, { mergePages: false })).text };
+    return { pages: (await extractText(await getDocumentProxy(bytes), { mergePages: false })).text };
   } catch {
     return { error: 'The PDF could not be read.' };
   }
