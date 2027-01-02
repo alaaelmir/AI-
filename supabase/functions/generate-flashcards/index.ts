@@ -4,6 +4,7 @@
 // is validated as a whole before anything is saved. Cards are written with the service role.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { fitPages, MAX_JOBS_PER_DAY, MAX_PROMPT_CHARS, stripLectureTags } from '../_shared/validate-doc.ts';
+import { readAll } from '../_shared/read-all.ts';
 import { type Card, validateCards } from '../_shared/validate-cards.ts';
 import { BUSY, PROVIDER_BUSY, rateLimited } from '../_shared/provider.ts';
 
@@ -43,8 +44,8 @@ Deno.serve(async (req) => {
   if (existing.error) return json({ error: 'DbError' }, 500);
   if (existing.count) return json({ created: 0 });
 
-  const { data: pages, error: pagesErr } = await db
-    .from('document_pages').select('text').eq('document_id', doc.id).order('page_number');
+  const { data: pages, error: pagesErr } = await readAll((from, to) => db
+    .from('document_pages').select('text').eq('document_id', doc.id).order('page_number').range(from, to));
   if (pagesErr) return json({ error: 'DbError' }, 500);
   // Older lectures get their pages when opened; until then there is nothing to read.
   if (!pages.length) return json({ error: 'NotReady' }, 409);

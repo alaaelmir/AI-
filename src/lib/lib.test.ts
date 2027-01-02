@@ -134,11 +134,13 @@ test('isStale: only PROCESSING past 5 minutes, falling back to created_at', () =
   assert.equal(isStale('FAILED', ago(60), ago(60), now), false);
 });
 
-test('validateUpload: pdf by mime or extension, size limit, empty', () => {
+test('validateUpload: supported types by extension or mime, size limit, empty', () => {
   assert.equal(validateUpload('a.pdf', 'application/pdf', 1000), null);
   assert.equal(validateUpload('A.PDF', undefined, 1000), null);
-  assert.notEqual(validateUpload('a.docx', 'application/msword', 1000), null);
-  assert.notEqual(validateUpload('a.pdf', 'application/pdf', 10 * 1024 * 1024 + 1), null);
+  assert.notEqual(validateUpload('a.pdf', 'application/pdf', 25 * 1024 * 1024 + 1), null);
+  assert.equal(validateUpload('a.pdf', 'application/pdf', 20 * 1024 * 1024), null);
+  for (const n of ['a.docx', 'a.doc', 'a.pptx', 'a.ppt', 'a.txt', 'a.md']) assert.equal(validateUpload(n, undefined, 1000), null);
+  assert.notEqual(validateUpload('a.png', 'image/png', 1000), null);
   assert.notEqual(validateUpload('a.pdf', 'application/pdf', 0), null);
   assert.equal(validateUpload('a.pdf', 'application/pdf', undefined), null);
 });

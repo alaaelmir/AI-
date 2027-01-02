@@ -32,7 +32,13 @@ export type Colors = {
   // Pastel purple for buttons and the active choice on the lecture page; dark text on it.
   purple: string;
   onPurple: string;
+  // Pastel blue, the lecture page's secondary accent: details, borders and the hover wash.
+  blue: string;
+  blueLine: string;
+  blueWash: string;
 };
+
+const BLUE = '#b9cde9';
 
 export const light: Colors = {
   ink: '#161616',
@@ -55,6 +61,9 @@ export const light: Colors = {
   side: { bg: '#141414', text: '#f5eedb', muted: '#b1ac9b', on: '#f5eedb', onText: '#141414', brand: '#f0bde4' },
   purple: '#b99ae8',
   onPurple: '#161616',
+  blue: BLUE,
+  blueLine: BLUE,
+  blueWash: 'rgba(185, 205, 233, 0.45)',
   robot: { shell: '#ffffff', edge: '#c9c4b6', screen: '#141414', glow: '#5fe3e8' },
   flame: { outer: '#ff9600', inner: '#ffc800', number: '#2b1400', text: '#9a4d00' },
   chips: [
@@ -87,6 +96,9 @@ export const dark: Colors = {
   side: { bg: '#050505', text: '#f5eedb', muted: '#b1ac9b', on: '#f5eedb', onText: '#141414', brand: '#f0bde4' },
   purple: '#b99ae8',
   onPurple: '#161616',
+  blue: BLUE,
+  blueLine: 'rgba(185, 205, 233, 0.3)',
+  blueWash: 'rgba(185, 205, 233, 0.18)',
   robot: { shell: '#ffffff', edge: '#c9c4b6', screen: '#141414', glow: '#5fe3e8' },
   flame: { outer: '#ff9600', inner: '#ffc800', number: '#2b1400', text: '#ffb347' },
   chips: [

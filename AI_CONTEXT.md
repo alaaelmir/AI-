@@ -84,7 +84,7 @@ Architecture rules (MVP):
 - **Comments:** explain *why*, not *what*. Match the density of surrounding code.
 - **Dependencies:** do **not** add a new library without the team agreeing first. Prefer the standard library.
 - **Secrets:** never hardcode keys/passwords/LLM API keys. Use `.env` (gitignored). See `.env.example`.
-- **Input handling:** validate all API input; use parameterized queries only; validate uploaded files (PDF type, 10 MB, 40 pages).
+- **Input handling:** validate all API input; use parameterized queries only; validate uploaded files (allowed type by content, size limit; no page limit, ADR 0024).
 - **Auth:** every non-public endpoint checks the JWT and that the user owns or may access the resource.
 - **LLM output:** treat as untrusted; parse into a schema, handle failure/retry, never execute it.
 - **Tests:** new features come with at least one test.

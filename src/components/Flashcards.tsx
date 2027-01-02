@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AccessibilityInfo, ActivityIndicator, Animated, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View,
+  AccessibilityInfo, ActivityIndicator, Animated, Easing, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View,
 } from 'react-native';
-import { tap } from '../lib/design';
 import { CARD_PAD } from '../lib/layout';
 import { Colors } from '../lib/theme';
 import { useTheme } from '../lib/ThemeProvider';
-import { deckStats, dueAt, dueCards, Flashcard, MASTERED_AFTER, Review, shuffled } from '../lib/flashcards';
+import { daysUntil, deckStats, dueAt, dueCards, Flashcard, Review, shuffled } from '../lib/flashcards';
 import { offlineCache } from '../lib/offline';
 import { supabase } from '../lib/supabase';
 import { ErrorNotice, Field } from './Form';
 import { BUSY_MESSAGE } from '../lib/provider';
+import { hoverCard } from '../lib/hover-card';
+import { CalendarIcon, PencilIcon, TrashIcon } from './ActionIcons';
 
 const FAILURES: Record<string, string> = {
   ProviderBusy: BUSY_MESSAGE,
@@ -22,6 +23,7 @@ const FAILURES: Record<string, string> = {
 export default function Flashcards({ documentId }: { documentId: string }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
+  const phone = useWindowDimensions().width < 600; // taller buttons for a finger
   const [cards, setCards] = useState<Flashcard[] | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [queue, setQueue] = useState<string[]>([]);
@@ -30,16 +32,32 @@ export default function Flashcards({ documentId }: { documentId: string }) {
   const [session, setSession] = useState<string[]>([]);
   const [studying, setStudying] = useState(false); // the study view is open
   const [reviewed, setReviewed] = useState<string[]>([]); // answered at least once this session
-  const [preview, setPreview] = useState(0);
-  const [previewShown, setPreviewShown] = useState(false);
-  const wide = useWindowDimensions().width >= 900;
-  // The note on what "Mastered" means: shown under the pointer, or pinned by a press.
-  const [hint, setHint] = useState({ over: false, pinned: false });
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Flashcard | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [showList, setShowList] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [rated, setRated] = useState<{ knew: boolean } | null>(null); // the rating just saved
+
+  useEffect(() => {
+    if (!rated) return;
+    const t = setTimeout(() => setRated(null), 2500);
+    return () => clearTimeout(t);
+  }, [rated]);
+
+  // Web rules for this tab alone: no page glow on its buttons, and no dark outline after a click.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const here = '#lecture [data-deck]';
+    const style = document.createElement('style');
+    style.textContent = `
+      ${here} [role="button"]{transition:background-color 200ms,border-color 200ms,box-shadow 200ms,translate 200ms,transform 150ms;}
+      ${here} [role="button"]:hover{filter:none;}
+      ${here} [role="button"]:focus:not(:focus-visible){outline:none;}
+      @media (prefers-reduced-motion:reduce){${here} *{transition:none !important;}}`;
+    document.head.appendChild(style);
+    return () => { style.remove(); };
+  }, []);
 
   const load = useCallback(async () => {
     const c = await supabase.from('flashcards').select('id, front, back').eq('document_id', documentId).order('position');
@@ -56,7 +74,6 @@ export default function Flashcards({ documentId }: { documentId: string }) {
   useEffect(() => { load(); }, [load]);
 
   const turn = useTurn([shown, queue[0]]);
-  const previewTurn = useTurn([previewShown]);
 
   async function generate() {
     setBusy(true);
@@ -75,6 +92,8 @@ export default function Flashcards({ documentId }: { documentId: string }) {
     setSession(ids);
     setQueue(ids);
     setReviewed([]);
+    setShowList(false);
+    setRated(null);
     setStudying(true);
   }
 
@@ -92,7 +111,10 @@ export default function Flashcards({ documentId }: { documentId: string }) {
     const { data, error } = await supabase.from('flashcard_reviews')
       .insert({ card_id: card.id, knew }).select('card_id, knew, created_at').single();
     if (error) setError('Your answer was not saved.');
-    else setReviews((cur) => [...cur, data]);
+    else {
+      setReviews((cur) => [...cur, data]);
+      setRated({ knew }); // a new object each time, so the message stays its full time
+    }
   }
 
   async function saveEdit() {
@@ -121,9 +143,6 @@ export default function Flashcards({ documentId }: { documentId: string }) {
   const number = current ? session.indexOf(current.id) + 1 : 0;
   const known = session.length - queue.length;
   const total = cards?.length ?? 0;
-  const stats = deckStats(cards ?? [], reviews);
-  const previewAt = total ? preview % total : 0;
-  const previewed = cards?.[previewAt];
   // The earliest review still to come, for when nothing is due.
   const next = cards && !due.length && total
     ? Math.min(...cards.map((card) => dueAt(reviews.filter((r) => r.card_id === card.id)))) : null;
@@ -148,59 +167,134 @@ export default function Flashcards({ documentId }: { documentId: string }) {
     </Pressable>
   );
 
+  // A small outlined control on a card in the list.
+  const action = (label: string, onPress: () => void, icon?: React.ReactNode, tone?: object, text?: object) => (
+    <Pressable accessibilityRole="button" onPress={onPress}
+      style={(state) => [styles.compact, phone && styles.touch, tone, feedback(state, styles)]}>
+      {icon}
+      <Text style={[styles.smallText, text]}>{label}</Text>
+    </Pressable>
+  );
+
+  // The cards of the deck, to reword or delete.
+  const list = showList && (
+    <View style={styles.list}>
+      {cards?.map((c, i) => (
+        <View {...hoverCard} key={c.id} style={styles.item}>
+          <View style={styles.between}>
+            <Text style={styles.number}>CARD {String(i + 1).padStart(2, '0')}</Text>
+            {editing?.id !== c.id && (
+              <View style={styles.itemActions}>
+                {action('Edit', () => { setDeleting(null); setEditing(c); }, <PencilIcon color={colors.ink} />)}
+                {deleting === c.id
+                  ? action('Confirm delete', () => remove(c.id), <TrashIcon color={colors.danger} />, styles.confirm, styles.dangerText)
+                  : action('Delete', () => setDeleting(c.id), <TrashIcon color={colors.danger} />, styles.delete, styles.dangerText)}
+                {deleting === c.id && action('Cancel', () => setDeleting(null))}
+              </View>
+            )}
+          </View>
+          {editing?.id === c.id ? (
+            <>
+              <Field label="Question" value={editing.front} multiline maxLength={300}
+                onChangeText={(front) => setEditing({ ...editing, front })} />
+              <Field label="Answer" value={editing.back} multiline maxLength={800}
+                onChangeText={(back) => setEditing({ ...editing, back })} />
+              <View style={styles.itemActions}>
+                {action('Save card', saveEdit, undefined, styles.save)}
+                {action('Cancel', () => setEditing(null))}
+              </View>
+            </>
+          ) : (
+            <>
+              <Text style={styles.front}>{c.front}</Text>
+              <View style={styles.backBox}><Text style={styles.back}>{c.back}</Text></View>
+            </>
+          )}
+        </View>
+      ))}
+    </View>
+  );
+
   if (studying && current) {
     return (
-      <View style={styles.box}>
+      <View style={styles.box} {...({ dataSet: { deck: 'true' } } as object)}>
         <View style={styles.gap}>
           <View style={styles.between}>
             <Text accessibilityRole="header" style={styles.heading}>Studying</Text>
             <View style={styles.row}>
               {button('⤨ Shuffle', () => { setShown(false); setQueue((q) => shuffled(q)); }, 'secondary', 'Shuffle cards')}
-              {button('‹ Back to deck', () => { setShown(false); setStudying(false); })}
+              {button(showList ? 'Hide cards' : 'Edit cards', () => setShowList((v) => !v))}
+              {button('‹ Back to deck', () => { setShown(false); setShowList(false); setStudying(false); })}
             </View>
           </View>
           {error && <ErrorNotice message={error} />}
           {progress}
 
-          <Pressable accessibilityRole="button" onPress={() => setShown((v) => !v)}
+          {/* What the last rating did. The line keeps its height, so the card does not jump. */}
+          <View accessibilityLiveRegion="polite" style={styles.feedbackLine}>
+            {rated && (
+              <Text style={[styles.rated, rated.knew ? styles.ratedKnew : styles.ratedMissed]}>
+                {rated.knew ? '✓ Saved as known. It comes back later.' : '↻ Saved. You will see it again before you finish.'}
+              </Text>
+            )}
+          </View>
+
+          <Pressable accessibilityRole="button" style={styles.stage} onPress={() => setShown((v) => !v)}
             accessibilityLabel={`${shown ? `Answer: ${current.back}` : `Question: ${current.front}`}. Press to flip the card.`}>
-            <Animated.View style={[styles.card, styles.study, turn]}>
-              <Text style={styles.label}>{shown ? 'ANSWER' : `QUESTION ${number}`}</Text>
-              {shown && <Text style={styles.small}>{current.front}</Text>}
-              <Text style={styles.question}>{shown ? current.back : current.front}</Text>
+            <Animated.View {...hoverCard} style={[styles.card, styles.study, shown && styles.studyBack, turn]}>
+              <Text style={[styles.label, shown && styles.answerLabel]}>{shown ? 'ANSWER' : `QUESTION ${number}`}</Text>
+              {shown && <Text style={styles.asked}>{current.front}</Text>}
+              <Text style={shown ? styles.answer : styles.question}>{shown ? current.back : current.front}</Text>
               <Text style={styles.hint}>Click the card to flip it</Text>
             </Animated.View>
           </Pressable>
 
-          {shown ? (
-            <View style={styles.actions}>
-              <Pressable accessibilityRole="button" style={(state) => [styles.action, styles.missed, feedback(state, styles)]}
-                onPress={() => answer(current, false)}>
-                <Text style={styles.missedText}>✕ Did not know</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" style={(state) => [styles.action, styles.knew, feedback(state, styles)]}
-                onPress={() => answer(current, true)}>
-                <Text style={styles.knewText}>✓ Knew it</Text>
-              </Pressable>
-            </View>
-          ) : button('Show answer', () => setShown(true), 'primary')}
+          <View style={styles.stage}>
+            {shown ? (
+              <View style={styles.actions}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Didn't know" style={(state) => [styles.action, styles.missed, feedback(state, styles)]}
+                  onPress={() => answer(current, false)}>
+                  <Text style={styles.missedText}>✕ Didn't know</Text>
+                  <Text style={styles.actionHint}>Show it again today</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Knew it" style={(state) => [styles.action, styles.knew, feedback(state, styles)]}
+                  onPress={() => answer(current, true)}>
+                  <Text style={styles.knewText}>✓ Knew it</Text>
+                  <Text style={styles.actionHint}>Review it later</Text>
+                </Pressable>
+              </View>
+            ) : button('Show answer', () => setShown(true), 'primary')}
 
-          <View style={styles.between}>
-            {button('‹ Previous', () => move(-1), 'secondary', 'Previous card')}
-            {button('Next ›', () => move(1), 'secondary', 'Next card')}
+            <View style={styles.between}>
+              {button('‹ Previous', () => move(-1), 'secondary', 'Previous card')}
+              {button('Next ›', () => move(1), 'secondary', 'Next card')}
+            </View>
           </View>
         </View>
+        {list}
       </View>
     );
   }
 
+  const waiting = current ? queue.length : due.length;
+  const { learning, mastered } = deckStats(cards ?? [], reviews);
+  const days = next === null ? null : daysUntil(next);
+  const when = days === null ? 'soon' : new Date(next!).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  // Due now has no colour: it is not a part of the bar, since a due card is also new or learning.
+  const stat = (label: string, value: number, dot?: object) => (
+    <View style={styles.stat}>
+      {dot && <View style={[styles.statDot, dot]} />}
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+
   return (
-    <View style={styles.box}>
-      <Text accessibilityRole="header" style={styles.heading}>Flashcards</Text>
+    <View style={styles.box} {...({ dataSet: { deck: 'true' } } as object)}>
       {error && <ErrorNotice message={error} onRetry={cards ? undefined : load} />}
 
       {cards?.length === 0 && (
-        <View style={[styles.card, styles.empty]}>
+        <View style={[styles.card, styles.solo]}>
           {/* Two stacked cards, drawn with views: no icon library. */}
           <View aria-hidden style={styles.stack}>
             <View style={[styles.stackCard, styles.stackBack]} />
@@ -209,138 +303,69 @@ export default function Flashcards({ documentId }: { documentId: string }) {
               <View style={[styles.stackLine, styles.stackShort]} />
             </View>
           </View>
-          <Text accessibilityRole="header" style={styles.emptyTitle}>Ready to study smarter?</Text>
-          <Text style={styles.emptyText}>Turn your lecture into interactive flashcards and test your knowledge.</Text>
+          <Text accessibilityRole="header" style={styles.soloTitle}>Ready to study smarter?</Text>
+          <Text style={styles.soloText}>Turn your lecture into interactive flashcards and test your knowledge.</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Make Flashcards" accessibilityState={{ busy }}
-            style={(state) => [styles.button, styles.make, feedback(state, styles)]} onPress={generate} disabled={busy}>
+            style={(state) => [styles.button, feedback(state, styles)]} onPress={generate} disabled={busy}>
             {busy ? <ActivityIndicator color={colors.onPurple} /> : <Text style={styles.buttonText}>Make Flashcards</Text>}
           </Pressable>
+          <Text style={styles.small}>Uses one daily lecture run.</Text>
         </View>
       )}
 
       {total > 0 && (
-        <View style={[styles.card, styles.focus, wide && styles.focusWide]}>
-          <View style={[styles.focusText, wide && styles.grow]}>
-            <Text accessibilityRole="header" style={styles.title}>Study now</Text>
-            <View style={styles.remaining}>
-              {/* Two stacked cards while there is work, a tick when there is none. Drawn with views. */}
-              <View aria-hidden style={styles.badge}>
-                {current || due.length ? (
-                  <View style={styles.mini}>
-                    <View style={[styles.miniCard, styles.miniBack]} />
-                    <View style={[styles.miniCard, styles.miniFront]} />
-                  </View>
-                ) : <Text style={styles.tick}>✓</Text>}
+        <View style={[styles.card, styles.solo]}>
+          {waiting ? (
+            <View aria-hidden style={styles.badge}>
+              <View style={[styles.mini, styles.bigger]}>
+                <View style={[styles.miniCard, styles.miniBack]} />
+                <View style={[styles.miniCard, styles.miniFront]} />
               </View>
-              <Text style={[styles.big, styles.grow]}>{current ? `${queue.length} left in this session` : `${due.length} ${due.length === 1 ? 'card' : 'cards'} to review`}</Text>
             </View>
-            <Text style={styles.muted}>
-              {current ? 'Pick up where you left off.'
-                : due.length ? 'A few minutes now helps you remember it later.'
-                : session.length ? `Session finished. You reviewed ${reviewed.length} ${reviewed.length === 1 ? 'card' : 'cards'}.`
-                : 'You are up to date.'}
-            </Text>
-            {current && progress}
-          </View>
-          {current || due.length ? (
-            <Pressable accessibilityRole="button" onPress={current ? () => setStudying(true) : start}
-              style={(state) => [styles.button, styles.cta, feedback(state, styles)]}>
-              <Text style={styles.ctaText}>{current ? 'Continue studying' : 'Start studying'}</Text>
-            </Pressable>
-          ) : next !== null && <Text style={styles.muted}>Next review: {new Date(next).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}</Text>}
-        </View>
-      )}
-
-      {total > 0 && previewed && (
-        <View style={[styles.card, styles.panel]}>
-          <View style={styles.between}>
-            <View style={styles.row}>
-              <Text accessibilityRole="header" style={styles.title}>Your deck</Text>
-              <Text style={styles.small}>{total} {total === 1 ? 'card' : 'cards'}</Text>
-            </View>
-            {button(showList ? 'Hide cards' : `Edit cards (${total})`, () => setShowList((v) => !v))}
-          </View>
-          <Pressable accessibilityRole="button" onPress={() => setPreviewShown((v) => !v)}
-            accessibilityLabel={`${previewShown ? `Answer: ${previewed.back}` : `Question: ${previewed.front}`}. Press to flip the preview.`}>
-            {(state) => (
-              <Animated.View style={[styles.preview, (state as { hovered?: boolean }).hovered && styles.previewOver, previewTurn]}>
-                <Text style={styles.label}>{previewShown ? 'ANSWER' : `CARD ${previewAt + 1} OF ${total}`}</Text>
-                {previewShown && <Text style={styles.small}>{previewed.front}</Text>}
-                <Text style={styles.previewQuestion}>{previewShown ? previewed.back : previewed.front}</Text>
-                <Text style={styles.hint}>{previewShown ? 'Tap to see the question' : 'Tap to reveal answer'}</Text>
-              </Animated.View>
-            )}
-          </Pressable>
-          <View style={styles.between}>
-            {button('‹', () => { setPreview((previewAt + total - 1) % total); setPreviewShown(false); }, 'secondary', 'Previous preview')}
-            {button(previewShown ? 'Hide answer' : 'Show answer', () => setPreviewShown((v) => !v))}
-            {button('›', () => { setPreview(previewAt + 1); setPreviewShown(false); }, 'secondary', 'Next preview')}
-          </View>
-        </View>
-      )}
-
-      {showList && cards?.map((c) => (
-        <View key={c.id} style={styles.card}>
-          {editing?.id === c.id ? (
-            <>
-              <Field label="Question" value={editing.front} multiline maxLength={300}
-                onChangeText={(front) => setEditing({ ...editing, front })} />
-              <Field label="Answer" value={editing.back} multiline maxLength={800}
-                onChangeText={(back) => setEditing({ ...editing, back })} />
-              <View style={styles.row}>
-                <Pressable accessibilityRole="button" style={styles.choice} onPress={saveEdit}><Text style={styles.choiceText}>Save card</Text></Pressable>
-                <Pressable accessibilityRole="button" style={styles.choice} onPress={() => setEditing(null)}><Text style={styles.choiceText}>Cancel</Text></Pressable>
-              </View>
-            </>
           ) : (
-            <>
-              <Text style={styles.front}>{c.front}</Text>
-              <Text style={styles.back}>{c.back}</Text>
-              <View style={styles.row}>
-                <Pressable accessibilityRole="button" style={tap} onPress={() => { setDeleting(null); setEditing(c); }}>
-                  <Text style={styles.link}>Edit</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" style={tap} onPress={() => (deleting === c.id ? remove(c.id) : setDeleting(c.id))}>
-                  <Text style={styles.link}>{deleting === c.id ? 'Confirm delete' : 'Delete'}</Text>
-                </Pressable>
-                {deleting === c.id && (
-                  <Pressable accessibilityRole="button" style={tap} onPress={() => setDeleting(null)}>
-                    <Text style={styles.link}>Cancel</Text>
-                  </Pressable>
-                )}
-              </View>
-            </>
+            <View aria-hidden style={styles.halo}><View style={styles.done}><Text style={styles.tick}>✓</Text></View></View>
           )}
-        </View>
-      ))}
-
-      {total > 0 && (
-        <View style={styles.stats}>
-          <Text accessibilityRole="header" style={styles.statsTitle}>Learning statistics</Text>
-          <View style={styles.statRow}>
-            {([['Due now', due.length, colors.danger], ['Learning', stats.learning, colors.purple], ['Mastered', stats.mastered, colors.chips[2].fg]] as const).map(([label, value, dot]) => (
-              <View key={label} accessibilityLabel={`${label}: ${value}`} style={styles.stat}>
-                <View aria-hidden style={[styles.dot, { backgroundColor: dot }]} />
-                <Text style={styles.statValue}>{value}</Text>
-                <Text style={styles.small}>{label}</Text>
-              </View>
-            ))}
-            <View>
-              <Pressable accessibilityRole="button" accessibilityLabel={`About Mastered: known ${MASTERED_AFTER} times in a row`}
-                style={styles.info} onPress={() => setHint((h) => ({ ...h, pinned: !h.pinned }))}
-                onHoverIn={() => setHint((h) => ({ ...h, over: true }))} onHoverOut={() => setHint((h) => ({ ...h, over: false }))}
-                onBlur={() => setHint({ over: false, pinned: false })}>
-                <View style={styles.infoIcon}><Text style={styles.infoText}>i</Text></View>
-              </Pressable>
-              {(hint.over || hint.pinned) && (
-                <View style={styles.tooltip}>
-                  <Text style={styles.tooltipText}>Mastered means known {MASTERED_AFTER} times in a row.</Text>
-                </View>
-              )}
+          <Text accessibilityRole="header" style={styles.soloTitle}>{waiting ? 'Ready to study?' : 'All caught up'}</Text>
+          <Text style={styles.soloText}>
+            {waiting
+              ? `You have ${waiting} ${waiting === 1 ? 'flashcard' : 'flashcards'} waiting for you. Spend a few minutes reviewing and improve your memory.`
+              : session.length ? `You reviewed ${reviewed.length} ${reviewed.length === 1 ? 'card' : 'cards'}. Nicely done.` : 'Nothing to review right now.'}
+          </Text>
+          {!waiting && (
+            <View style={styles.nextReview}>
+              <CalendarIcon color={colors.ink} size={18} />
+              <Text style={styles.nextText}>Next review: {when}{days === null ? '' : days <= 0 ? ' (today)' : days === 1 ? ' (tomorrow)' : ` (in ${days} days)`}</Text>
             </View>
+          )}
+
+          {/* The deck at a glance: one bar, and what its colours count. */}
+          <View style={styles.summary}>
+            <Text style={styles.deckSize}>{total} {total === 1 ? 'card' : 'cards'} in this deck</Text>
+            <View accessibilityRole="progressbar" accessibilityLabel="Cards mastered" aria-valuemin={0} aria-valuemax={total} aria-valuenow={mastered} style={styles.bar}>
+              <View style={[styles.barPart, styles.masteredColor, { flex: mastered }]} />
+              <View style={[styles.barPart, styles.learningColor, { flex: learning }]} />
+              <View style={[styles.barPart, { flex: total - mastered - learning }]} />
+            </View>
+            <View style={styles.stats}>
+              {stat('Due now', due.length)}
+              {stat('Learning', learning, styles.learningColor)}
+              {stat('Mastered', mastered, styles.masteredColor)}
+            </View>
+          </View>
+
+          <View style={styles.soloActions}>
+            {waiting ? (
+              <Pressable accessibilityRole="button" onPress={current ? () => setStudying(true) : start}
+                style={(state) => [styles.button, feedback(state, styles)]}>
+                <Text style={styles.buttonText}>{current ? 'Continue studying' : 'Start studying'}</Text>
+              </Pressable>
+            ) : null}
+            {button(showList ? 'Hide cards' : 'Edit cards', () => setShowList((v) => !v))}
           </View>
         </View>
       )}
+
+      {list}
     </View>
   );
 }
@@ -351,7 +376,7 @@ function useTurn(changes: unknown[]) {
   useEffect(() => {
     flip.setValue(0);
     AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
-      Animated.timing(flip, { toValue: 1, duration: reduce ? 0 : 220, useNativeDriver: Platform.OS !== 'web' }).start();
+      Animated.timing(flip, { toValue: 1, duration: reduce ? 0 : 360, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
     });
   }, [...changes, flip]);
   return { transform: [{ perspective: 1000 }, { rotateY: flip.interpolate({ inputRange: [0, 1], outputRange: ['80deg', '0deg'] }) }] };
@@ -365,42 +390,48 @@ function feedback(state: { pressed: boolean }, styles: ReturnType<typeof makeSty
 
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
+  // The one card of the page: centred, and only as tall as what it holds.
+  solo: { width: '100%', maxWidth: 620, alignSelf: 'center', alignItems: 'center', gap: 12, marginTop: 8, paddingVertical: 28, paddingHorizontal: 24, borderRadius: 24, borderWidth: 1.5, borderColor: colors.blueLine, boxShadow: '0 14px 36px rgba(28, 25, 21, 0.08)' },
+  soloTitle: { color: colors.ink, fontSize: 26, lineHeight: 34, fontWeight: '800', textAlign: 'center' },
+  soloText: { color: colors.muted, fontSize: 15, lineHeight: 23, textAlign: 'center', maxWidth: 420 },
+  soloActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 4, width: '100%' },
+  halo: { width: 88, height: 88, borderRadius: 999, backgroundColor: colors.blueWash, alignItems: 'center', justifyContent: 'center' },
+  done: { width: 60, height: 60, borderRadius: 999, backgroundColor: colors.purple, alignItems: 'center', justifyContent: 'center', boxShadow: '0 10px 22px rgba(185, 154, 232, 0.5)' },
+  tick: { color: colors.onPurple, fontSize: 30, fontWeight: '800' },
+  nextReview: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14, backgroundColor: colors.cream, borderWidth: 1, borderColor: colors.blueLine },
+  nextText: { color: colors.ink, fontWeight: '800', fontSize: 14, flexShrink: 1 },
+  summary: { width: '100%', maxWidth: 420, gap: 8, marginTop: 6, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.blueLine },
+  deckSize: { color: colors.ink, fontSize: 13, fontWeight: '800', textAlign: 'center' },
+  bar: { flexDirection: 'row', height: 8, borderRadius: 999, overflow: 'hidden', backgroundColor: colors.line },
+  barPart: { height: 8 },
+  learningColor: { backgroundColor: colors.blue },
+  masteredColor: { backgroundColor: colors.purple },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 },
+  stat: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  statDot: { width: 8, height: 8, borderRadius: 4 },
+  statValue: { color: colors.ink, fontWeight: '800', fontSize: 14 },
+  statLabel: { color: colors.muted, fontSize: 13 },
   box: { gap: 12 },
   gap: { gap: 12 },
   heading: { fontWeight: '800', fontSize: 20, color: colors.ink },
   card: { gap: 8, backgroundColor: colors.card, borderRadius: 18, padding: CARD_PAD, boxShadow: colors.shadow },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingHorizontal: CARD_PAD, paddingVertical: 4, borderRadius: 16, borderWidth: 1, borderColor: colors.line },
-  statsTitle: { color: colors.muted, fontSize: 13, fontWeight: '800' },
-  statRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16 },
-  stat: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dot: { width: 8, height: 8, borderRadius: 999 },
-  statValue: { color: colors.ink, fontSize: 16, fontWeight: '800' },
-  info: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  infoIcon: { width: 20, height: 20, borderRadius: 999, borderWidth: 1.5, borderColor: colors.purple, alignItems: 'center', justifyContent: 'center' },
-  infoText: { color: colors.ink, fontSize: 12, lineHeight: 15, fontWeight: '800' },
-  tooltip: { position: 'absolute', bottom: 40, right: 0, width: 210, padding: 10, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.purple, boxShadow: colors.shadow },
-  tooltipText: { color: colors.ink, fontSize: 13, lineHeight: 18 },
-  focus: { gap: 14, padding: CARD_PAD + 6, borderWidth: 2, borderColor: colors.purple },
-  focusWide: { flexDirection: 'row', alignItems: 'center', gap: 24 },
-  focusText: { gap: 6 },
-  grow: { flex: 1 },
-  remaining: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  badge: { width: 48, height: 48, borderRadius: 14, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center' },
+  badge: { width: 76, height: 76, borderRadius: 22, backgroundColor: colors.cream, borderWidth: 1.5, borderColor: colors.blueLine, alignItems: 'center', justifyContent: 'center' },
+  bigger: { transform: [{ scale: 1.6 }] },
   mini: { width: 26, height: 24 },
   miniCard: { position: 'absolute', width: 20, height: 16, borderRadius: 4, borderWidth: 2, borderColor: colors.purple },
-  miniBack: { top: 0, left: 6, backgroundColor: colors.cream },
+  miniBack: { top: 0, left: 6, backgroundColor: colors.blue, borderColor: colors.blue },
   miniFront: { top: 7, left: 0, backgroundColor: colors.purple },
-  tick: { color: colors.chips[2].fg, fontSize: 24, fontWeight: '800' },
-  previewOver: { borderWidth: 2 },
-  cta: { minHeight: 56, minWidth: 240, justifyContent: 'center', paddingHorizontal: 28 },
-  ctaText: { color: colors.onPurple, fontWeight: '800', fontSize: 16 },
-  panel: { gap: 10, borderWidth: 1, borderColor: colors.line },
-  title: { color: colors.ink, fontSize: 16, fontWeight: '800' },
-  big: { color: colors.ink, fontSize: 28, fontWeight: '800' },
-  muted: { color: colors.muted },
-  preview: { minHeight: 110, justifyContent: 'center', gap: 8, padding: 14, borderRadius: 14, backgroundColor: colors.cream, borderWidth: 1, borderColor: colors.purple },
-  previewQuestion: { color: colors.ink, fontSize: 16, lineHeight: 23, fontWeight: '800', textAlign: 'center' },
-  study: { minHeight: 240, justifyContent: 'center', gap: 14, borderWidth: 2, borderColor: colors.purple },
+  // The card and its buttons share one comfortable width.
+  stage: { width: '100%', maxWidth: 720, alignSelf: 'center', gap: 12 },
+  study: { minHeight: 300, justifyContent: 'center', gap: 16, paddingVertical: 32, paddingHorizontal: 24, borderRadius: 24, borderWidth: 1.5, borderColor: colors.blue, boxShadow: '0 14px 36px rgba(28, 25, 21, 0.08)' },
+  studyBack: { borderColor: colors.purple },
+  answerLabel: { backgroundColor: colors.purple, color: colors.onPurple },
+  feedbackLine: { minHeight: 30, alignItems: 'center', justifyContent: 'center' },
+  rated: { overflow: 'hidden', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 5, color: colors.ink, fontSize: 13, fontWeight: '700', textAlign: 'center' },
+  ratedKnew: { backgroundColor: colors.chips[2].bg, color: colors.chips[2].fg },
+  ratedMissed: { backgroundColor: colors.warm, color: colors.danger },
+  asked: { color: colors.muted, fontSize: 14, lineHeight: 21, textAlign: 'center' },
+  answer: { color: colors.ink, fontSize: 19, lineHeight: 30, fontWeight: '600', textAlign: 'center' },
   hint: { color: colors.muted, fontSize: 12, textAlign: 'center' },
   between: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   pill: { minHeight: 44, minWidth: 44, paddingHorizontal: 18, borderRadius: 999, borderWidth: 1, borderColor: colors.purple, alignItems: 'center', justifyContent: 'center' },
@@ -408,36 +439,43 @@ function makeStyles(colors: Colors) {
   progress: { gap: 6 },
   count: { color: colors.ink, fontWeight: '800' },
   small: { color: colors.muted, fontSize: 13, textAlign: 'center' },
-  track: { height: 6, borderRadius: 999, backgroundColor: colors.line, overflow: 'hidden' },
-  fill: { height: 6, borderRadius: 999, backgroundColor: colors.purple },
-  label: { color: colors.muted, fontSize: 12, fontWeight: '700', letterSpacing: 1.2, textAlign: 'center' },
-  question: { color: colors.ink, fontSize: 21, lineHeight: 29, fontWeight: '800', textAlign: 'center' },
-  answerText: { color: colors.ink, fontSize: 15, lineHeight: 22, textAlign: 'center' },
+  track: { height: 8, borderRadius: 999, backgroundColor: colors.line, overflow: 'hidden' },
+  fill: { height: 8, borderRadius: 999, backgroundColor: colors.purple },
+  label: { alignSelf: 'center', overflow: 'hidden', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 3, backgroundColor: colors.blueWash, color: colors.ink, fontSize: 11, fontWeight: '800', letterSpacing: 1.2 },
+  question: { color: colors.ink, fontSize: 24, lineHeight: 34, fontWeight: '800', textAlign: 'center' },
   actions: { flexDirection: 'row', gap: 12 },
-  action: { flex: 1, minHeight: 48, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  actionHint: { color: colors.muted, fontSize: 12 },
+  action: { flex: 1, minHeight: 60, borderRadius: 18, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   missed: { backgroundColor: colors.warm, borderColor: colors.danger },
   missedText: { color: colors.danger, fontWeight: '700' },
   knew: { backgroundColor: colors.chips[2].bg, borderColor: colors.chips[2].fg },
   knewText: { color: colors.chips[2].fg, fontWeight: '700' },
   hovered: { transform: [{ translateY: -1 }], boxShadow: colors.shadow },
   pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
-  empty: { alignItems: 'center', gap: 12, borderWidth: 1, borderColor: colors.line },
   stack: { width: 76, height: 60 },
   stackCard: { position: 'absolute', width: 60, height: 44, borderRadius: 10, borderWidth: 2, borderColor: colors.purple },
   stackBack: { top: 0, left: 16, backgroundColor: colors.cream, transform: [{ rotate: '8deg' }] },
   stackFront: { top: 12, left: 2, backgroundColor: colors.card, justifyContent: 'center', gap: 6, paddingHorizontal: 10 },
   stackLine: { height: 4, borderRadius: 2, backgroundColor: colors.purple },
   stackShort: { width: '60%' },
-  emptyTitle: { color: colors.ink, fontSize: 20, fontWeight: '800', textAlign: 'center' },
-  emptyText: { color: colors.muted, lineHeight: 21, textAlign: 'center', maxWidth: 320 },
-  make: { minWidth: 200, minHeight: 48, justifyContent: 'center', paddingHorizontal: 24, marginTop: 4 },
-  front: { fontWeight: '800', color: colors.ink, fontSize: 16 },
-  back: { color: colors.ink },
-  link: { color: colors.ink, fontWeight: '700' },
+  list: { width: '100%', maxWidth: 720, alignSelf: 'center', gap: 10 },
+  item: { gap: 6, backgroundColor: colors.card, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 16, borderWidth: 1.5, borderColor: colors.blueLine, boxShadow: '0 4px 12px rgba(28, 25, 21, 0.05)' },
+  number: { overflow: 'hidden', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: colors.blueWash, color: colors.ink, fontSize: 11, fontWeight: '800', letterSpacing: 1.1 },
+  itemActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  compact: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 30, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.purple },
+  touch: { minHeight: 44 },
+  smallText: { color: colors.ink, fontWeight: '700', fontSize: 13 },
+  delete: { borderColor: colors.line },
+  confirm: { borderColor: colors.danger, backgroundColor: colors.warm },
+  dangerText: { color: colors.danger },
+  save: { backgroundColor: colors.purple },
+  front: { fontWeight: '800', color: colors.ink, fontSize: 15, lineHeight: 22 },
+  backBox: { borderRadius: 10, paddingVertical: 6, paddingHorizontal: 12, backgroundColor: colors.cream, borderLeftWidth: 3, borderLeftColor: colors.purple },
+  back: { color: colors.ink, fontSize: 14, lineHeight: 21 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   choice: { backgroundColor: colors.cream, borderRadius: 999, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center' },
   choiceText: { color: colors.ink, fontWeight: '700' },
-  button: { backgroundColor: colors.purple, borderRadius: 999, padding: 14, alignItems: 'center' },
-  buttonText: { color: colors.onPurple, fontWeight: '700' },
+  button: { minWidth: 220, minHeight: 48, justifyContent: 'center', backgroundColor: colors.purple, borderRadius: 999, paddingHorizontal: 28, alignItems: 'center' },
+  buttonText: { color: colors.onPurple, fontWeight: '800', fontSize: 15 },
 });
 }

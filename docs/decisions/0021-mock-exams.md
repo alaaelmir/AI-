@@ -22,3 +22,8 @@ Short-answer marks are shown as AI estimates. Each generate or short-answer grad
 - A student cannot read the answer key from the questions table.
 - Short-answer marks can be wrong; the report says they are estimates.
 - The exam uses at most the first stored lecture text of the course, capped like other lecture prompts.
+
+## Amendment
+
+The exam is started from the Lectures page. `course_id` is optional: without it the exam uses
+the ready lectures of all the student's courses, and `mock_exams.course_id` is null (0038).

@@ -31,3 +31,4 @@ answer taken from the summary cites no page.
   from the lecture.
 - The free tier serves about two questions a minute for the whole team (an estimate).
 - The chat is gone when the student leaves the lecture.
+- Update 2027-01-02: the model is asked for Markdown study notes, which the app lays out itself (`lib/answer-blocks.ts`). The words of the suggested questions no longer select pages.

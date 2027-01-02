@@ -57,3 +57,9 @@ export function dueCards<T extends { id: string }>(cards: T[], reviews: Review[]
     .sort((a, b) => (a.due || Infinity) - (b.due || Infinity) || 0)
     .map((x) => x.card);
 }
+
+// Calendar days from today to a moment: 1 is tomorrow.
+export function daysUntil(ms: number, now = new Date()): number {
+  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return Math.round((midnight(new Date(ms)) - midnight(now)) / DAY_MS);
+}

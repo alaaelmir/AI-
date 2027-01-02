@@ -1,3 +1,4 @@
+import { fileType } from './file-types.ts';
 import type { QuizQuestion } from './types';
 
 // answers[i] is the chosen option index for question i, or null if unanswered.
@@ -34,12 +35,14 @@ export function isStale(status: string, claimedAt: string | null, createdAt: str
   return status === 'PROCESSING' && now.getTime() - Date.parse(claimedAt ?? createdAt) > STALE_AFTER_MS;
 }
 
-export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+// No page limit, only a size limit. The process-document secret MAX_UPLOAD_MB must match.
+export const MAX_UPLOAD_MB = Number(process.env.EXPO_PUBLIC_MAX_UPLOAD_MB) || 25;
+export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
+export const TOO_LARGE = `The file is larger than ${MAX_UPLOAD_MB} MB.`;
 
 export function validateUpload(name: string, mime: string | undefined, size: number | undefined): string | null {
-  const isPdf = mime === 'application/pdf' || name.toLowerCase().endsWith('.pdf');
-  if (!isPdf) return 'Only PDF files are accepted.';
-  if (size !== undefined && size > MAX_UPLOAD_BYTES) return 'The PDF is larger than 10 MB.';
+  if (!fileType(name, mime)) return 'Only PDF, Word, PowerPoint, TXT and Markdown files are accepted.';
+  if (size !== undefined && size > MAX_UPLOAD_BYTES) return TOO_LARGE;
   if (size === 0) return 'The file is empty.';
   return null;
 }

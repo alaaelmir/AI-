@@ -74,7 +74,7 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | `submit-exam` | Grades a mock exam. Choice questions are marked exactly; short answers are AI estimates. The report is stored only after submit (ADR 0021). |
 | `suggest-subtasks` | Drafts steps for an assignment the caller owns, within the daily lecture limit, validates them with `_shared/validate-subtasks.ts`, saves nothing (ADR 0022). |
 | `send-push` | Called on a schedule with `PUSH_SECRET`; sends unsent notifications to registered phones with generic text (ADR 0017). |
-| Storage | Private `lectures` bucket, PDF only, 10 MB, objects under `<user_id>/`. Private `avatars` bucket, jpg, png or webp, 2 MB, one file per student. |
+| Storage | Private `lectures` bucket, PDF, Word, PowerPoint, TXT and Markdown, 50 MB ceiling (25 MB in the app and function), objects under `<user_id>/`. Private `avatars` bucket, jpg, png or webp, 2 MB, one file per student. |
 | Storage (audio) | Private `recordings` bucket, audio types only, 25 MB, objects under `<user_id>/`. Emptied after transcription. |
 | Notifications | `notifications` rows created only by triggers and `create_deadline_notifications()` (`pg_cron`). The app polls and lets the student mark them read. |
 | Dashboard | Computed in the client from the student's own rows (`src/lib/dashboard.ts`); no server module. |
@@ -84,7 +84,7 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | Path | Contents |
 | --- | --- |
 | `src/` | Expo app: `App.tsx`, `screens/`, `components/`, `lib/` |
-| `supabase/migrations/` | `0001` to `0036` (no `0024`): schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations, syllabus, chat limit, study rewards, reminders, busy times, translations, task reassignment, focus timer, study rooms, copilot limit, recordings, push tokens, mock exams, emergency study, item grades, material shares, profile photos |
+| `supabase/migrations/` | `0001` to `0039` (no `0024`): schema, RLS, triggers, cron, review fixes, course details, rate limit, semester, page text, quiz scoring, completion times, flashcards, quiz explanations, syllabus, chat limit, study rewards, reminders, busy times, translations, task reassignment, focus timer, study rooms, copilot limit, recordings, push tokens, mock exams, emergency study, item grades, material shares, profile photos |
 | `supabase/functions/` | `generate-plan`, `reschedule-session`, `process-document`, `process-recording`, `send-push`, `generate-exam`, `submit-exam`, and `_shared/` validators with tests |
 | `supabase/tests/` | SQL tests run on PGlite by `npm test` |
 
@@ -199,7 +199,7 @@ through `reschedule-session`.
    the 20-per-day limit and claims the row (compare-and-swap), then returns
    `202` with the document id.
 3. After the response (`EdgeRuntime.waitUntil`): download the file, check
-   `%PDF-`, 10 MB and 40 pages, extract text. Under 200 characters: `FAILED`
+   size and content, extract the text of every page, slide or section (ADR 0024). Under 200 characters: `FAILED`
    ("scanned PDFs are not supported").
 4. Ask the LLM for a summary and 5 questions, up to 3 attempts with 1 s and 3 s
    back-off. The text is capped at 18,000 characters, taken from the start of every page of a long lecture, and wrapped as untrusted. The limit includes the course background (`_shared/course-context.ts`): course name, syllabus (1,500) and earlier `READY` lecture titles and summaries of that course (1,500).
@@ -227,7 +227,7 @@ sequenceDiagram
     P->>DB: check owner, 20/day limit, claim row
     P-->>C: 202 document_id
     Note over P: background work after the response
-    P->>St: download, check %PDF-, 10 MB, 40 pages
+    P->>St: download, check size and file content
     P->>P: extract text (unpdf)
     loop up to 3 attempts, back-off 1 s then 3 s
         P->>L: summary and 5 questions
