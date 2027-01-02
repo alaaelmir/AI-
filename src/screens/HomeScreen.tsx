@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, SafeAreaView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { loadAvatarUrl } from '../lib/avatar-url';
 import { initials } from '../lib/design';
 import { useTheme } from '../lib/ThemeProvider';
 import type { Colors } from '../lib/theme';
@@ -31,6 +32,7 @@ export default function HomeScreen({ email }: { email: string }) {
   const styles = makeStyles(c);
   const [tab, setTab] = useState<Tab>('dashboard');
   const [name, setName] = useState('');
+  const [photo, setPhoto] = useState<string | null>(null);
   const [unread, setUnread] = useState(0);
   // Rail shows icons only; hovering (web/desktop) widens it to show the section names.
   const [expanded, setExpanded] = useState(false);
@@ -57,6 +59,7 @@ export default function HomeScreen({ email }: { email: string }) {
     // Keep the shown name on failure instead of falling back to the email.
     if (error) { console.warn('Name load failed:', error.message); return; }
     setName(data.user?.user_metadata?.name ?? '');
+    setPhoto(await loadAvatarUrl().catch(() => null));
   }, []);
 
   useEffect(() => {
@@ -69,6 +72,15 @@ export default function HomeScreen({ email }: { email: string }) {
   useEffect(() => {
     if (tab === 'dashboard' || tab === 'profile') refreshName();
   }, [tab, refreshName]);
+
+  // #settings in the address opens the Profile settings tab, including after a refresh.
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof location === 'undefined') return;
+    const openSettings = () => { if (location.hash === '#settings') setTab('profile'); };
+    openSettings();
+    window.addEventListener('hashchange', openSettings);
+    return () => window.removeEventListener('hashchange', openSettings);
+  }, []);
 
   async function logOut() {
     // Before signing out: removing the phone needs the session. It never blocks logging out.
@@ -119,7 +131,11 @@ export default function HomeScreen({ email }: { email: string }) {
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Profile" onPress={() => setTab('profile')}
           style={[styles.brand, open && styles.navBtnOpen]}>
-          <View style={styles.avatar}><Text style={styles.avatarText}>{initials(name, email)}</Text></View>
+          <View style={styles.avatar}>
+            {photo
+              ? <Image source={{ uri: photo }} style={styles.avatarImage} accessibilityLabel="Profile photo" />
+              : <Text style={styles.avatarText}>{initials(name, email)}</Text>}
+          </View>
           {open && <Text numberOfLines={1} style={styles.navLabel}>Profile</Text>}
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Log out" onPress={logOut}
@@ -134,18 +150,25 @@ export default function HomeScreen({ email }: { email: string }) {
           <DashboardScreen name={name} email={email} onOpen={setTab} />
         ) : (
           <View style={[styles.page, phone && styles.pagePhone]}>
-            <Text accessibilityRole="header" style={[styles.pageTitle, phone && styles.pageTitlePhone]}>
-              {NAV.find((item) => item.id === tab)?.label ?? 'Profile'}
-            </Text>
+            {tab !== 'upcoming' && tab !== 'profile' && (
+              <Text accessibilityRole="header" style={[styles.pageTitle, phone && styles.pageTitlePhone]}>
+                {NAV.find((item) => item.id === tab)?.label ?? 'Profile'}
+              </Text>
+            )}
+            {tab === 'profile' ? (
+              <ScrollView style={styles.pageBody} contentContainerStyle={styles.profilePage}>
+                <ProfileScreen email={email} onPhoto={refreshName} />
+              </ScrollView>
+            ) : (
             <View style={styles.pageBody}>
-              {tab === 'upcoming' && <UpcomingScreen />}
+              {tab === 'upcoming' && <UpcomingScreen onOpenCourses={() => setTab('courses')} onOpenPlan={() => setTab('plan')} />}
               {tab === 'courses' && <CoursesScreen />}
               {tab === 'plan' && <PlanScreen />}
               {tab === 'documents' && <DocumentsScreen />}
               {tab === 'groups' && <GroupsScreen />}
               {tab === 'notifications' && <NotificationsScreen onChanged={refreshUnread} onOpen={setTab} />}
-              {tab === 'profile' && <ProfileScreen email={email} />}
             </View>
+            )}
           </View>
         )}
       </View>
@@ -173,7 +196,9 @@ export default function HomeScreen({ email }: { email: string }) {
           <Pressable accessibilityRole="tab" accessibilityState={{ selected: tab === 'profile' }} accessibilityLabel="Profile"
             onPress={() => setTab('profile')} style={styles.phoneTab}>
             <View style={[styles.avatar, tab === 'profile' && styles.navOn]}>
-              <Text style={[styles.avatarText, tab === 'profile' && styles.avatarOn]}>{initials(name, email)}</Text>
+              {photo
+                ? <Image source={{ uri: photo }} style={styles.avatarImage} accessibilityLabel="Profile photo" />
+                : <Text style={[styles.avatarText, tab === 'profile' && styles.avatarOn]}>{initials(name, email)}</Text>}
             </View>
             <Text numberOfLines={1} style={[styles.phoneLabel, tab === 'profile' && styles.phoneLabelOn]}>Profile</Text>
           </Pressable>
@@ -389,11 +414,14 @@ function makeStyles(c: Colors) {
     backgroundColor: c.photo,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   avatarText: { color: c.ink, fontWeight: '700', fontSize: 13 },
+  avatarImage: { width: 44, height: 44 },
   main: { flex: 1 },
   page: { flex: 1, padding: 22, gap: 12 },
   pageTitle: { fontSize: 28, fontWeight: '800', color: c.ink },
   pageBody: { flex: 1 },
+  profilePage: { paddingBottom: 28 },
   });
 }

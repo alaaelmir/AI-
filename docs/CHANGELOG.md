@@ -7,6 +7,10 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 
 ## [Unreleased]
 
+### Changed
+- Upcoming shows exam, assignment and due-this-week counts under the title, then the filters and every open exam and assignment. Save, edit, delete, hours and export still work.
+- Profile has Overview and Settings tabs. Overview shows the student's XP, streak, weekly goal, badges and courses. Settings keeps name, photo, rewards, notifications, dark mode and log out. `#settings` opens the Settings tab.
+
 ### Fixed
 - CI rejects a migration numbered at or below the latest on main, stops early if a Windows runner would use WSL, and cancels outdated runs of a PR (#195).
 - When the shared AI rate limit is reached, the app says the service is busy and the run does not count against the daily limit (#204).

@@ -47,10 +47,10 @@ export function longestStreak(events: XpEvent[]): number {
   return best;
 }
 
-export function badges(events: XpEvent[]): string[] {
+function badgeRules(events: XpEvent[]): [string, boolean][] {
   const count = (kind: XpEvent['kind']) => events.filter((e) => e.kind === kind).length;
   const best = longestStreak(events);
-  const rules: [string, boolean][] = [
+  return [
     ['First session', count('session') >= 1],
     ['3-day streak', best >= 3],
     ['7-day streak', best >= 7],
@@ -58,5 +58,13 @@ export function badges(events: XpEvent[]): string[] {
     ['10 deadlines done', count('item') >= 10],
     ['500 XP', totalXp(events) >= 500],
   ];
-  return rules.filter(([, earned]) => earned).map(([name]) => name);
+}
+
+export function badges(events: XpEvent[]): string[] {
+  return badgeRules(events).filter(([, earned]) => earned).map(([name]) => name);
+}
+
+// Every badge the app can award, so the profile can show locked ones as well as earned ones.
+export function badgeBoard(events: XpEvent[]): { name: string; earned: boolean }[] {
+  return badgeRules(events).map(([name, earned]) => ({ name, earned }));
 }

@@ -41,7 +41,7 @@ test('phone nav shows section names and the web app draws a focus ring', () => {
   const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
   assert.match(home, /styles\.phoneLabel/);
   assert.match(home, />Profile</);
-  assert.match(app, /:focus\{outline:2px solid #5c4dff/);
+  assert.match(app, /:focus\{outline:2px solid \$\{colors\.ink\}/);
 });
 
 test('sign-in announces messages, submits on Enter, and names password fields', () => {
@@ -53,6 +53,31 @@ test('sign-in announces messages, submits on Enter, and names password fields', 
   assert.match(src, /new-password/);
   assert.match(src, /styles\.success/);
   assert.match(src, /styles\.error/);
+});
+
+test('profile has overview and settings, and keeps the existing controls', () => {
+  const src = readFileSync(new URL('../screens/ProfileScreen.tsx', import.meta.url), 'utf8');
+  assert.match(src, /'Overview'/);
+  assert.match(src, /'Settings'/);
+  assert.match(src, /#settings/);
+  assert.match(src, />Account</);
+  assert.match(src, />Study rewards</);
+  assert.match(src, />Notifications</);
+  assert.match(src, /Edit image/);
+  assert.doesNotMatch(src, /Edit profile/);
+  assert.match(src, /Email cannot be changed/);
+  assert.match(src, /accessibilityLabel="Dark mode"/);
+  assert.match(src, /MIN_WEEKLY_GOAL/);
+  assert.match(src, /MAX_WEEKLY_GOAL/);
+  assert.doesNotMatch(src, /Youssef|1,240|Database report|Quiz master/);
+});
+
+test('upcoming lists every open item after the counts and filters', () => {
+  const src = readFileSync(new URL('../screens/UpcomingScreen.tsx', import.meta.url), 'utf8');
+  assert.match(src, /Due this week/);
+  assert.match(src, /groupUpcoming\(shown\)/);
+  assert.doesNotMatch(src, /splitFeatured/);
+  assert.doesNotMatch(src, /This is the only item in this view/);
 });
 
 test('plan settings label the study window and confirm before replacing sessions', () => {

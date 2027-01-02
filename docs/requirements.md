@@ -275,8 +275,8 @@ object is not used.
 | LLM API | Study plans, lecture summaries and quizzes | OpenAI-compatible HTTP API; Groq `openai/gpt-oss-120b`; set by `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` as Edge Function secrets |
 | Transcription API | Lecture recordings | Groq Whisper, `TRANSCRIBE_MODEL` |
 | Supabase Auth | Accounts and sessions | Email and password |
-| Supabase Storage | Lecture PDFs | Private `lectures` bucket (PDF, 10 MB) and `recordings` bucket (audio, 25 MB), per-user folder policies |
-| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0034` (no `0024`) in `supabase/migrations/` |
+| Supabase Storage | Lecture PDFs | Private `lectures` bucket (PDF, 10 MB), `recordings` bucket (audio, 25 MB) and `avatars` bucket (jpg, png, webp, 2 MB), per-user folder policies |
+| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0035` (no `0024`) in `supabase/migrations/` |
 | Supabase Edge Functions | LLM and privileged work | One folder each in `supabase/functions/`; see [architecture.md](architecture.md) |
 | `pg_cron` | Deadline reminders | Scans every 15 minutes (migration `0007`; the extension must be enabled) |
 | Notifications | Reminders | In-app `notifications` rows; no email in v1; push in the Android app after the MVP (#193) |
