@@ -55,16 +55,19 @@ Deno.serve(async (req) => {
   if ((count ?? 0) > MAX_JOBS_PER_DAY) { await undoJob(); return json({ error: 'RateLimited' }, 429); }
 
   const dueLimit = new Date(item.due_at).toISOString().slice(0, 10);
-  const steps = await askLlm(item.title, description.trim(), item.topics ?? '', dueLimit, baseUrl, apiKey, model);
+  const today = new Date().toISOString().slice(0, 10);
+  // No date fits between today and a deadline that has passed.
+  if (dueLimit < today) { await undoJob(); return json({ error: 'PastDue' }, 409); }
+  const steps = await askLlm(item.title, description.trim(), item.topics ?? '', today, dueLimit, baseUrl, apiKey, model);
   if (steps === BUSY) { await undoJob(); return json({ error: PROVIDER_BUSY }, 503); }
   if (!steps) return json({ error: 'GenerationFailed' }, 502);
   return json({ steps });
 });
 
-async function askLlm(title: string, description: string, topics: string, dueLimit: string, baseUrl: string, apiKey: string, model: string): Promise<Subtask[] | typeof BUSY | null> {
+async function askLlm(title: string, description: string, topics: string, today: string, dueLimit: string, baseUrl: string, apiKey: string, model: string): Promise<Subtask[] | typeof BUSY | null> {
   const prompt = [
     `Break the assignment "${title.replace(/"/g, '')}" into 2 to 8 steps.`,
-    `Every due_date must be YYYY-MM-DD and not after ${dueLimit}.`,
+    `Today is ${today}. Every due_date must be YYYY-MM-DD, not before ${today} and not after ${dueLimit}.`,
     'Reply with JSON only: {"steps":[{"title":string,"due_date":string}]}',
     '<assignment>',
     stripLectureTags(`${description}\n${topics}`),
@@ -87,7 +90,7 @@ async function askLlm(title: string, description: string, topics: string, dueLim
       });
       if (rateLimited(res)) return BUSY;
       if (!res.ok) continue;
-      const result = validateSubtasks(JSON.parse((await res.json())?.choices?.[0]?.message?.content), dueLimit);
+      const result = validateSubtasks(JSON.parse((await res.json())?.choices?.[0]?.message?.content), dueLimit, today);
       if (result.ok) return result.value;
     } catch {
       // retry. Never log the assignment text.

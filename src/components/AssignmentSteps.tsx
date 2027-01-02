@@ -32,7 +32,13 @@ export default function AssignmentSteps({ item }: { item: Item }) {
       body: { item_id: item.id, description },
     });
     setBusy(false);
-    if (fnError || !Array.isArray(data?.steps)) { setError(await fnError?.context?.json?.().then((b: { error?: string }) => b.error, () => undefined) === 'ProviderBusy' ? BUSY_MESSAGE : 'Could not propose steps. Try again.'); return; }
+    if (fnError || !Array.isArray(data?.steps)) {
+      const code = await fnError?.context?.json?.().then((b: { error?: string }) => b.error, () => undefined);
+      setError(code === 'ProviderBusy' ? BUSY_MESSAGE
+        : code === 'PastDue' ? 'The deadline has passed, so no step can be dated before it.'
+          : 'Could not propose steps. Try again.');
+      return;
+    }
     setDrafts(data.steps.map((s: { title: string; due_date: string }) => ({ title: s.title, due: s.due_date })));
   };
 
