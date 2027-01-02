@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Copilot from '../components/Copilot';
+import Flame from '../components/Flame';
+import StreakCard from '../components/StreakCard';
 import Performance from '../components/Performance';
 import { ErrorNotice } from '../components/Form';
 import { CalendarEntry, dayKey, groupByDay, monthGrid, shiftMonth } from '../lib/calendar';
@@ -8,8 +10,7 @@ import { buildDashboard } from '../lib/dashboard';
 import { firstName, greetingFor, tap } from '../lib/design';
 import { useTheme } from '../lib/ThemeProvider';
 import type { Colors } from '../lib/theme';
-import { daysLeft } from '../lib/dates';
-import { badges, currentStreak, DEFAULT_WEEKLY_GOAL, totalXp, weekXp, XpEvent } from '../lib/rewards';
+import { currentStreak, DEFAULT_WEEKLY_GOAL, XpEvent } from '../lib/rewards';
 import { studyToday, TodayEntry } from '../lib/today';
 import { supabase } from '../lib/supabase';
 import { COURSE_COLUMNS, Course, DOC_COLUMNS, Doc, ITEM_COLUMNS, Item, StudySession, TASK_COLUMNS, Task } from '../lib/types';
@@ -126,10 +127,6 @@ export default function DashboardScreen({ name, email, onOpen }: {
   const dash = buildDashboard(items, sessions);
   const shownDay = hoverDay ?? pickedDay;
   const shownEntries = byDay.get(shownDay) ?? [];
-  const next = items
-    .filter((i) => !i.done)
-    .sort((a, b) => a.due_at.localeCompare(b.due_at))
-    .slice(0, 5);
   const cells = monthGrid(view.year, view.month);
   const monthTitle = new Date(view.year, view.month, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   const todayKey = dayKey(today);
@@ -144,13 +141,21 @@ export default function DashboardScreen({ name, email, onOpen }: {
 
   return (
     <ScrollView style={styles.body} contentContainerStyle={[styles.page, phone && styles.pagePhone]}>
-      <View style={[styles.split, wide && styles.splitRow]}>
-        <View style={[styles.column, wide && styles.mainColumn]}>
-        <View>
+      <View style={styles.header}>
+        <View style={{ flex: 1 }}>
           <Text accessibilityRole="header" style={styles.greeting}>{greetingFor(today)}, {firstName(name, email)}</Text>
           <Text style={styles.meta}>{today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
         </View>
+        {rewards && (
+          <View style={styles.streakBadge} accessible accessibilityLabel={`Streak: ${currentStreak(rewards.events, today)} days`}>
+            <Flame size={28} />
+            <Text style={styles.streakCount}>{currentStreak(rewards.events, today)}</Text>
+          </View>
+        )}
+      </View>
 
+      <View style={[styles.split, wide && styles.splitRow]}>
+        <View style={[styles.column, wide && styles.mainColumn]}>
         <View style={styles.statRow}>
           <StatCard tone={{ bg: c.tint.olive, fg: c.ink }} icon="due" value={String(dash.dueSoon.length)} label="Due this week" onPress={() => onOpen('upcoming')} />
           <StatCard tone={{ bg: c.tint.pink, fg: c.ink }} icon="late" value={String(dash.overdue.length)} label="Overdue" onPress={() => onOpen('upcoming')} />
@@ -172,9 +177,8 @@ export default function DashboardScreen({ name, email, onOpen }: {
           ))}
         </View>
 
-        <Copilot />
-
-        {rewards && <RewardsCard events={rewards.events} goal={rewards.goal} now={today} />}
+        {!wide && <Copilot />}
+      {!wide && rewards && <StreakCard events={rewards.events} goal={rewards.goal} now={today} />}
 
         <Performance courses={courses} items={items} sessions={sessions} logs={logs} docs={docs}
           attempts={attempts} failed={analyticsFailed} />
@@ -250,65 +254,11 @@ export default function DashboardScreen({ name, email, onOpen }: {
           )}
         </View>
 
-        <View style={styles.panel}>
-        <View style={styles.sectionHead}>
-          <Text accessibilityRole="header" style={styles.section}>Next up</Text>
-          <Pressable accessibilityRole="button" style={tap} onPress={() => onOpen('upcoming')}>
-            <Text style={styles.link}>View all</Text>
-          </Pressable>
-        </View>
-        {next.length === 0 && <Text style={styles.meta}>No open deadlines.</Text>}
-        {next.map((item) => {
-          const left = daysLeft(item.due_at);
-          return (
-            <View key={item.id} style={styles.nextRow}>
-              <View style={[styles.dot, { backgroundColor: KIND[item.type].color }]} />
-              <Text style={styles.entryTitle} numberOfLines={1}>{item.title}</Text>
-              <View style={[styles.pill, { backgroundColor: (left < 0 ? c.chips[0] : c.chips[1]).bg }]}>
-                <Text style={[styles.pillText, { color: (left < 0 ? c.chips[0] : c.chips[1]).fg }]}>
-                  {left < 0 ? 'Overdue' : left === 0 ? 'Today' : left === 1 ? 'Tomorrow' : `in ${left} days`}
-                </Text>
-              </View>
-            </View>
-          );
-        })}
-        </View>
+        {wide && <Copilot />}
+        {wide && rewards && <StreakCard events={rewards.events} goal={rewards.goal} now={today} />}
         </View>
       </View>
     </ScrollView>
-  );
-}
-
-function RewardsCard({ events, goal, now }: { events: XpEvent[]; goal: number; now: Date }) {
-  const { colors: c } = useTheme();
-  const styles = makeStyles(c);
-  const week = weekXp(events, now);
-  const streak = currentStreak(events, now);
-  const earned = badges(events);
-  return (
-    <View style={styles.panel}>
-      <View style={styles.sectionHead}>
-        <Text accessibilityRole="header" style={styles.section}>Your progress</Text>
-        <Text style={styles.small}>{totalXp(events)} XP in total</Text>
-      </View>
-      <Text style={styles.focusTitle}>
-        {streak === 0 ? 'No streak yet' : `${streak}-day streak`} · {week} of {goal} XP this week{week >= goal ? ' · Goal reached' : ''}
-      </Text>
-      <View accessibilityRole="progressbar" accessibilityLabel="Weekly goal"
-        accessibilityValue={{ min: 0, max: goal, now: Math.min(week, goal) }} style={styles.track}>
-        <View style={[styles.fill, { width: `${Math.min(100, Math.round((week / goal) * 100))}%` }]} />
-      </View>
-      {events.length === 0 && <Text style={styles.meta}>Finish a study session, deadline, group task or quiz to earn XP.</Text>}
-      {earned.length > 0 && (
-        <View style={styles.badges}>
-          {earned.map((name) => (
-            <View key={name} style={[styles.pill, { backgroundColor: c.chips[1].bg }]}>
-              <Text style={[styles.pillText, { color: c.chips[1].fg }]}>{name}</Text>
-            </View>
-          ))}
-        </View>
-      )}
-    </View>
   );
 }
 
@@ -384,6 +334,9 @@ function makeStyles(c: Colors) {
   body: { flex: 1 },
   page: { padding: 22, gap: 18, paddingBottom: 32 },
   pagePhone: { padding: 16, paddingBottom: 24 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  streakBadge: { alignItems: 'center' },
+  streakCount: { color: c.ink, fontWeight: '800' },
   greeting: { fontSize: 28, fontWeight: '800', color: c.ink },
   split: { gap: 18 },
   splitRow: { flexDirection: 'row', alignItems: 'flex-start' },
@@ -415,17 +368,9 @@ function makeStyles(c: Colors) {
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   entry: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 6 },
   bar: { width: 4, alignSelf: 'stretch', borderRadius: 2 },
-  entryTitle: { flex: 1, fontWeight: '700', color: c.ink },
   focusTitle: { fontWeight: '700', color: c.ink },
   done: { textDecorationLine: 'line-through', color: c.muted },
-  nextRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: c.line },
-  link: { color: c.coral, fontWeight: '700' },
   small: { color: c.muted, fontSize: 12 },
-  pill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
-  pillText: { fontSize: 12, fontWeight: '700' },
-  track: { height: 10, borderRadius: 5, backgroundColor: c.cream, overflow: 'hidden' },
-  fill: { height: 10, borderRadius: 5, backgroundColor: c.accent },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   meta: { color: c.muted },
   errorBox: { padding: 22 },
   loading: { color: c.muted, padding: 22 },

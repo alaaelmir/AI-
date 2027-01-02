@@ -68,3 +68,33 @@ export function badges(events: XpEvent[]): string[] {
 export function badgeBoard(events: XpEvent[]): { name: string; earned: boolean }[] {
   return badgeRules(events).map(([name, earned]) => ({ name, earned }));
 }
+
+export type StreakDay = { label: string; done: boolean; today: boolean };
+
+// This week, Monday to Sunday: which days have points.
+export function weekDays(events: XpEvent[], now = new Date()): StreakDay[] {
+  const days = new Set(activeDays(events));
+  const today = dayNumber(now);
+  const monday = today - ((now.getDay() + 6) % 7);
+  return ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((label, i) => (
+    { label, done: days.has(monday + i), today: monday + i === today }
+  ));
+}
+
+const QUOTES = [
+  'Small steps every day add up to big results.',
+  'You do not have to be fast. Just keep going.',
+  'One focused session is better than a perfect plan.',
+  'Future you will be glad you started today.',
+  'Progress, not perfection.',
+  'Hard things get easier each time you return to them.',
+  'Show up today and let the streak do the rest.',
+];
+
+// Each call gives the next quote, so a new one shows every time the dashboard is opened.
+// It starts at a random place, so a reload does not always begin with the same one.
+let quoteIndex = Math.floor(Math.random() * QUOTES.length);
+export function nextQuote(): string {
+  quoteIndex = (quoteIndex + 1) % QUOTES.length;
+  return QUOTES[quoteIndex];
+}
