@@ -22,6 +22,9 @@ export default function Copilot() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const canAsk = !busy && question.trim() !== '';
+  // Shrinks the hint to stay on one line. It is about 29 ems wide; web has no adjustsFontSizeToFit.
+  const [hintWidth, setHintWidth] = useState(0);
+  const hintSize = hintWidth ? Math.min(13, hintWidth / 29.5) : 11;
 
   async function ask() {
     if (!canAsk) return;
@@ -46,7 +49,13 @@ export default function Copilot() {
     <View style={styles.panel}>
       <Text accessibilityRole="header" style={styles.heading}>Ask your copilot</Text>
       <Robot thinking={busy} />
-      <Text style={styles.meta}>Answers from your deadlines, plan and quiz results. It changes nothing. 10 questions a day.</Text>
+      {/* The View carries the extra width: a one-line Text cannot be wider than its parent. */}
+      <View style={styles.hintRow}>
+        <Text style={[styles.hint, { fontSize: hintSize }]} numberOfLines={1} adjustsFontSizeToFit
+          onLayout={(e) => setHintWidth(e.nativeEvent.layout.width)}>
+          Ask about your deadlines, plan or quiz results. 10 questions a day.
+        </Text>
+      </View>
       {reply && (
         <View accessibilityLiveRegion="polite" style={styles.reply}>
           <Text style={styles.question}>{reply.question}</Text>
@@ -73,6 +82,9 @@ function makeStyles(colors: Colors) {
   question: { fontWeight: '800', color: colors.ink },
   answer: { color: colors.ink },
   meta: { color: colors.muted, fontSize: 12 },
+  // Wider than the other rows so the sentence can be larger.
+  hintRow: { marginHorizontal: -10 },
+  hint: { color: colors.ink, textAlign: 'center' },
   error: { color: colors.danger },
   button: { backgroundColor: colors.coral, borderRadius: 999, padding: 14, alignItems: 'center' },
   disabled: { opacity: 0.5 },

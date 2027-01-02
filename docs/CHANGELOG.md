@@ -19,7 +19,11 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Upcoming cards fill the screen width on a phone instead of running off the edge (#88).
 
 ### Changed
-- The dashboard shows the study streak: a flame with the day count beside the greeting, and a streak card with the week and a quote that changes on each visit under the copilot. It replaces the "Your progress" card and holds the XP, weekly goal and badges.
+- The Performance card holds a green study hours card and a yellow quiz scores card, with clearer titles.
+- The streak card moved to the Plan tab; the flame on the Dashboard opens it.
+- Calendar dots and bars match the card colours; assignments are yellow.
+- The copilot hint fits on one line, and the small flame on the Dashboard is animated.
+- The dashboard shows the study streak: a flame with the day count beside the greeting, and a streak card with the week and a quote that changes on each visit. It replaces the "Your progress" card and holds the XP, weekly goal and badges.
 - Removed the "Next up" card from the dashboard: it repeated "Study today" and the calendar.
 - The copilot has an animated robot, and on wide screens sits under Next up.
 - New look: cream pages with pastel cards, a dark sidebar with section names and Log out, and a dashboard with the calendar and day timeline on the right.
