@@ -310,7 +310,7 @@ the database calls with `PUSH_SECRET`):
 | `study-notes` | `document_id` | `200 { examples, definitions }` | `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
 | `generate-exam` | `course_id` | `200` questions without answers | `NotReady` 409, `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
 | `submit-exam` | `exam_id`, `answers` | `200 { score, total, report }` | `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
-| `suggest-subtasks` | `item_id`, `description` | `200 { steps }` | `NotAssignment` 409, `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
+| `suggest-subtasks` | `item_id`, `description` | `200 { steps }` | `NotAssignment` 409, `PastDue` 409, `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
 | `send-push` | header `x-push-secret` | `200 { sent }` | `Unauthorized` 401 |
 
 A provider rate limit answers `ProviderBusy` 503 and gives the daily allowance back (a lecture

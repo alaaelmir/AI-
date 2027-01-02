@@ -14,6 +14,7 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ### Fixed
 - Quiz explanations stay in the language of the quiz: the summary language choice no longer translates them, and the AI is told which language to write in (#126).
 - Study Buddy no longer says a lecture does not cover questions such as "What are the key concepts?": it now also reads the summary, and sends pages even when no word matches (#108).
+- Proposed assignment steps can no longer be dated before today.
 - CI rejects a migration numbered at or below the latest on main, stops early if a Windows runner would use WSL, and cancels outdated runs of a PR (#195).
 - When the shared AI rate limit is reached, the app says the service is busy and the run does not count against the daily limit (#204).
 - Dark mode now covers the dashboard cards, course cards, study rooms, lecture tools, quiz choices and project members, which stayed light or unreadable (#196).
@@ -32,6 +33,11 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - The lecture page's five tabs share one width, alignment and spacing, with a clearer back button and header.
 - The Share tab shows who has access (with confirmation before removing it), and checks the email before sharing.
 - The dashboard shows the study streak: a flame with the day count beside the greeting, and a streak card with the week and a quote that changes on each visit under the copilot. It replaces the "Your progress" card and holds the XP, weekly goal and badges.
+- The Performance card holds a green study hours card and a yellow quiz scores card, with clearer titles.
+- The streak card moved to the Plan tab; the flame on the Dashboard opens it.
+- A mock exam that cannot be made now says why.
+- Calendar dots and bars match the card colours; assignments are yellow.
+- The copilot hint fits on one line, and the small flame on the Dashboard is animated.
 - Removed the "Next up" card from the dashboard: it repeated "Study today" and the calendar.
 - The copilot has an animated robot, and on wide screens sits under Next up.
 - New look: cream pages with pastel cards, a dark sidebar with section names and Log out, and a dashboard with the calendar and day timeline on the right.

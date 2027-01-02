@@ -13,6 +13,12 @@ type ReportItem = {
 };
 type Report = { score: number; total: number; report: { items: ReportItem[]; short_answers_are_estimates: boolean } };
 
+const FAILURES: Record<string, string> = {
+  ProviderBusy: BUSY_MESSAGE,
+  RateLimited: 'You used all 5 mock exams for the last 24 hours. Try again later.',
+  NotReady: 'Add a lecture to this course first, and wait until it is ready.',
+};
+
 export default function MockExam({ courseId, ready }: { courseId: string; ready: boolean }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
@@ -27,7 +33,11 @@ export default function MockExam({ courseId, ready }: { courseId: string; ready:
     setBusy(true); setError(null); setResult(null);
     const { data, error: fnError } = await supabase.functions.invoke('generate-exam', { body: { course_id: courseId } });
     setBusy(false);
-    if (fnError || !data?.exam_id) { setError(await fnError?.context?.json?.().then((b: { error?: string }) => b.error, () => undefined) === 'ProviderBusy' ? BUSY_MESSAGE : 'Could not make a mock exam.'); return; }
+    if (fnError || !data?.exam_id) {
+      const code = await fnError?.context?.json?.().then((b: { error?: string }) => b.error, () => undefined);
+      setError(FAILURES[code ?? ''] ?? 'Could not make a mock exam. Try again in a minute.');
+      return;
+    }
     setExamId(data.exam_id);
     setQuestions(data.questions ?? []);
     setAnswers({});
