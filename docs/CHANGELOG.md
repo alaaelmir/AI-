@@ -7,6 +7,9 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 
 ## [Unreleased]
 
+### Added
+- The focus timer can be for an open assignment: the time focused is added to its logged hours (migration 0037).
+
 ### Changed
 - Plan has the same layout as Upcoming: counts, then sessions by day, with the focus timer, busy times and streak card beside them. The exam and overdue filters are gone; overdue sessions are counted and outlined.
 - The focus timer is a card with an animated studying robot, a progress ring, reset and skip buttons, and Pomodoro, Deep Focus and Custom modes. Skipped minutes are not counted as studied. Its yellow outline glows while focusing. Past sessions are behind a History button.
