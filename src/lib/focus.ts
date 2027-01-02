@@ -2,7 +2,7 @@
 // ticks, so a background tab or a closed screen cannot make it drift. Used by rooms too (#123).
 
 export type Config = { focusMin: number; breakMin: number; rounds: number };
-export type Run = { config: Config; startedAt: number; pausedAt: number | null; pausedMs: number; objective: string };
+export type Run = { config: Config; startedAt: number; pausedAt: number | null; pausedMs: number; objective: string; skippedMs?: number };
 export type State = { phase: 'focus' | 'break' | 'done'; round: number; remainingMs: number; focusedMs: number };
 
 const MIN_MS = 60_000;
@@ -46,3 +46,17 @@ export function focusStats(logs: { started_at: string; focus_minutes: number }[]
   const week = since(monday);
   return { todayMinutes: sum(since(today)), weekMinutes: sum(week), weekSessions: week.length };
 }
+
+// Ends the current phase now. Focus time that was skipped is remembered, so it is never saved as studied.
+export function skip(run: Run, now: number): Run {
+  const state = stateAt(run.config, elapsedMs(run, now));
+  if (state.phase === 'done') return run;
+  return {
+    ...run,
+    pausedMs: run.pausedMs - state.remainingMs,
+    skippedMs: (run.skippedMs ?? 0) + (state.phase === 'focus' ? state.remainingMs : 0),
+  };
+}
+
+export const focusedMs = (run: Run, now: number): number =>
+  stateAt(run.config, elapsedMs(run, now)).focusedMs - (run.skippedMs ?? 0);

@@ -93,7 +93,7 @@ rule-based strategy can now be chosen instead of the LLM (FR-2.8, ADR 0015).
 | FR-2.2 | The system generates a study plan of dated sessions (topic, start, duration) covering the selected exams before their dates. |
 | FR-2.3 | If none of the selected exams exist, are owned by the student, or are still upcoming, the system returns `NoUpcomingExams` and creates no plan. |
 | FR-2.4 | Sessions never fall outside the daily window and never end after the exam's due date. |
-| FR-2.5 | A student can view the plan by day as a list or a week, and filter the list by status, course and exam. |
+| FR-2.5 | A student can view the plan by day as a list or a week, and filter the list by status (to do, done, all) and course. |
 | FR-2.6 | A student can mark a session done, or move an unfinished session to a new time. The move is checked on the server: in the future, ends before the exam, inside the daily window, no overlap with other sessions, at most the daily limit (3 hours, or 5 in emergency study mode, FR-2.14) and, when the client sends its weekly hours (the Plan screen does), no more than those hours that week. |
 | FR-2.7 | A student can trigger a rebalance: the selected exams' unfinished sessions are regenerated over the time left. With nothing unfinished the system returns `NothingToRebalance`. (Should) |
 | FR-2.8 | Scheduling strategy is replaceable without changing the client or API (Could): the LLM (default) or rules, chosen by the `PLAN_STRATEGY` secret (ADR 0015). |
@@ -364,7 +364,7 @@ noted; **Not built** = no code.
 | FR-2.1 | Done | As specified (hours, window, topics, time-zone offset). |
 | FR-2.2, FR-2.3 | Done | `NoUpcomingExams` returns 422 and creates nothing. |
 | FR-2.4 | Done | Enforced by the validator. |
-| FR-2.5 | Done | List grouped by local day with filters and collapsed finished days; week view. |
+| FR-2.5 | Done | List grouped by local day with status and course filters, overdue count and collapsed finished days; week view. |
 | FR-2.6 | Done | Mark done; reschedule through `reschedule-session` (clients cannot update `starts_at`, migration `0004`). |
 | FR-2.7 | Done | "Rebalance remaining sessions" calls `generate-plan` with `rebalance`. |
 | FR-2.8 | Done | `SchedulingStrategy` in `_shared/strategy.ts` with `llm-plan.ts` and `rule-plan.ts` (ADR 0015). |
