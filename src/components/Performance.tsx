@@ -48,36 +48,46 @@ export default function Performance({ courses, items, sessions, logs, docs, atte
       <Text accessibilityRole="header" style={styles.section}>Performance</Text>
       {failed && <Text style={styles.meta}>Some results could not be loaded. The numbers below use what did load.</Text>}
 
-      <Text accessibilityRole="header" style={styles.sub}>Study hours by week</Text>
-      {!studied && <Text style={styles.meta}>No finished study sessions or focus timers in the last six weeks.</Text>}
-      {weeks.map((w) => (
-        <Bar key={w.start} label={`Week of ${w.label}`} value={w.hours} max={maxHours} detail={`${w.hours} h`} />
-      ))}
+      <View style={styles.pair}>
+        <View style={[styles.inner, styles.green]}>
+          <Text accessibilityRole="header" style={styles.innerTitle}>Study hours per week</Text>
+          {!studied && <Text style={styles.meta}>No finished study sessions or focus timers in the last six weeks.</Text>}
+          {studied && weeks.map((w) => (
+            <Bar key={w.start} label={`Week of ${w.label}`} value={w.hours} max={maxHours} detail={`${w.hours} h`} />
+          ))}
+        </View>
 
-      <Text accessibilityRole="header" style={styles.sub}>Quiz scores</Text>
-      {quizzes.average == null
-        ? <Text style={styles.meta}>No quiz taken yet. Scores appear after you submit a lecture quiz.</Text>
-        : (
-          <>
-            <Text style={styles.meta}>Average of the latest attempt on each lecture: {quizzes.average}%.</Text>
-            {quizzes.rows.map((q) => (
-              <Bar key={q.id} label={q.title} value={q.percent} max={100} detail={`${q.percent}%`} />
-            ))}
-          </>
-        )}
+        <View style={[styles.inner, styles.yellow]}>
+          <Text accessibilityRole="header" style={styles.innerTitle}>Quiz scores</Text>
+          {quizzes.average == null
+            ? <Text style={styles.meta}>No quiz taken yet. Scores appear after you submit a lecture quiz.</Text>
+            : (
+              <>
+                <Text style={styles.meta}>Average of the latest attempt on each lecture: {quizzes.average}%.</Text>
+                {quizzes.rows.map((q) => (
+                  <Bar key={q.id} label={q.title} value={q.percent} max={100} detail={`${q.percent}%`} />
+                ))}
+              </>
+            )}
+        </View>
+      </View>
 
-      <Text accessibilityRole="header" style={styles.sub}>Course progress</Text>
+      <Text accessibilityRole="header" style={styles.sub}>Tasks finished per course</Text>
+      <Text style={styles.meta}>Exams and assignments you marked as done, out of all in the course.</Text>
       {progress.length === 0 && <Text style={styles.meta}>Add a course to see progress.</Text>}
       {progress.map((c) => (
         <Bar key={c.id} label={c.name} value={c.percent} max={100}
           detail={c.total === 0 ? 'No exams or assignments yet' : `${c.done} of ${c.total} done`} />
       ))}
 
-      <Text accessibilityRole="header" style={styles.sub}>Weak topics</Text>
+      <Text accessibilityRole="header" style={styles.sub}>Topics to revise</Text>
+      <Text style={styles.meta}>From your lecture quizzes: topics where you got less than 60% right.</Text>
       {weak.length === 0
-        ? <Text style={styles.meta}>No weak topic yet. A topic needs at least 3 answered quiz questions and under 60% correct.</Text>
+        ? <Text style={styles.meta}>Nothing to revise yet. A topic appears after at least 3 answered questions on it.</Text>
         : weak.map((t) => (
-          <Text key={t.topic} style={styles.meta}>{t.topic}: {t.correct} of {t.total} correct.</Text>
+          <Text key={t.topic} style={styles.meta}>
+            Revise {t.topic}: you got {t.correct} of {t.total} questions right. Missed in: {t.lectures.map((l) => l.title).join(', ')}.
+          </Text>
         ))}
     </View>
   );
@@ -85,14 +95,21 @@ export default function Performance({ courses, items, sessions, logs, docs, atte
 
 function makeStyles(colors: Colors) {
   return StyleSheet.create({
-  card: { backgroundColor: colors.tint.yellow, borderRadius: 22, padding: 18, gap: 10, boxShadow: colors.shadow },
-  section: { fontSize: 17, fontWeight: '800', color: colors.ink },
-  sub: { fontSize: 15, fontWeight: '800', color: colors.ink, marginTop: 6 },
-  meta: { color: colors.muted },
+  card: { backgroundColor: colors.card, borderRadius: 22, padding: 18, gap: 10, boxShadow: colors.shadow },
+  // Side by side when there is room, stacked on a phone.
+  pair: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 12 },
+  inner: { flexGrow: 1, flexBasis: 240, borderRadius: 16, padding: 14, gap: 8 },
+  green: { backgroundColor: colors.tint.olive },
+  yellow: { backgroundColor: colors.tint.yellow },
+  innerTitle: { fontSize: 16, fontWeight: '800', color: colors.ink },
+  // Three sizes, so a title never reads like a sentence: card title, section title, text.
+  section: { fontSize: 22, fontWeight: '900', color: colors.ink },
+  sub: { fontSize: 16, fontWeight: '800', color: colors.ink, marginTop: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.line },
+  meta: { color: colors.muted, fontSize: 12 },
   row: { gap: 4 },
   rowHead: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
-  label: { color: colors.ink, fontWeight: '700', flexShrink: 1 },
-  detail: { color: colors.muted },
+  label: { color: colors.ink, fontWeight: '600', fontSize: 13, flexShrink: 1 },
+  detail: { color: colors.muted, fontSize: 12 },
   track: { height: 10, borderRadius: 5, backgroundColor: colors.cream, overflow: 'hidden', borderWidth: 1, borderColor: colors.line },
   fill: { height: 10, borderRadius: 5, backgroundColor: colors.accent },
 });

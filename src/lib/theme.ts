@@ -20,6 +20,8 @@ export type Colors = {
   shadow: string;
   // Pastel card backgrounds; ink and muted text sit on them.
   tint: { yellow: string; pink: string; olive: string; blue: string };
+  // Calendar dots and bars: a deeper shade of the tint that type's card uses.
+  kind: { exam: string; assignment: string; session: string; task: string };
   // The side rail and bottom bar stay dark in both themes.
   side: { bg: string; text: string; muted: string; on: string; onText: string; brand: string };
   // The copilot robot: white shell, dark face, glowing eyes.
@@ -49,6 +51,7 @@ export const light: Colors = {
   photo: '#f0bde4',
   shadow: '0 8px 24px rgba(28, 25, 21, 0.06)',
   tint: { yellow: '#f6d978', pink: '#f0bde4', olive: '#c3d184', blue: '#bfd3ea' },
+  kind: { exam: '#a62c82', assignment: '#f2b705', session: '#2b5c99', task: '#566a10' },
   side: { bg: '#141414', text: '#f5eedb', muted: '#b1ac9b', on: '#f5eedb', onText: '#141414', brand: '#f0bde4' },
   purple: '#b99ae8',
   onPurple: '#161616',
@@ -80,6 +83,7 @@ export const dark: Colors = {
   photo: '#5a2f50',
   shadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
   tint: { yellow: '#453a12', pink: '#47213e', olive: '#2e3515', blue: '#1c2d43' },
+  kind: { exam: '#f0bde4', assignment: '#f6d978', session: '#bfd3ea', task: '#c3d184' },
   side: { bg: '#050505', text: '#f5eedb', muted: '#b1ac9b', on: '#f5eedb', onText: '#141414', brand: '#f0bde4' },
   purple: '#b99ae8',
   onPurple: '#161616',
