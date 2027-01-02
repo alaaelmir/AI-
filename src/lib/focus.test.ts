@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { elapsedMs, focusStats, formatClock, pause, resume, type Run, stateAt, validConfig } from './focus.ts';
+import { elapsedMs, focusedMs, focusStats, formatClock, pause, resume, type Run, skip, stateAt, validConfig } from './focus.ts';
 
 const config = { focusMin: 25, breakMin: 5, rounds: 2 };
 const min = 60_000;
@@ -52,4 +52,30 @@ test('statistics: today and this week (from Monday), local time', () => {
     log(new Date(2027, 0, 3, 23, 59), 100),
   ], now);
   assert.deepEqual(stats, { todayMinutes: 25, weekMinutes: 75, weekSessions: 2 });
+});
+
+test('skip ends the phase, and skipped focus time is not counted as studied', () => {
+  const start: Run = { config, startedAt: 0, pausedAt: null, pausedMs: 0, objective: '' };
+  // 10 minutes into the first focus: skip to the break.
+  let run = skip(start, 10 * min);
+  assert.deepEqual(stateAt(config, elapsedMs(run, 10 * min)), { phase: 'break', round: 1, remainingMs: 5 * min, focusedMs: 25 * min });
+  assert.equal(focusedMs(run, 10 * min), 10 * min);
+  // Skipping the break changes nothing that was studied.
+  run = skip(run, 11 * min);
+  assert.equal(stateAt(config, elapsedMs(run, 11 * min)).phase, 'focus');
+  assert.equal(focusedMs(run, 11 * min), 10 * min);
+  assert.equal(focusedMs(run, 14 * min), 13 * min);
+  // Skipping the last focus ends the timer with only the real minutes.
+  run = skip(run, 14 * min);
+  assert.equal(stateAt(config, elapsedMs(run, 14 * min)).phase, 'done');
+  assert.equal(focusedMs(run, 14 * min), 13 * min);
+  assert.equal(skip(run, 20 * min), run);
+});
+
+test('skip works while paused and keeps the timer paused', () => {
+  const paused = pause({ config, startedAt: 0, pausedAt: null, pausedMs: 0, objective: '' }, 2 * min);
+  const run = skip(paused, 30 * min);
+  assert.equal(run.pausedAt, 2 * min);
+  assert.equal(stateAt(config, elapsedMs(run, 60 * min)).phase, 'break');
+  assert.equal(focusedMs(run, 60 * min), 2 * min);
 });

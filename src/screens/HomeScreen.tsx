@@ -150,7 +150,7 @@ export default function HomeScreen({ email }: { email: string }) {
           <DashboardScreen name={name} email={email} onOpen={setTab} />
         ) : (
           <View style={[styles.page, phone && styles.pagePhone]}>
-            {tab !== 'upcoming' && tab !== 'profile' && (
+            {tab !== 'upcoming' && tab !== 'plan' && tab !== 'profile' && (
               <Text accessibilityRole="header" style={[styles.pageTitle, phone && styles.pageTitlePhone]}>
                 {NAV.find((item) => item.id === tab)?.label ?? 'Profile'}
               </Text>

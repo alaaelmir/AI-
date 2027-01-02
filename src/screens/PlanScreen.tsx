@@ -1,15 +1,15 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, SectionList, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { Loading, useFirstLoad, useSubmit } from '../components/Busy';
 import { BusyTimes } from '../components/BusyTimes';
-import { Field, FoldingForm } from '../components/Form';
+import { Field } from '../components/Form';
 import FocusTimer from '../components/FocusTimer';
 import StreakCard from '../components/StreakCard';
-import { isOverdueSession, nextUnfinishedSession, planDayTitle, planProgress, replaceConfirmText, sessionsToReplace, todaySectionIndex } from '../lib/plan';
+import { isOverdueSession, planProgress, replaceConfirmText, sessionsToReplace } from '../lib/plan';
 import { DEFAULT_FILTER, PlanFilter, planDays, planWeek, relativeDay, sessionStatus } from '../lib/plan-view';
 import { validateReschedule } from '../lib/reschedule';
-import { courseMark, tap } from '../lib/design';
+import { tap } from '../lib/design';
 import { DEFAULT_WEEKLY_GOAL, XpEvent } from '../lib/rewards';
 import { chipTone } from '../lib/theme';
 import { useTheme } from '../lib/ThemeProvider';
@@ -19,16 +19,9 @@ import { BusyTime, clashingBlock } from '../lib/timetable';
 import { ITEM_COLUMNS, Item, StudySession as Session } from '../lib/types';
 import { BUSY_MESSAGE } from '../lib/provider';
 
-// The badge says its state in words and a symbol, not by colour alone.
-function statusOf(c: Colors) {
-  return {
-    done: { label: '✓ Done', bg: c.chips[2].bg, fg: c.green },
-    overdue: { label: '! Overdue', bg: c.chips[0].bg, fg: c.danger },
-    today: { label: '● Today', bg: c.chips[1].bg, fg: c.chips[1].fg },
-    upcoming: { label: '○ Upcoming', bg: c.cream, fg: c.ink },
-  };
-}
-const STATUS_FILTERS = [['todo', 'To do'], ['all', 'All'], ['done', 'Done'], ['overdue', 'Overdue']] as const;
+const STATUS_LABELS = { done: 'Done', overdue: 'Overdue', today: 'Today', upcoming: '' };
+const STATUS_FILTERS = [['todo', 'To do'], ['done', 'Done'], ['all', 'All']] as const;
+const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 type ExamName = { id: string; title: string; course_id: string };
 type CourseName = { id: string; code: string; name: string; archived: boolean };
@@ -46,7 +39,6 @@ const MESSAGES: Record<string, string> = {
 export default function PlanScreen() {
   const { colors: c } = useTheme();
   const styles = makeStyles(c);
-  const STATUS = statusOf(c);
   const [exams, setExams] = useState<Item[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [busyTimes, setBusyTimes] = useState<BusyTime[] | null>([]);
@@ -68,8 +60,10 @@ export default function PlanScreen() {
   const [view, setView] = useState<'list' | 'week'>('list');
   const [weekOffset, setWeekOffset] = useState(0);
   const [openedDays, setOpenedDays] = useState<ReadonlySet<string>>(new Set<string>());
-  // Same breakpoint as Upcoming: room for the side rail and two readable cards.
-  const columns = useWindowDimensions().width >= 900 ? 2 : 1;
+  // Same breakpoints as Upcoming.
+  const { width } = useWindowDimensions();
+  const phone = width < 720;
+  const stacked = width < 1100;
   // null hides the card: rewards are switched off, or could not be loaded.
   const [rewards, setRewards] = useState<{ events: XpEvent[]; goal: number } | null>(null);
 
@@ -110,8 +104,6 @@ export default function PlanScreen() {
 
   const loaded = useFirstLoad(load);
   const [moving, submitMove] = useSubmit();
-  const listRef = useRef<SectionList<Session[]>>(null);
-  const scrolledToToday = useRef(false);
 
   const toggleExam = (id: string) => {
     setReplaceCount(0);
@@ -226,30 +218,15 @@ export default function PlanScreen() {
 
   const missed = sessions.filter((s) => isOverdueSession(s)).length;
   const progress = planProgress(sessions);
-  const upNext = nextUnfinishedSession(sessions);
   const now = new Date();
   const courseOf = new Map(names.exams.map((x) => [x.id, x.course_id]));
-  // One section per local calendar day (FR-2.5), filtered, finished days collapsed.
-  const days = planDays(sessions, filter, courseOf, now, openedDays);
-  const todayTitle = planDayTitle(now.toISOString());
+  const weekTodo = planWeek(sessions, DEFAULT_FILTER, courseOf, now, 0).reduce((sum, d) => sum + d.total, 0);
+  // One section per local calendar day (FR-2.5), filtered. To do leaves finished days out.
+  const days = planDays(sessions, filter, courseOf, now, openedDays).filter((d) => filter.status !== 'todo' || !d.finished);
   // Nothing to lay out without sessions: both views then show the empty message.
   const sections = view === 'week' && sessions.length > 0
     ? planWeek(sessions, filter, courseOf, now, weekOffset)
     : days;
-
-  useEffect(() => {
-    // A narrow screen keeps the streak card at the top of the list, so it does not jump past it.
-    if (!loaded || columns === 1 || scrolledToToday.current || days.length === 0) return;
-    const index = todaySectionIndex(days.map((d) => d.title), todayTitle);
-    if (index < 0) return;
-    // Wait a tick so the section headers exist before the list jumps to today.
-    const timer = setTimeout(() => {
-      // Marked here: a re-render before this cancels the timer, and the next one must retry.
-      scrolledToToday.current = true;
-      listRef.current?.scrollToLocation({ sectionIndex: index, itemIndex: 0, animated: true });
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [loaded, columns, days, todayTitle]);
 
   const titleOf = (id: string) => (names.exams.find((x) => x.id === id) ?? exams.find((e) => e.id === id))?.title ?? 'Exam';
   const liveCourses = names.courses.filter((c) => !c.archived);
@@ -263,201 +240,143 @@ export default function PlanScreen() {
     return next;
   });
 
-  const filtering = filter.status !== 'todo' || filter.courseId !== 'all' || filter.examId !== 'all';
-  const clearFilters = (
-    <Pressable accessibilityRole="button" style={tap} onPress={() => setFilter(DEFAULT_FILTER)}>
-      <Text style={styles.link}>Clear filters</Text>
-    </Pressable>
-  );
-  const examChoices = names.exams.filter((x) => filter.courseId === 'all' || x.course_id === filter.courseId);
-  const filterBar = (
-    <View style={styles.filters}>
-      <View accessibilityRole="radiogroup" accessibilityLabel="View" style={styles.chips}>
-        <FilterChip label="List" selected={view === 'list'} onPress={() => setView('list')} />
-        <FilterChip label="Week" selected={view === 'week'} onPress={() => setView('week')} />
-      </View>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Filter by status" style={styles.chips}>
-        {STATUS_FILTERS.map(([value, label]) => (
-          <FilterChip key={value} label={label} selected={filter.status === value}
-            onPress={() => setFilter({ ...filter, status: value as PlanFilter['status'] })} />
-        ))}
-      </View>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Filter by course" style={styles.chips}>
-        <FilterChip label="All courses" selected={filter.courseId === 'all'}
-          onPress={() => setFilter({ ...filter, courseId: 'all', examId: 'all' })} />
-        {names.courses.filter((c) => names.exams.some((x) => x.course_id === c.id)).map((c) => (
-          <FilterChip key={c.id} label={c.code} selected={filter.courseId === c.id}
-            onPress={() => setFilter({ ...filter, courseId: c.id, examId: 'all' })} />
-        ))}
-      </View>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Filter by exam" style={styles.chips}>
-        <FilterChip label="All exams" selected={filter.examId === 'all'}
-          onPress={() => setFilter({ ...filter, examId: 'all' })} />
-        {examChoices.map((x) => (
-          <FilterChip key={x.id} label={x.title} selected={filter.examId === x.id}
-            onPress={() => setFilter({ ...filter, examId: x.id })} />
-        ))}
-      </View>
-      {filtering && clearFilters}
-      {view === 'week' && (
-        <View style={styles.weekNav}>
-          <Pressable accessibilityRole="button" style={tap} onPress={() => setWeekOffset(weekOffset - 1)}>
-            <Text style={styles.link}>‹ Previous week</Text>
-          </Pressable>
-          {weekOffset !== 0 && (
-            <Pressable accessibilityRole="button" style={tap} onPress={() => setWeekOffset(0)}>
-              <Text style={styles.link}>This week</Text>
-            </Pressable>
-          )}
-          <Pressable accessibilityRole="button" style={tap} onPress={() => setWeekOffset(weekOffset + 1)}>
-            <Text style={styles.link}>Next week ›</Text>
-          </Pressable>
-        </View>
-      )}
-    </View>
-  );
+  const filtering = filter.status !== 'todo' || filter.courseId !== 'all';
+  const filterCourses = names.courses.filter((course) => names.exams.some((x) => x.course_id === course.id));
 
   const streakCard = rewards && <StreakCard events={rewards.events} goal={rewards.goal} now={now} />;
 
-  const settings = (
-    <>
-      {columns === 1 && streakCard && <View style={styles.streakInList}>{streakCard}</View>}
-      <FoldingForm
-        open={formOpen || (loaded && sessions.length === 0)}
-        onToggle={setFormOpen}
-        openLabel="Plan settings"
-        icon={'⚙\uFE0E'}
-        title="Plan settings"
-      >
-        <Text style={styles.label}>Exams to plan for</Text>
-        <View style={styles.chips}>
-          {loaded && exams.length === 0 && <Text style={styles.meta}>No upcoming exams. Add one in Upcoming.</Text>}
-          {exams.map((e, index) => {
-            const tone = chipTone(c, index);
-            const on = selected.includes(e.id);
-            return (
-              <Pressable key={e.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
-                onPress={() => toggleExam(e.id)}
-                style={[styles.chip, { backgroundColor: on ? tone.fg : tone.bg }]}>
-                <Text style={{ color: on ? c.onAccent : c.ink, fontWeight: '700' }}>
-                  {e.title} · {new Date(e.due_at).toLocaleDateString()}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        <Field label="Study hours per week" placeholder="10" hint="1 to 80" keyboardType="numeric"
-          value={hours} onChangeText={setHours} />
-        <Text style={styles.label}>Daily study window</Text>
-        <Text style={styles.meta}>
-          Sessions can start at or after the earliest hour and must end by the latest hour. Use whole hours, at least 2 hours apart.
-        </Text>
-        <View style={styles.windowFields}>
-          <Field label="Earliest start hour" hint="0 to 23" keyboardType="numeric"
-            value={startHour} onChangeText={setStartHour} style={styles.hourField} />
-          <Field label="Latest end hour" hint="1 to 24" keyboardType="numeric"
-            value={endHour} onChangeText={setEndHour} style={styles.hourField} />
-        </View>
-        <Field label="Topics (optional)" placeholder="recursion, graphs, sorting"
-          value={topics} onChangeText={setTopics} maxLength={500} />
-        <Pressable accessibilityRole="switch" accessibilityState={{ checked: emergency }}
-          onPress={async () => {
-            const next = !emergency;
-            const { data } = await supabase.auth.getUser();
-            if (!data.user) return;
-            const { error: saveErr } = await supabase.from('profiles').update({ emergency_study: next }).eq('id', data.user.id);
-            if (saveErr) setError('Could not save emergency study mode. The database change may not be applied yet.');
-            else setEmergency(next);
-          }}
-          style={styles.secondary}>
-          <Text style={styles.link}>{emergency ? 'Emergency study mode is on' : 'Turn on emergency study mode'}</Text>
+  const panel = formOpen ? (
+    <View style={[styles.form, stacked && styles.formStacked]}>
+      <View style={styles.formHead}>
+        <Text accessibilityRole="header" style={styles.formTitle}>Plan settings</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close form" onPress={() => setFormOpen(false)} style={tap}>
+          <Text style={styles.link}>Close</Text>
         </Pressable>
-        <Text style={styles.meta}>
-          {emergency
-            ? 'Up to 5 hours a day, with a 10 minute break between sessions. Sleep hours stay inside your study window. After a session, use the lecture quiz as practice.'
-            : 'Off: at most 3 hours of study a day. Turn this on only when an exam is close.'}
-        </Text>
-        {replaceCount > 0 ? (
-          <View style={styles.confirm}>
-            <Text style={styles.confirmText}>{replaceConfirmText(replaceCount)}</Text>
-            <Pressable accessibilityRole="button" style={[styles.button, busy && styles.disabled]}
-              onPress={() => generate()} disabled={busy}>
-              {busy ? <ActivityIndicator color={c.onAccent} /> : <Text style={styles.buttonText}>Replace unfinished sessions</Text>}
+      </View>
+      <Text style={styles.label}>Exams to plan for</Text>
+      <View style={styles.chips}>
+        {loaded && exams.length === 0 && <Text style={styles.meta}>No upcoming exams. Add one in Upcoming.</Text>}
+        {exams.map((e, index) => {
+          const tone = chipTone(c, index);
+          const on = selected.includes(e.id);
+          return (
+            <Pressable key={e.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
+              onPress={() => toggleExam(e.id)}
+              style={[styles.chip, { backgroundColor: on ? tone.fg : tone.bg }]}>
+              <Text style={{ color: on ? c.onAccent : c.ink, fontWeight: '700' }}>
+                {e.title} · {new Date(e.due_at).toLocaleDateString()}
+              </Text>
             </Pressable>
-            <Pressable accessibilityRole="button" style={styles.secondary} onPress={() => setReplaceCount(0)} disabled={busy}>
-              <Text style={styles.link}>Cancel</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <Pressable accessibilityRole="button" style={[styles.button, busy && styles.disabled]} onPress={askGenerate} disabled={busy}>
-            {busy ? <ActivityIndicator color={c.onAccent} /> : <Text style={styles.buttonText}>Generate plan</Text>}
+          );
+        })}
+      </View>
+      <Field label="Study hours per week" placeholder="10" hint="1 to 80" keyboardType="numeric"
+        value={hours} onChangeText={setHours} />
+      <Text style={styles.label}>Daily study window</Text>
+      <Text style={styles.meta}>
+        Sessions can start at or after the earliest hour and must end by the latest hour. Use whole hours, at least 2 hours apart.
+      </Text>
+      <View style={styles.windowFields}>
+        <Field label="Earliest start hour" hint="0 to 23" keyboardType="numeric"
+          value={startHour} onChangeText={setStartHour} style={styles.hourField} />
+        <Field label="Latest end hour" hint="1 to 24" keyboardType="numeric"
+          value={endHour} onChangeText={setEndHour} style={styles.hourField} />
+      </View>
+      <Field label="Topics (optional)" placeholder="recursion, graphs, sorting"
+        value={topics} onChangeText={setTopics} maxLength={500} />
+      <Pressable accessibilityRole="switch" accessibilityState={{ checked: emergency }}
+        onPress={async () => {
+          const next = !emergency;
+          const { data } = await supabase.auth.getUser();
+          if (!data.user) return;
+          const { error: saveErr } = await supabase.from('profiles').update({ emergency_study: next }).eq('id', data.user.id);
+          if (saveErr) setError('Could not save emergency study mode. The database change may not be applied yet.');
+          else setEmergency(next);
+        }}
+        style={styles.secondary}>
+        <Text style={styles.link}>{emergency ? 'Emergency study mode is on' : 'Turn on emergency study mode'}</Text>
+      </Pressable>
+      <Text style={styles.meta}>
+        {emergency
+          ? 'Up to 5 hours a day, with a 10 minute break between sessions. Sleep hours stay inside your study window. After a session, use the lecture quiz as practice.'
+          : 'Off: at most 3 hours of study a day. Turn this on only when an exam is close.'}
+      </Text>
+      {replaceCount > 0 ? (
+        <View style={styles.confirm}>
+          <Text style={styles.confirmText}>{replaceConfirmText(replaceCount)}</Text>
+          <Pressable accessibilityRole="button" style={[styles.button, busy && styles.disabled]}
+            onPress={() => generate()} disabled={busy}>
+            {busy ? <ActivityIndicator color={c.onAccent} /> : <Text style={styles.buttonText}>Replace unfinished sessions</Text>}
           </Pressable>
-        )}
-        <Pressable accessibilityRole="button" style={[styles.secondary, busy && styles.disabled]} onPress={() => generate(true)} disabled={busy}>
-          <Text style={styles.link}>Rebalance remaining sessions</Text>
-        </Pressable>
-      </FoldingForm>
-      <FocusTimer />
-      <BusyTimes blocks={busyTimes} onChanged={load} />
-      {missed > 0 && (
-        <View style={styles.overdueBanner}>
-          <Text style={styles.overdueTitle}>
-            {missed} unfinished session{missed === 1 ? '' : 's'} {missed === 1 ? 'is' : 'are'} overdue
-          </Text>
-          <Pressable accessibilityRole="button" onPress={() => setFormOpen(true)} style={styles.secondary}>
-            <Text style={styles.link}>Reschedule overdue sessions</Text>
+          <Pressable accessibilityRole="button" style={styles.secondary} onPress={() => setReplaceCount(0)} disabled={busy}>
+            <Text style={styles.link}>Cancel</Text>
           </Pressable>
         </View>
+      ) : (
+        <Pressable accessibilityRole="button" style={[styles.button, busy && styles.disabled]} onPress={askGenerate} disabled={busy}>
+          {busy ? <ActivityIndicator color={c.onAccent} /> : <Text style={styles.buttonText}>Generate plan</Text>}
+        </Pressable>
       )}
+      <Pressable accessibilityRole="button" style={[styles.secondary, busy && styles.disabled]} onPress={() => generate(true)} disabled={busy}>
+        <Text style={styles.link}>Rebalance remaining sessions</Text>
+      </Pressable>
       {error && <Text style={styles.error}>{error}</Text>}
-      {sessions.length > 0 && filterBar}
-    </>
-  );
+    </View>
+  ) : null;
 
   function renderCard(item: Session) {
     const course = courseFor(item.exam_id);
     const tone = toneFor(course?.id);
-    const status = STATUS[sessionStatus(item, now)];
-    const clash = !item.done && Date.parse(item.starts_at) > Date.now()
+    const state = sessionStatus(item, now);
+    const overdue = state === 'overdue';
+    const start = new Date(item.starts_at);
+    const clash = !item.done && start.getTime() > Date.now()
       ? clashingBlock(item.starts_at, item.duration_minutes, busyTimes ?? [])
       : undefined;
     return (
-      <View key={item.id} style={[styles.row, columns > 1 && styles.cell]}>
-        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: item.done }}
-          accessibilityLabel={`Done: ${item.topic}`}
-          onPress={() => toggleSession(item)} style={[styles.badge, { backgroundColor: item.done ? c.chips[2].bg : tone.bg }]}>
-          <Text style={{ color: item.done ? c.green : tone.fg, fontWeight: '800' }}>{item.done ? '✓' : '✦'}</Text>
-        </Pressable>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={[styles.itemTitle, item.done && styles.done]}>{item.topic}</Text>
-          <View style={styles.tags}>
-            <Text style={[styles.tag, { backgroundColor: status.bg, color: status.fg }]}>{status.label}</Text>
-            <Text style={styles.meta}>{relativeDay(item.starts_at, now)}</Text>
-            {course && (
-              <Text style={[styles.tag, { backgroundColor: tone.bg, color: tone.fg }]}>
-                {courseMark(course.name, course.code)} · {course.name}
-              </Text>
-            )}
+      <View key={item.id} style={[styles.item, overdue && styles.itemOverdue]}>
+        <View style={[styles.date, { backgroundColor: overdue ? c.warm : tone.bg }]}>
+          <Text style={[styles.dateDay, { color: overdue ? c.danger : tone.fg }]}>{start.getDate()}</Text>
+          <Text style={[styles.dateMonth, { color: overdue ? c.danger : tone.fg }]}>{start.toLocaleString('en', { month: 'short' })}</Text>
+        </View>
+        <View style={styles.itemBody}>
+          <View style={styles.itemTop}>
+            <Text style={[styles.itemTitle, item.done && styles.done]}>{item.topic}</Text>
+            <Text style={[styles.when, overdue && styles.overdue]}>{STATUS_LABELS[state] || capitalise(relativeDay(item.starts_at, now))}</Text>
           </View>
           <Text style={styles.meta}>
-            {titleOf(item.exam_id)} · {new Date(item.starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {item.duration_minutes} min
+            {[
+              course?.name || course?.code || '',
+              titleOf(item.exam_id),
+              start.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+              `${item.duration_minutes} min`,
+            ].filter(Boolean).join(' · ')}
           </Text>
           {clash && <Text style={styles.error}>Clashes with a busy time: {clash.label}</Text>}
-          {!item.done && (
-            <Pressable accessibilityRole="button" style={tap} onPress={() => { setMoveId(moveId === item.id ? null : item.id); setMoveText(''); }}>
-              <Text style={styles.link}>Reschedule</Text>
+          <View style={styles.actions}>
+            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: item.done }} aria-checked={item.done}
+              accessibilityLabel={`Done: ${item.topic}`} onPress={() => toggleSession(item)}
+              style={item.done ? styles.editBtn : styles.doneBtn}>
+              <Text style={item.done ? styles.action : styles.doneText}>{item.done ? 'Not done' : 'Done'}</Text>
             </Pressable>
-          )}
+            {!item.done && (
+              <Pressable accessibilityRole="button" style={styles.editBtn}
+                onPress={() => { setError(null); setMoveId(moveId === item.id ? null : item.id); setMoveText(''); }}>
+                <Text style={styles.action}>Reschedule</Text>
+              </Pressable>
+            )}
+          </View>
           {moveId === item.id && (
             <>
-            <View style={styles.window}>
-              <TextInput accessibilityLabel="New date and time" style={[styles.input, { flex: 1 }]} placeholder="YYYY-MM-DD HH:MM"
-                value={moveText} onChangeText={setMoveText} />
-              <Pressable accessibilityRole="button" style={[styles.moveButton, moving && styles.disabled]} disabled={moving} onPress={() => submitMove(() => reschedule(item))}>
-                <Text style={styles.buttonText}>{moving ? 'Moving…' : 'Move'}</Text>
-              </Pressable>
-            </View>
-            <Text style={styles.meta}>Format: YYYY-MM-DD HH:MM, for example 2026-12-15 14:00.</Text>
+              <View style={styles.window}>
+                <TextInput accessibilityLabel="New date and time" style={[styles.input, { flex: 1 }]} placeholder="YYYY-MM-DD HH:MM"
+                  placeholderTextColor={c.muted} value={moveText} onChangeText={setMoveText} />
+                <Pressable accessibilityRole="button" style={[styles.pri, moving && styles.disabled]} disabled={moving} onPress={() => submitMove(() => reschedule(item))}>
+                  <Text style={styles.priText}>{moving ? 'Moving…' : 'Move'}</Text>
+                </Pressable>
+              </View>
+              <Text style={styles.meta}>Format: YYYY-MM-DD HH:MM, for example 2026-12-15 14:00.</Text>
+              {error && !formOpen && <Text style={styles.error}>{error}</Text>}
             </>
           )}
         </View>
@@ -465,89 +384,136 @@ export default function PlanScreen() {
     );
   }
 
+  const counts = [
+    { label: 'To do this week', value: String(weekTodo), bg: c.tint.blue, fg: c.ink },
+    { label: 'Overdue', value: String(missed), bg: c.chips[0].bg, fg: c.chips[0].fg },
+    { label: 'Done', value: `${progress.done}/${progress.total}`, bg: c.chips[2].bg, fg: c.chips[2].fg },
+  ];
+
   return (
-    <View style={styles.container}>
-      <View style={columns > 1 && styles.topRow}>
-      <View style={columns > 1 && styles.topMain}>
-      <View style={styles.progressCard}>
-        <Text style={styles.label}>{progress.done} of {progress.total} sessions done</Text>
-        <View
-          accessibilityRole="progressbar"
-          accessibilityLabel={`${progress.done} of ${progress.total} sessions done`}
-          aria-valuemin={0}
-          aria-valuemax={progress.total}
-          aria-valuenow={progress.done}
-          style={styles.track}
-        >
-          <View style={[styles.fill, { width: `${progress.pct}%` }]} />
-        </View>
-      </View>
-      {upNext && (
-        <View style={styles.upNext}>
-          <Text style={styles.label}>Up next</Text>
-          <Text style={styles.itemTitle}>{upNext.topic}</Text>
-          <Text style={styles.meta}>
-            {titleOf(upNext.exam_id)} · {new Date(upNext.starts_at).toLocaleString([], {
-              weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
-            })} · {upNext.duration_minutes} min
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
+      <View style={[styles.header, phone && styles.headerPhone]}>
+        <View style={styles.headerText}>
+          <Text accessibilityRole="header" style={[styles.pageTitle, phone && styles.pageTitlePhone]}>Plan</Text>
+          <Text style={styles.subtitle}>
+            {loaded && sessions.length > 0
+              ? `${progress.total - progress.done} session${progress.total - progress.done === 1 ? '' : 's'} to do, soonest first.`
+              : 'Your study sessions, soonest first.'}
           </Text>
-          <Pressable accessibilityRole="button" style={styles.button} onPress={() => toggleSession(upNext)}>
-            <Text style={styles.buttonText}>Mark done</Text>
-          </Pressable>
+        </View>
+        <Pressable accessibilityRole="button" style={styles.pri} onPress={() => setFormOpen(true)}>
+          <Text style={styles.priText}>Plan settings</Text>
+        </Pressable>
+      </View>
+      {error && !formOpen && !moveId && <Text style={styles.error}>{error}</Text>}
+      {loaded && (
+        <View style={styles.counts}>
+          {counts.map((count) => (
+            <View key={count.label} style={[styles.count, { backgroundColor: count.bg }]}>
+              <Text style={[styles.countNum, { color: count.fg }]}>{count.value}</Text>
+              <Text style={[styles.countLabel, { color: count.fg }]}>{count.label}</Text>
+            </View>
+          ))}
         </View>
       )}
-      </View>
-      {columns > 1 && streakCard && <View style={styles.streakSide}>{streakCard}</View>}
-      </View>
-      <SectionList
-        ref={listRef}
-        // A SectionList has no columns, so each of its items is one row of cards.
-        sections={sections.map((d) => ({ ...d, data: toRows(d.data, columns) }))}
-        scrollEventThrottle={100}
-        ListHeaderComponent={settings}
-        onScroll={(e) => {
-          // Fold the settings away once the user scrolls into the plan.
-          // Keep them open while the replace confirmation is showing.
-          if (formOpen && !busy && replaceCount === 0 && e.nativeEvent.contentOffset.y > 24) setFormOpen(false);
-        }}
-        keyExtractor={(row) => row[0].id}
-        ListEmptyComponent={!loaded ? <Loading /> : sessions.length === 0
-          ? <Text style={styles.empty}>No study sessions yet.</Text>
-          : (
-            <View style={styles.emptyBox}>
-              <Text style={styles.empty}>No sessions match these filters.</Text>
-              {filtering && clearFilters}
+      {missed > 0 && (
+        <Pressable accessibilityRole="button" onPress={() => setFormOpen(true)} style={styles.textLink}>
+          <Text style={styles.link}>Reschedule overdue sessions</Text>
+        </Pressable>
+      )}
+      <View style={[styles.grid, stacked && styles.gridStacked]}>
+        {stacked && panel}
+        <View style={styles.mainCol}>
+          {!loaded ? <Loading /> : sessions.length === 0 ? (
+            <View style={styles.empty}>
+              <Text style={styles.emptyTitle}>No study sessions yet</Text>
+              <Text style={styles.emptyText}>Choose your exams and hours, and your plan will appear here.</Text>
+              <Pressable accessibilityRole="button" style={styles.pri} onPress={() => setFormOpen(true)}>
+                <Text style={styles.priText}>Make a plan</Text>
+              </Pressable>
             </View>
+          ) : (
+            <>
+              <View style={styles.filterLine}>
+                <View accessibilityRole="radiogroup" accessibilityLabel="Filter by status" style={styles.filters}>
+                  {STATUS_FILTERS.map(([value, label]) => (
+                    <FilterChip key={value} label={label} selected={filter.status === value}
+                      onPress={() => setFilter({ ...filter, status: value })} />
+                  ))}
+                </View>
+                <View accessibilityRole="radiogroup" accessibilityLabel="View" style={styles.filters}>
+                  <FilterChip label="List" selected={view === 'list'} onPress={() => setView('list')} />
+                  <FilterChip label="Week" selected={view === 'week'} onPress={() => setView('week')} />
+                </View>
+              </View>
+              {filterCourses.length > 1 && (
+                <View accessibilityRole="radiogroup" accessibilityLabel="Filter by course" style={styles.filters}>
+                  <FilterChip label="All courses" selected={filter.courseId === 'all'}
+                    onPress={() => setFilter({ ...filter, courseId: 'all' })} />
+                  {filterCourses.map((course) => (
+                    <FilterChip key={course.id} label={course.name || course.code} selected={filter.courseId === course.id}
+                      onPress={() => setFilter({ ...filter, courseId: course.id })} />
+                  ))}
+                </View>
+              )}
+              {view === 'week' && (
+                <View style={styles.weekNav}>
+                  <Pressable accessibilityRole="button" style={tap} onPress={() => setWeekOffset(weekOffset - 1)}>
+                    <Text style={styles.link}>‹ Previous week</Text>
+                  </Pressable>
+                  {weekOffset !== 0 && (
+                    <Pressable accessibilityRole="button" style={tap} onPress={() => setWeekOffset(0)}>
+                      <Text style={styles.link}>This week</Text>
+                    </Pressable>
+                  )}
+                  <Pressable accessibilityRole="button" style={tap} onPress={() => setWeekOffset(weekOffset + 1)}>
+                    <Text style={styles.link}>Next week ›</Text>
+                  </Pressable>
+                </View>
+              )}
+              {sections.length === 0 && (
+                <View style={styles.empty}>
+                  <Text style={styles.emptyText}>{filtering ? 'No sessions match these filters.' : 'Nothing left to do.'}</Text>
+                  {filtering && (
+                    <Pressable accessibilityRole="button" style={styles.textLink} onPress={() => setFilter(DEFAULT_FILTER)}>
+                      <Text style={styles.link}>Clear filters</Text>
+                    </Pressable>
+                  )}
+                </View>
+              )}
+              {sections.map((section) => {
+                const title = section.isToday ? `Today · ${section.title}` : section.title;
+                const open = openedDays.has(section.key);
+                return (
+                  <View key={section.key} style={styles.section}>
+                    {section.finished ? (
+                      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open}
+                        style={styles.textLink} onPress={() => toggleDay(section.key)}>
+                        <Text style={styles.groupTitle}>{open ? '▾' : '▸'} {title} · {section.total} done</Text>
+                      </Pressable>
+                    ) : (
+                      <View style={styles.group}>
+                        <Text accessibilityRole="header" style={styles.groupTitle}>{title}</Text>
+                        <Text style={styles.groupCount}>{section.data.length === 0 ? 'Free' : `${section.hours} h`}</Text>
+                      </View>
+                    )}
+                    {section.data.map(renderCard)}
+                  </View>
+                );
+              })}
+            </>
           )}
-        renderSectionHeader={({ section }) => {
-          const title = section.isToday ? `${section.title} · Today` : section.title;
-          if (!section.finished) {
-            return <Text style={[styles.day, section.isToday && styles.dayToday]}>{title} · {section.hours} h</Text>;
-          }
-          const open = openedDays.has(section.key);
-          return (
-            <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open}
-              style={tap} onPress={() => toggleDay(section.key)}>
-              <Text style={[styles.day, section.isToday && styles.dayToday]}>
-                {open ? '▾' : '▸'} {title} · {section.total} done · {section.hours} h
-              </Text>
-            </Pressable>
-          );
-        }}
-        renderItem={({ item: row }) => (
-          <View style={columns > 1 ? styles.cards : undefined}>
-            {row.map(renderCard)}
-            {/* Keeps a card that is alone in its row at half width. */}
-            {row.length < columns && <View style={[styles.cell, styles.spacer]} />}
-          </View>
-        )}
-      />
-    </View>
+        </View>
+        {/* One element on every width, so the timer and forms keep their state on resize. */}
+        <View style={[styles.side, stacked && styles.sideStacked]}>
+          {!stacked && panel}
+          <FocusTimer />
+          <BusyTimes blocks={busyTimes} onChanged={load} />
+          {streakCard}
+        </View>
+      </View>
+    </ScrollView>
   );
-}
-
-function toRows<T>(list: T[], size: number): T[][] {
-  return Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
 }
 
 function FilterChip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
@@ -555,64 +521,83 @@ function FilterChip({ label, selected, onPress }: { label: string; selected: boo
   const styles = makeStyles(c);
   return (
     <Pressable accessibilityRole="radio" accessibilityState={{ checked: selected }} aria-checked={selected} onPress={onPress}
-      style={[styles.chip, { backgroundColor: selected ? c.ink : c.card }]}>
-      <Text style={{ color: selected ? c.onAccent : c.ink, fontWeight: '700' }}>{label}</Text>
+      style={[styles.filter, selected && styles.filterOn]}>
+      <Text style={[styles.filterText, selected && styles.filterTextOn]}>{label}</Text>
     </Pressable>
   );
 }
 
 function makeStyles(c: Colors) {
   return StyleSheet.create({
-  filters: { gap: 8, marginBottom: 10, borderTopWidth: 1, borderTopColor: c.line, paddingTop: 10 },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
-  tag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, fontSize: 12, fontWeight: '700', overflow: 'hidden' },
-  emptyBox: { alignItems: 'center' },
-  container: { flex: 1, width: '100%', maxWidth: 900, alignSelf: 'center' },
-  cards: { flexDirection: 'row', gap: 10 },
+  scroll: { flex: 1 },
+  container: { width: '100%', paddingBottom: 28, gap: 18 },
+  header: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' },
+  headerPhone: { alignItems: 'stretch' },
+  headerText: { flexShrink: 1 },
+  pageTitle: { fontSize: 32, lineHeight: 36, fontWeight: '800', color: c.ink },
+  pageTitlePhone: { fontSize: 26, lineHeight: 30 },
+  subtitle: { color: c.muted, marginTop: 6, fontSize: 15 },
+  pri: { minHeight: 46, paddingHorizontal: 20, borderRadius: 23, backgroundColor: c.ink, alignItems: 'center', justifyContent: 'center' },
+  priText: { color: c.onAccent, fontWeight: '700' },
+  grid: { flexDirection: 'row', alignItems: 'flex-start', gap: 20 },
+  gridStacked: { flexDirection: 'column' },
+  mainCol: { flex: 1, minWidth: 0, width: '100%', gap: 16 },
+  counts: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  count: { flexGrow: 1, flexBasis: 140, minWidth: 140, minHeight: 96, borderRadius: 22, padding: 16, justifyContent: 'space-between' },
+  countNum: { fontSize: 28, lineHeight: 30, fontWeight: '800' },
+  countLabel: { fontWeight: '700', fontSize: 13 },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  filter: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, borderWidth: 1.5, borderColor: c.line, alignItems: 'center', justifyContent: 'center', backgroundColor: c.card },
+  filterOn: { backgroundColor: c.ink, borderColor: c.ink },
+  filterText: { fontWeight: '700', color: c.ink },
+  filterTextOn: { color: c.onAccent },
+  section: { gap: 10 },
+  group: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  groupTitle: { fontSize: 18, fontWeight: '800', color: c.ink },
+  groupCount: { color: c.muted, fontSize: 13, fontWeight: '700' },
+  item: { backgroundColor: c.card, borderRadius: 20, padding: 14, flexDirection: 'row', gap: 14, boxShadow: c.shadow },
+  itemOverdue: { borderWidth: 1.5, borderColor: c.danger },
+  date: { width: 58, height: 62, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  dateDay: { fontSize: 22, lineHeight: 24, fontWeight: '800' },
+  dateMonth: { fontSize: 12, fontWeight: '700' },
+  itemBody: { flex: 1, minWidth: 0, gap: 6 },
+  itemTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' },
+  itemTitle: { flex: 1, fontSize: 17, fontWeight: '700', color: c.ink },
+  when: { fontSize: 13, fontWeight: '700', color: c.ink },
+  form: { width: 360, backgroundColor: c.card, borderRadius: 22, padding: 20, gap: 12, boxShadow: c.shadow },
+  formStacked: { width: '100%' },
+  formHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  formTitle: { fontSize: 18, fontWeight: '800', color: c.ink, flexShrink: 1 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  empty: { backgroundColor: c.card, borderRadius: 22, paddingVertical: 48, paddingHorizontal: 24, alignItems: 'center', gap: 12, boxShadow: c.shadow },
+  emptyTitle: { fontSize: 22, fontWeight: '800', color: c.ink },
+  emptyText: { color: c.muted, textAlign: 'center', maxWidth: 420 },
+  meta: { color: c.muted, fontSize: 14 },
+  link: { color: c.ink, fontWeight: '700' },
+  error: { color: c.danger },
+  overdue: { color: c.danger, fontWeight: '700' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
+  doneBtn: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: c.ink, alignItems: 'center', justifyContent: 'center' },
+  doneText: { color: c.onAccent, fontWeight: '700', fontSize: 13 },
+  editBtn: { minHeight: 44, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1.5, borderColor: c.line, alignItems: 'center', justifyContent: 'center' },
+  action: { color: c.ink, fontWeight: '700', fontSize: 13 },
+  disabled: { opacity: 0.6 },
+  side: { width: 360, gap: 4 },
+  sideStacked: { width: '100%' },
+  filterLine: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 },
   weekNav: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 14 },
-  cell: { flex: 1 },
-  topRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  topMain: { flex: 1 },
-  streakSide: { width: 320, marginBottom: 10 },
-  streakInList: { marginBottom: 10 },
-  // The card's side padding counts towards its width, so the empty half needs the same.
-  spacer: { paddingHorizontal: 14 },
-  notice: { marginBottom: 10 },
-  progressCard: { gap: 8, backgroundColor: c.card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: c.shadow },
-  track: { height: 10, borderRadius: 5, backgroundColor: c.cream, overflow: 'hidden' },
-  fill: { height: 10, borderRadius: 5, backgroundColor: c.coral },
-  overdueBanner: { gap: 8, backgroundColor: c.warm, borderRadius: 18, padding: 14, marginBottom: 10 },
-  overdueTitle: { color: c.coral, fontWeight: '800' },
-  overdueBadge: { color: c.coral, fontWeight: '800', fontSize: 12 },
-  day: { fontWeight: '800', fontSize: 16, color: c.ink, paddingTop: 8, paddingBottom: 8 },
-  dayToday: { color: c.coral, backgroundColor: c.warm, borderRadius: 12, paddingHorizontal: 10 },
-  upNext: {
-    gap: 6, backgroundColor: c.card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: c.shadow,
-  },
-  link: { color: c.coral, fontWeight: '700' },
-  moveButton: { backgroundColor: c.coral, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12 },
+  textLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  done: { textDecorationLine: 'line-through', color: c.muted },
   label: { fontWeight: '700', fontSize: 13, color: c.ink },
   window: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   windowFields: { flexDirection: 'row', gap: 10 },
   hourField: { flex: 1 },
   confirm: { gap: 8 },
   confirmText: { color: c.ink, fontWeight: '600' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
-  input: { backgroundColor: c.cream, borderRadius: 16, padding: 14, fontSize: 16, color: c.ink },
-  button: { backgroundColor: c.coral, borderRadius: 999, padding: 14, alignItems: 'center' },
-  disabled: { opacity: 0.6 },
-  secondary: { backgroundColor: c.warm, borderRadius: 999, padding: 14, alignItems: 'center' },
+  input: { minHeight: 44, borderWidth: 1.5, borderColor: c.line, borderRadius: 14, paddingHorizontal: 12, color: c.ink, fontSize: 15 },
+  button: { backgroundColor: c.ink, borderRadius: 999, padding: 14, alignItems: 'center' },
+  secondary: { borderWidth: 1.5, borderColor: c.line, borderRadius: 999, padding: 14, alignItems: 'center' },
   buttonText: { color: c.onAccent, fontWeight: '700' },
-  error: { color: c.danger },
-  empty: { color: c.muted, textAlign: 'center', marginTop: 24 },
-  row: {
-    flexDirection: 'row', gap: 12, alignItems: 'flex-start',
-    backgroundColor: c.card, borderRadius: 18, padding: 14, marginBottom: 10, boxShadow: c.shadow,
-  },
-  badge: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  itemTitle: { fontWeight: '800', color: c.ink },
-  done: { textDecorationLine: 'line-through', color: c.muted },
-  meta: { color: c.muted },
   });
 }

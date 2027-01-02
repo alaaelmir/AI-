@@ -8,6 +8,8 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 ## [Unreleased]
 
 ### Changed
+- Plan has the same layout as Upcoming: counts, then sessions by day, with the focus timer, busy times and streak card beside them. The exam and overdue filters are gone; overdue sessions are counted and outlined.
+- The focus timer is a card with an animated studying robot, a progress ring, reset and skip buttons, and Pomodoro, Deep Focus and Custom modes. Skipped minutes are not counted as studied. Its yellow outline glows while focusing. Past sessions are behind a History button.
 - Upcoming shows exam, assignment and due-this-week counts under the title, then the filters and every open exam and assignment. Save, edit, delete, hours and export still work.
 - Profile has Overview and Settings tabs. Overview shows the student's XP, streak, weekly goal, badges and courses. Settings keeps name, photo, rewards, notifications, dark mode and log out. `#settings` opens the Settings tab.
 
