@@ -80,7 +80,8 @@ function AppShell() {
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     const style = document.createElement('style');
-    style.textContent = ':focus{outline:2px solid #5c4dff;outline-offset:2px;}';
+    // An input marked ringless sits in a box that draws the focus ring for it.
+    style.textContent = ':focus{outline:2px solid #5c4dff;outline-offset:2px;}[data-ringless]:focus{outline:none;}';
     document.head.appendChild(style);
     return () => { style.remove(); };
   }, []);

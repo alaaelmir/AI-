@@ -60,7 +60,7 @@ MVP (what is built, see `docs/architecture.md`):
 - Anything privileged goes through an Edge Function or a security-definer SQL function, never the client.
 - PDF extraction and LLM calls never run in the client. `process-document` answers 202 and does the work after the response (ADR 0008).
 - Only `generate-plan`, `process-document`, `generate-flashcards`, `explain-answer`, `ask-lecture` and `ask-copilot` call the LLM (ADR 0007, 0008, 0010 to 0012, 0018). Never call the LLM from the client, and never expose the LLM key to the app.
-- Only `generate-plan`, `process-document`, `generate-flashcards`, `explain-answer`, `ask-lecture`, `suggest-tasks`, `extract-deadlines`, `translate-text` and `process-recording` call the LLM (ADR 0007, 0008, 0010 to 0012, 0014, 0016, 0020). Never call the LLM from the client, and never expose the LLM key to the app.
+- Only `generate-plan`, `process-document`, `generate-flashcards`, `explain-answer`, `ask-lecture`, `suggest-tasks`, `extract-deadlines`, `translate-text`, `process-recording` and `study-notes` call the LLM (ADR 0007, 0008, 0010 to 0012, 0014, 0016, 0020, 0023). Never call the LLM from the client, and never expose the LLM key to the app.
 - Validate LLM output with `supabase/functions/_shared/validate.ts` (plans) or `validate-doc.ts` (summary + quiz) before saving. Reject, never repair.
 - Every Edge Function checks the JWT and resource ownership.
 

@@ -16,11 +16,16 @@ does not cover the question; anything else is rejected. A student gets 10 questi
 24 hours, counted in `chat_messages`, separate from the lecture runs. The conversation is not
 stored: the app sends the last two exchanges for follow-ups.
 
+**Amended 2027-01-02.** The summary is sent with the pages, because keyword matching found no page
+for questions such as "What are the key concepts?" and the student was told the lecture did not cover
+them. A question that matches no page now sends a piece of every page, and the model decides. An
+answer taken from the summary cites no page.
+
 ## Consequences
 
 - No vector store, no new dependency, and no chat text to protect or delete.
-- Synonyms and questions in another language than the lecture can miss, and are then answered
-  "not covered" without using a question.
+- A question the lecture does not cover now uses one of the 10 questions and one model request.
+- In a long lecture only the start of each page is sent for a general question.
 - A cited page is one the model was given; that does not prove the answer is right.
 - The model may invent an example or analogy to illustrate the pages, so an example is not a quote
   from the lecture.

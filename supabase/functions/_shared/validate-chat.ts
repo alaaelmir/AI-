@@ -19,13 +19,14 @@ export function parseHistory(raw: unknown): Turn[] | null {
 }
 
 // Null if the model output is not usable. A citation of a page it was not given rejects the reply.
-export function validateChat(raw: unknown, sentPages: number[]): ChatReply | null {
+// An answer may cite no page only when the summary was sent too, as it can come from there.
+export function validateChat(raw: unknown, sentPages: number[], hasSummary = false): ChatReply | null {
   const r = raw as { covered?: unknown; answer?: unknown; pages?: unknown } | null;
   if (typeof r?.covered !== 'boolean') return null;
   // Whatever it wrote then did not come from the lecture.
   if (!r.covered) return { covered: false, answer: '', pages: [] };
   const answer = typeof r.answer === 'string' ? r.answer.trim() : '';
   if (!answer || answer.length > 1500) return null;
-  if (!Array.isArray(r.pages) || r.pages.length === 0 || !r.pages.every((p) => sentPages.includes(p as number))) return null;
+  if (!Array.isArray(r.pages) || (r.pages.length === 0 && !hasSummary) || !r.pages.every((p) => sentPages.includes(p as number))) return null;
   return { covered: true, answer, pages: [...new Set(r.pages as number[])].sort((a, b) => a - b) };
 }

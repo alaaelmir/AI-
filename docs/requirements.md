@@ -127,13 +127,14 @@ The LLM is used here and for study plans (FR-2). Processing runs in the
 | FR-3.14 | A student can make flashcards from a `READY` lecture, once per lecture, and reword or delete any card. A generation counts against the FR-3.12 limit. |
 | FR-3.15 | A student studies due cards and marks each known or not. A missed card is due again at once; each correct answer in a row waits 1, 3, 7, 14, then 30 days. |
 | FR-3.16 | After submitting a quiz, a student can ask why the correct answer of a wrongly answered question is correct. The explanation is cached per question; making a new one counts against the FR-3.12 limit. |
-| FR-3.17 | A student can ask questions about a `READY` lecture. Only matching pages are sent to the model, an answer cites those pages or says the lecture does not cover the question, and each student has **10** questions per rolling 24 hours. The conversation is not stored. |
+| FR-3.17 | A student can ask questions about a `READY` lecture. The lecture summary and matching pages (a part of every page if none match) are sent to the model, an answer cites the pages it used (none if it came from the summary) or says the lecture does not cover the question, and each student has **10** questions per rolling 24 hours. The conversation is not stored. |
 | FR-3.18 | The summary and quiz are written with background from the same course: its name, its syllabus, and the titles and summaries of earlier `READY` lectures, newest first. The background is size-capped inside the text limit (NFR-12), and the summary and quiz stay about the new lecture. (Could) |
 | FR-3.19 | Each new quiz question has a topic. A course lists its weak topics, under 60% correct over at least 3 answers, counting only the latest attempt of each lecture, with the lectures to revise. Quizzes made before topics are not counted. (Could) |
 | FR-3.20 | A student can record a lecture in the web app or upload an audio file (flac, mp3, mp4, m4a, ogg, wav or webm), at most **30 minutes and 25 MB**, after confirming that the lecturer and the people recorded agreed. The recording is transcribed and then gets a summary, quiz and chat like a PDF. A summary of a long transcript is made from parts of it, and the screen says so. |
 | FR-3.21 | A student can have at most 2 recordings transcribed per rolling 24 hours, with 3 attempts each; processing also counts against the FR-3.12 limit. The audio is deleted as soon as the transcript is saved, and with the recording if the student deletes it first (ADR 0013). |
 | FR-3.22 | A student can make a mock exam of 6 to 8 multiple-choice, true/false and short questions from the `READY` lectures of a course. Answers stay hidden until the attempt is submitted; the result is stored, and marks for short answers are shown as estimates. Making an exam and marking short answers share a limit of **5** runs per rolling 24 hours. (Could) |
 | FR-3.23 | A student can share a `READY` lecture with another account by email. The recipient reads its summary, quiz and flashcards, never the original file. The owner sees who has access and can revoke it. (Could) |
+| FR-3.24 | A student can ask for the examples and definitions of a `READY` lecture they own. They are written from the lecture's page text, saved, shown as sections of the summary when present, and each new request counts against the FR-3.12 limit. (Could) |
 
 ### FR-9 Offline reading (Could), added after the MVP
 
@@ -384,6 +385,7 @@ noted; **Not built** = no code.
 | FR-3.20 to FR-3.21 | Done | `process-recording`, recording and audio upload on the Documents tab (ADR 0013). Not yet tried with real audio against Groq. |
 | FR-3.22 | Done | `generate-exam`, `submit-exam`, mock exam card on the course screen, migration 0030. |
 | FR-3.23 | Done | "Share with a classmate" on the lecture screen, "Shared with me" on the Documents tab, migration 0034, `material_shares.sql`. |
+| FR-3.24 | Done | `study-notes`, "Find examples and definitions" on the summary, migration 0035, `study_notes_rls.sql` (ADR 0023). Not yet tried against Groq. |
 | FR-4.1 to FR-4.7 | Done | Groups and Project screens (owner can delete tasks and the project); membership RLS with 28 SQL assertions; assignment notifies the assignee. |
 | FR-4.8 | Done | `suggest-tasks`, "Suggest a task split" on the project screen (ADR 0014). |
 | FR-4.9, FR-4.10 | Done | `reassign_task()` (migration 0023); per-member counts from `lib/projects.ts`. |

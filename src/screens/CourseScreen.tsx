@@ -49,7 +49,7 @@ export default function CourseScreen({ course, index, onBack, onEdit }: {
   const exams = items.filter((i) => i.type === 'exam').length;
 
   const openDoc = docs.find((d) => d.id === openId);
-  if (openDoc && openDoc.status === 'READY') return <DocumentScreen doc={openDoc} onBack={() => setOpenId(null)} />;
+  if (openDoc && openDoc.status === 'READY') return <DocumentScreen doc={openDoc} onBack={() => setOpenId(null)} backLabel="Back to course" />;
 
   return (
     <ScrollView contentContainerStyle={styles.pad}>

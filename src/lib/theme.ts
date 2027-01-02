@@ -23,6 +23,9 @@ export type Colors = {
   // The side rail and bottom bar stay dark in both themes.
   side: { bg: string; text: string; muted: string; on: string; onText: string; brand: string };
   chips: ChipTone[];
+  // Pastel purple for buttons and the active choice on the lecture page; dark text on it.
+  purple: string;
+  onPurple: string;
 };
 
 export const light: Colors = {
@@ -43,6 +46,8 @@ export const light: Colors = {
   shadow: '0 8px 24px rgba(28, 25, 21, 0.06)',
   tint: { yellow: '#f6d978', pink: '#f0bde4', olive: '#c3d184', blue: '#bfd3ea' },
   side: { bg: '#141414', text: '#f5eedb', muted: '#b1ac9b', on: '#f5eedb', onText: '#141414', brand: '#f0bde4' },
+  purple: '#b99ae8',
+  onPurple: '#161616',
   chips: [
     { bg: '#ffdfc9', fg: '#93370f' },
     { bg: '#eadcff', fg: '#5a31c9' },
@@ -70,6 +75,8 @@ export const dark: Colors = {
   shadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
   tint: { yellow: '#453a12', pink: '#47213e', olive: '#2e3515', blue: '#1c2d43' },
   side: { bg: '#050505', text: '#f5eedb', muted: '#b1ac9b', on: '#f5eedb', onText: '#141414', brand: '#f0bde4' },
+  purple: '#b99ae8',
+  onPurple: '#161616',
   chips: [
     { bg: '#3d2a1c', fg: '#ffbd94' },
     { bg: '#2c2740', fg: '#d2c6ff' },

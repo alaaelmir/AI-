@@ -95,6 +95,7 @@ async function askLlm(q: Question, text: string, baseUrl: string, apiKey: string
   const prompt = [
     'Explain to a university student why the correct answer to this quiz question is correct.',
     'Use 2 to 4 sentences of plain prose, at most 600 characters.',
+    'Write in the language of the question and its options, even if the lecture is in another language.',
     'Reply with JSON only: {"explanation":string}',
     'Question (JSON): ' + stripLectureTags(material),
     '<lecture>',

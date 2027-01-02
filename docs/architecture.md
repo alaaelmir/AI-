@@ -69,6 +69,7 @@ Edge Function secret. The app holds the Supabase URL and anon key.
 | `suggest-tasks` | Owner only: drafts a task split within the daily limit, validates it with `_shared/validate-tasks.ts`, saves nothing (ADR 0014). |
 | `extract-deadlines` | Proposes exams and assignments from a course syllabus within the daily limit; dates are read from the quoted line by `_shared/validate-deadlines.ts`; saves nothing (ADR 0020). |
 | `translate-text` | Checks ownership, returns a saved translation or translates the stored summary or explanation within the daily lecture limit, validates with `_shared/validate-translation.ts` (ADR 0016). |
+| `study-notes` | Checks ownership, returns the saved examples and definitions of a lecture or writes them from its page text within the daily lecture limit, validates with `_shared/validate-notes.ts` (ADR 0023) |
 | `generate-exam` | Builds a mock exam from a course's stored lecture text, saves the answer key with the service role, and returns questions without answers (ADR 0021). |
 | `submit-exam` | Grades a mock exam. Choice questions are marked exactly; short answers are AI estimates. The report is stored only after submit (ADR 0021). |
 | `suggest-subtasks` | Drafts steps for an assignment the caller owns, within the daily lecture limit, validates them with `_shared/validate-subtasks.ts`, saves nothing (ADR 0022). |
@@ -105,6 +106,7 @@ defaulting to `auth.uid()`.
 | `chat_messages` | One row per chat question sent to the model | Limit of 10 per 24 h. No text. Service role only. |
 | `copilot_questions` | One row per copilot question sent to the model | Limit of 10 per 24 h. No text. Service role only. |
 | `translations` | French or Arabic summary and explanations | Cached per lecture, text and language. Owner reads; only `translate-text` writes. |
+| `study_notes` | Examples and definitions of a lecture | One row per lecture. Owner reads; only `study-notes` writes. |
 | `reward_settings`, `xp_events` | Reward on/off and weekly goal; points earned | Owner reads both and edits settings. Only triggers write points, once per event. |
 | `busy_times` | Weekly times with no study | Owner adds and deletes. Read by `generate-plan` and `reschedule-session`; labels are not sent to the LLM. |
 | `focus_logs` | Saved focus sessions | Owner reads, adds and deletes; no updates. The running timer is kept on the device. |
@@ -258,6 +260,7 @@ OpenAI-compatible `chat/completions` call configured by `LLM_BASE_URL`,
 - **Academic Copilot** (`ask-copilot`, ADR 0018): read-only, per question.
 - **Task suggestions** (`suggest-tasks`, ADR 0014): drafts for the project owner.
 - **Translation** (`translate-text`, ADR 0016): on request, cached.
+- **Examples and definitions** (`study-notes`, ADR 0023): on request, cached.
 - **Syllabus import** (`extract-deadlines`, ADR 0020): proposals only.
 - **Mock exams** (`generate-exam`, `submit-exam`, ADR 0021): questions, and estimates for short answers.
 - **Assignment steps** (`suggest-subtasks`, ADR 0022): drafts only.
@@ -304,6 +307,7 @@ the database calls with `PUSH_SECRET`):
 | `suggest-tasks` | `project_id`, `goal?` | `200 { tasks }` | `TooFewMembers`, `DeadlinePassed` 409, `RateLimited` 429, `NotFound` 404 |
 | `extract-deadlines` | `course_id` | `200 { items }` | `NoSyllabus` 409, `RateLimited` 429, `NotFound` 404, `GenerationFailed` 502 |
 | `translate-text` | `document_id`, `language`, `question_index?` | `200 { translation }` | `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
+| `study-notes` | `document_id` | `200 { examples, definitions }` | `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
 | `generate-exam` | `course_id` | `200` questions without answers | `NotReady` 409, `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
 | `submit-exam` | `exam_id`, `answers` | `200 { score, total, report }` | `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |
 | `suggest-subtasks` | `item_id`, `description` | `200 { steps }` | `NotAssignment` 409, `RateLimited` 429, `GenerationFailed` 502, `NotFound` 404 |

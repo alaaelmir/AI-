@@ -1,43 +1,49 @@
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import ExplainAnswer from '../components/ExplainAnswer';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
+import { SaveIcon, ShareIcon } from '../components/ActionIcons';
 import Flashcards from '../components/Flashcards';
+import Quiz from '../components/Quiz';
 import ShareMaterial from '../components/ShareMaterial';
 import StudyBuddy from '../components/StudyBuddy';
-import Translated, { Language, LANGUAGE_OPTIONS } from '../components/Translated';
-import { tap } from '../lib/design';
+import SummaryWorkspace, { type ScrollHandler } from '../components/SummaryWorkspace';
 import { useTheme } from '../lib/ThemeProvider';
 import type { Colors } from '../lib/theme';
-import { downloadTextFile, summaryExport, type SummaryKind } from '../lib/export-summary';
+import { PAGE_MAX } from '../lib/layout';
 import { offlineCache } from '../lib/offline';
-import { scoreQuiz } from '../lib/quiz';
 import { supabase } from '../lib/supabase';
 import { Doc } from '../lib/types';
 
+const TABS = [['summary', 'Summary'], ['ask', 'Ask'], ['cards', 'Flashcards'], ['quiz', 'Quiz'], ['share', 'Share']] as const;
+type TabId = (typeof TABS)[number][0];
+
 // Summary and quiz for one READY document (FR-3.9).
-export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () => void }) {
+export default function DocumentScreen({ doc, onBack, backLabel = 'Back to Lectures' }: {
+  doc: Doc;
+  onBack: () => void;
+  backLabel?: string; // where onBack leads, when it is not the lecture list
+}) {
   const { colors: c } = useTheme();
   const styles = makeStyles(c);
   const quiz = doc.quiz ?? [];
-  const [answers, setAnswers] = useState<(number | null)[]>(() => quiz.map(() => null));
-  const [submitted, setSubmitted] = useState(false);
+  const narrow = useWindowDimensions().width < 500;
   const [error, setError] = useState<string | null>(null);
   const [choosingFormat, setChoosingFormat] = useState(false);
-  const [language, setLanguage] = useState<Language>('original');
-
-  // The choice is kept on the account, so it follows the student to other lectures and devices.
+  const [draft, setDraft] = useState<{ text: string; n: number } | null>(null);
+  const viewport = useRef<ViewInstance>(null);
+  const onSummaryScroll = useRef<ScrollHandler | null>(null);
+  const [tab, setTab] = useState<TabId>('summary');
+  const [room, setRoom] = useState(0); // height of the scrolling area, for the chat window
+  const scroll = useRef<ScrollViewInstance>(null);
+  const topics = [...new Set(quiz.map((q) => q.topic?.trim()).filter((t): t is string => !!t))];
+  const [courseCode, setCourseCode] = useState('');
   useEffect(() => {
-    void supabase.auth.getUser().then(({ data }) => {
-      const saved = data.user?.user_metadata?.language;
-      if (LANGUAGE_OPTIONS.some((o) => o.id === saved)) setLanguage(saved);
-    });
-  }, []);
+    void supabase.from('courses').select('code').eq('id', doc.course_id).maybeSingle()
+      .then(({ data }) => setCourseCode(data?.code ?? ''));
+  }, [doc.course_id]);
 
-  async function chooseLanguage(next: Language) {
-    setLanguage(next);
-    setError(null);
-    const { error } = await supabase.auth.updateUser({ data: { language: next } });
-    if (error) setError('Your language choice was not saved.');
+  function open(next: TabId) {
+    setTab(next);
+    scroll.current?.scrollTo({ y: 0, animated: false });
   }
 
   // Opening a lecture keeps a copy for reading offline (#121). Failing to is not an error.
@@ -60,152 +66,124 @@ export default function DocumentScreen({ doc, onBack }: { doc: Doc; onBack: () =
     })();
   }, [doc.id]);
 
-  // The stored score comes from the database (#105); the local one covers the wait and a failed save.
-  const [savedScore, setSavedScore] = useState<number | null>(null);
-  const score = savedScore ?? scoreQuiz(quiz, answers);
-  const allAnswered = answers.every((a) => a !== null);
-
-  async function submit() {
-    setError(null);
-    setSubmitted(true);
-    const { data, error } = await supabase
-      .from('quiz_attempts')
-      .insert({ document_id: doc.id, answers })
-      .select('score')
-      .single();
-    if (error) setError(`Score shown, but it was not saved: ${error.message}`);
-    else setSavedScore(data.score);
-  }
-
-  function retake() {
-    setAnswers(quiz.map(() => null));
-    setSubmitted(false);
-    setSavedScore(null);
-    setError(null);
-  }
-
-  function saveSummary(kind: SummaryKind) {
-    if (!doc.summary?.trim()) {
-      setError('This lecture has no summary to export.');
-      return;
-    }
-    const file = summaryExport(doc.title, doc.summary, kind);
-    setChoosingFormat(false);
-    if (!downloadTextFile(file.name, file.body, file.mime)) {
-      setError('Open the app in a browser to download the summary.');
-    }
-  }
-
   return (
-    <ScrollView contentContainerStyle={styles.pad}>
-      <Pressable accessibilityRole="button" style={tap} onPress={onBack}><Text style={styles.link}>‹ Back</Text></Pressable>
-      <Text accessibilityRole="header" style={styles.title}>{doc.title}</Text>
-      {doc.page_count != null && <Text style={styles.meta}>{doc.page_count} page(s)</Text>}
-      {doc.sampled && (
-        <Text style={styles.meta}>Long recording: the summary and quiz use parts taken from across it, not every word.</Text>
-      )}
-
-      <Text accessibilityRole="header" style={styles.heading}>Summary</Text>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Summary language" style={styles.exports}>
-        {LANGUAGE_OPTIONS.map((o) => (
-          <Pressable key={o.id} accessibilityRole="radio" accessibilityState={{ checked: language === o.id }}
-            style={[styles.choice, language === o.id && styles.optionOn]} onPress={() => chooseLanguage(o.id)}>
-            <Text style={styles.choiceText}>{language === o.id ? '● ' : ''}{o.label}</Text>
-          </Pressable>
-        ))}
-      </View>
-      <Translated documentId={doc.id} language={language} original={doc.summary} />
-      <Pressable accessibilityRole="button" style={styles.button} onPress={() => { setError(null); setChoosingFormat((open) => !open); }}>
-        <Text style={styles.buttonText}>Save</Text>
-      </Pressable>
-      {choosingFormat && (
-        <View style={styles.exports}>
-          <Text style={styles.meta}>Choose a file type</Text>
-          <Pressable accessibilityRole="button" style={styles.choice} onPress={() => saveSummary('md')}>
-            <Text style={styles.choiceText}>.md</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" style={styles.choice} onPress={() => saveSummary('txt')}>
-            <Text style={styles.choiceText}>.txt</Text>
-          </Pressable>
-        </View>
-      )}
-
-      <StudyBuddy documentId={doc.id} />
-
-      <Flashcards documentId={doc.id} />
-
-      <Text accessibilityRole="header" style={styles.heading}>Quiz</Text>
-      {quiz.map((q, qi) => (
-        <View key={qi} accessibilityRole="radiogroup" style={styles.question}>
-          <Text style={styles.q}>{qi + 1}. {q.question}</Text>
-          {q.options.map((opt, oi) => {
-            const chosen = answers[qi] === oi;
-            const isCorrect = q.correct_index === oi;
-            // Text marker so right/wrong/chosen never rely on colour alone.
-            const mark = submitted
-              ? (isCorrect ? (chosen ? '✓ Your answer, correct' : '✓ Correct answer') : chosen ? '✗ Your answer, wrong' : null)
-              : (chosen ? '● Selected' : null);
-            return (
-              <Pressable
-                key={oi}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: chosen, disabled: submitted }}
-                disabled={submitted}
-                onPress={() => setAnswers((cur) => cur.map((a, i) => (i === qi ? oi : a)))}
-                style={[
-                  styles.option,
-                  chosen && styles.optionOn,
-                  submitted && isCorrect && styles.correct,
-                  submitted && chosen && !isCorrect && styles.wrong,
-                ]}
-              >
-                <Text style={styles.optionText}>{opt}</Text>
-                {mark && <Text style={styles.mark}>{mark}</Text>}
-              </Pressable>
-            );
-          })}
-          {submitted && answers[qi] !== q.correct_index && <ExplainAnswer documentId={doc.id} questionIndex={qi} language={language} />}
-        </View>
-      ))}
-
-      {submitted ? (
-        <>
-          <Text style={styles.score}>Score: {score} / {quiz.length}</Text>
-          <Pressable accessibilityRole="button" style={styles.button} onPress={retake}><Text style={styles.buttonText}>Retake</Text></Pressable>
-        </>
-      ) : (
-        <Pressable accessibilityRole="button" style={[styles.button, !allAnswered && styles.disabled]} onPress={submit} disabled={!allAnswered}>
-          <Text style={styles.buttonText}>Submit answers</Text>
+    <View style={styles.screen}>
+      <View style={styles.gutter}>
+      <View style={styles.column}>
+        <Pressable accessibilityRole="button" style={(s) => [styles.back, isHovered(s) && styles.hover]} onPress={onBack}>
+          <View style={styles.backIcon}><Text style={styles.backArrow}>←</Text></View>
+          <Text style={styles.link}>{backLabel}</Text>
         </Pressable>
-      )}
-      <ShareMaterial documentId={doc.id} />
-      {error && <Text style={styles.error}>{error}</Text>}
-    </ScrollView>
+        <View style={styles.head}>
+          <View style={styles.fileIcon}><Text style={styles.fileIconText}>{doc.kind === 'AUDIO' ? 'REC' : 'PDF'}</Text></View>
+          <View style={styles.headText}>
+            <Text accessibilityRole="header" numberOfLines={2} style={[styles.title, narrow && styles.titleNarrow]}>{doc.title}</Text>
+            <Text style={styles.meta}>
+              {[doc.page_count != null ? `${doc.page_count} pages` : '', courseCode,
+                new Date(doc.created_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })]
+                .filter(Boolean).join(' • ')}
+            </Text>
+          </View>
+          {/* Kept together, so on a phone they never split onto two lines. */}
+          <View style={styles.headActions}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Share this lecture" style={(s) => [styles.iconButton, isHovered(s) && styles.hover]} onPress={() => open('share')}>
+              <ShareIcon color={c.ink} />
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Download summary" style={(s) => [styles.iconButton, isHovered(s) && styles.hover]}
+              onPress={() => { open('summary'); setChoosingFormat(true); }}>
+              <SaveIcon color={c.ink} />
+            </Pressable>
+          </View>
+        </View>
+        {doc.sampled && (
+          <Text style={styles.meta}>Long recording: the summary and quiz use parts taken from across it, not every word.</Text>
+        )}
+        <View accessibilityRole="tablist" style={[styles.tabs, narrow && styles.tabsNarrow]}>
+          {TABS.map(([id, label]) => (
+            <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: tab === id }} aria-selected={tab === id}
+              style={(s) => [styles.tab, narrow && styles.tabNarrow, isHovered(s) && styles.hover, tab === id && styles.tabOn]} onPress={() => open(id)}>
+              <Text style={[styles.tabText, narrow && styles.tabTextNarrow, tab === id && styles.tabTextOn]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {error && <Text style={styles.error}>{error}</Text>}
+      </View>
+      </View>
+
+      {/* Every panel stays mounted, so answers, the chat and a card session survive switching tabs. */}
+      <View ref={viewport} style={styles.screen}>
+      <ScrollView ref={scroll} style={styles.scroller} contentContainerStyle={[styles.column, styles.pad]}
+        onLayout={(e) => setRoom(e.nativeEvent.layout.height)}
+        scrollEventThrottle={50} onScroll={(e) => onSummaryScroll.current?.(e)}>
+        <View style={[styles.panel, tab !== 'summary' && styles.hidden]}>
+          <SummaryWorkspace doc={doc} concepts={topics} active={tab === 'summary'} scroll={scroll} viewport={viewport}
+            onScrollRef={onSummaryScroll} choosingFormat={choosingFormat} setChoosingFormat={setChoosingFormat}
+            onAsk={(text) => { setDraft({ text, n: Date.now() }); open('ask'); }} />
+        </View>
+
+        <View style={[styles.panel, tab !== 'ask' && styles.hidden]}>
+          <StudyBuddy documentId={doc.id} height={Math.max(360, room - 36)} draft={draft} />
+        </View>
+
+        <View style={[styles.panel, tab !== 'cards' && styles.hidden]}>
+          <Flashcards documentId={doc.id} />
+        </View>
+
+        <View style={[styles.panel, tab !== 'quiz' && styles.hidden]}>
+          <Quiz documentId={doc.id} title={doc.title} quiz={quiz}
+            onTop={() => scroll.current?.scrollTo({ y: 0, animated: false })} onBack={() => open('summary')} />
+        </View>
+
+        <View style={[styles.panel, tab !== 'share' && styles.hidden]}>
+          <ShareMaterial documentId={doc.id} />
+        </View>
+      </ScrollView>
+      </View>
+    </View>
   );
 }
 
+// "hovered" exists on web only.
+const isHovered = (state: { pressed: boolean }) => !!(state as { hovered?: boolean }).hovered;
+
+// Keeps room for the scrollbar above and inside the scroll area, so both have the same edges.
+const SCROLLBAR = { scrollbarGutter: 'stable' } as object;
+
 function makeStyles(c: Colors) {
   return StyleSheet.create({
-  pad: { gap: 10, paddingBottom: 24 },
+  screen: { flex: 1 },
+  // The bottom padding leaves room for the focus outline of the tabs.
+  gutter: { overflow: 'hidden', paddingBottom: 4, ...SCROLLBAR },
+  scroller: { ...SCROLLBAR },
+  // Centred on wide screens. The padding keeps focus rings whole.
+  column: { width: '100%', maxWidth: PAGE_MAX, alignSelf: 'center', paddingHorizontal: 4 },
+  pad: { paddingTop: 8, paddingBottom: 24 },
+  panel: { gap: 12 },
+  hidden: { display: 'none' },
+  back: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, minHeight: 44, paddingLeft: 8, paddingRight: 14, borderRadius: 999, borderWidth: 1, borderColor: c.line, marginTop: 4, marginBottom: 10 },
+  backIcon: { width: 28, height: 28, borderRadius: 999, backgroundColor: c.purple, alignItems: 'center', justifyContent: 'center' },
+  backArrow: { color: c.onPurple, fontWeight: '800', fontSize: 15, lineHeight: 18 },
+  // A light purple wash under the pointer.
+  hover: { backgroundColor: 'rgba(185, 154, 232, 0.25)', borderColor: c.purple },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  tab: { minHeight: 44, minWidth: 108, paddingHorizontal: 18, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: c.cream, borderWidth: 1, borderColor: c.purple, ...({ transitionDuration: '150ms' } as object) },
+  // Five tabs share one row on a phone.
+  tabNarrow: { flexGrow: 1, minWidth: 44, paddingHorizontal: 4 },
+  tabsNarrow: { gap: 4 },
+  tabOn: { backgroundColor: c.purple },
+  tabText: { color: c.ink, fontWeight: '700' },
+  tabTextNarrow: { fontSize: 12.5 },
+  tabTextOn: { color: c.onPurple },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headText: { flex: 1, minWidth: 0 },
+  headActions: { flexDirection: 'row', gap: 8 },
+  fileIcon: { width: 44, height: 48, borderRadius: 12, backgroundColor: c.purple, alignItems: 'center', justifyContent: 'center' },
+  fileIconText: { color: c.onPurple, fontWeight: '800', fontSize: 12 },
+  iconButton: { width: 44, height: 44, borderRadius: 14, backgroundColor: c.cream, borderWidth: 1, borderColor: c.purple, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 24, fontWeight: '800', color: c.ink },
-  heading: { fontWeight: '800', fontSize: 18, color: c.ink, marginTop: 12 },
+  titleNarrow: { fontSize: 18 },
   meta: { color: c.muted },
-  link: { color: c.coral, fontWeight: '700' },
-  question: { gap: 8, marginTop: 8, backgroundColor: c.card, borderRadius: 18, padding: 14, boxShadow: c.shadow },
-  q: { fontWeight: '800', color: c.ink },
-  option: { backgroundColor: c.cream, borderRadius: 14, padding: 12, minHeight: 44, justifyContent: 'center' },
-  optionText: { color: c.ink },
-  optionOn: { backgroundColor: c.chips[1].bg },
-  correct: { backgroundColor: c.chips[2].bg },
-  wrong: { backgroundColor: c.chips[0].bg },
-  score: { fontSize: 18, fontWeight: '800', marginTop: 12, color: c.green },
-  mark: { color: c.ink, fontWeight: '700', fontSize: 12, marginTop: 4 },
-  exports: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
-  choice: { backgroundColor: c.cream, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10 },
-  choiceText: { color: c.ink, fontWeight: '700' },
-  button: { backgroundColor: c.coral, borderRadius: 999, padding: 14, alignItems: 'center', marginTop: 8 },
-  disabled: { opacity: 0.5 },
-  buttonText: { color: c.onAccent, fontWeight: '700' },
+  link: { color: c.ink, fontWeight: '700' },
   error: { color: c.danger },
   });
 }

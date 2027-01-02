@@ -17,9 +17,26 @@ test('picks the pages that share words with the question, in page order', () => 
   assert.deepEqual(numbers('What is a QUEUE?'), [3]);
 });
 
-test('finds nothing when the lecture does not mention the subject', () => {
-  assert.deepEqual(numbers('What is photosynthesis?'), []);
-  assert.deepEqual(numbers('What is photosynthesis?', ['How does a heap work?']), []);
+test('a subject no page names sends the lecture, so the model can judge', () => {
+  assert.deepEqual(numbers('What is photosynthesis?'), [1, 2, 3, 4]);
+  assert.deepEqual(numbers('What is photosynthesis?', ['How does a heap work?']), [1, 2, 3, 4]);
+});
+
+// The two questions Study Buddy refused: slides that never say "key concepts".
+const slides = Array.from({ length: 30 }, (_, i) => page(i + 1, 'Software maintenance. ' + 'Teams fix defects and plan releases. '.repeat(15)));
+slides[24] = page(25, 'Types of software maintenance: Corrective, Adaptive, Perfective, Preventive.');
+const sent = (question: string, earlier: string[] = []) => pickPages(slides, question, earlier, 8000).map((p) => p.page_number);
+
+test('a question about the whole lecture reaches every page within the budget', () => {
+  for (const q of ['What are the key concepts?', 'Explain this lecture simply.']) {
+    assert.equal(sent(q).length, 30, q);
+    assert.equal(sent(q, ['What is a defect?']).length, 30, q);
+    assert.ok(pickPages(slides, q, [], 8000).reduce((n, p) => n + p.text.length, 0) <= 8000, q);
+  }
+});
+
+test('the page listing the maintenance types is picked for the question about them', () => {
+  assert.ok(sent('What are the four types of software maintenance explained in this lecture?').includes(25));
 });
 
 test('a follow-up without a subject uses the earlier question', () => {

@@ -20,6 +20,11 @@ test('rejects invented pages, missing citations and bad shapes', () => {
   ]) assert.equal(validateChat(raw, sent), null, JSON.stringify(raw)?.slice(0, 60));
 });
 
+test('an answer from the summary may cite no page, but never an invented one', () => {
+  assert.deepEqual(validateChat({ ...good, pages: [] }, sent, true)?.pages, []);
+  assert.equal(validateChat({ ...good, pages: [3] }, sent, true), null);
+});
+
 test('parseHistory keeps the last two well-formed exchanges, shortened', () => {
   const turn = (q: string) => ({ question: q, answer: 'a'.repeat(900) });
   const out = parseHistory([turn('one'), turn('two'), turn('three')]);
