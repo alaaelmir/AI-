@@ -81,10 +81,10 @@ function AppShell() {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     const style = document.createElement('style');
     // An input marked ringless sits in a box that draws the focus ring for it.
-    style.textContent = ':focus{outline:2px solid #5c4dff;outline-offset:2px;}[data-ringless]:focus{outline:none;}';
+    style.textContent = `:focus{outline:2px solid ${colors.ink};outline-offset:2px;}[data-ringless]:focus{outline:none;}`;
     document.head.appendChild(style);
     return () => { style.remove(); };
-  }, []);
+  }, [colors.ink]);
 
   // Before the loading check: offline, restoring an expired session can take a long time.
   if (savedUser && ((!online && (!session || startedOffline.current)) || (failed && !session))) {

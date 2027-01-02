@@ -12,7 +12,7 @@ prose, so taking them from it would repeat its sentences and usually find no exa
 
 A new `study-notes` Edge Function writes up to 5 examples and 8 definitions from up to 12,000
 characters of the stored page text, only when the owner asks. The result is validated as a whole
-(`_shared/validate-notes.ts`) and saved in `study_notes` (migration 0035). Each new request counts
+(`_shared/validate-notes.ts`) and saved in `study_notes` (migration 0036). Each new request counts
 against the 20 lecture runs per day. An empty list is a valid answer and its section is hidden.
 
 ## Consequences

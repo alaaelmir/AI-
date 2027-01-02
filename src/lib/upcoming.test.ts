@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { daysLeft } from './dates.ts';
 import type { Item } from './types';
-import { filterUpcoming, groupUpcoming, type UpcomingFilter } from './upcoming.ts';
+import { dueDateText, dueLabel, filterUpcoming, groupUpcoming, splitFeatured, type UpcomingFilter } from './upcoming.ts';
 
 const now = new Date('2026-12-15T12:00:00.000Z');
 
@@ -78,11 +78,11 @@ test('filterUpcoming returns an empty list when nothing matches', () => {
 
 const grouped = (list: Item[]) => groupUpcoming(list, now).map((s) => [s.title, s.items.map((i) => i.id)]);
 
-test('groupUpcoming splits into overdue, this week and later, keeping the order', () => {
+test('groupUpcoming splits into overdue, next 7 days and later, keeping the order', () => {
   const later = item('later', 'exam', 'math', '2027-01-20T12:00:00.000Z');
   assert.deepEqual(grouped([...items, later]), [
     ['Overdue', ['late-hw', 'late-exam']],
-    ['This week', ['next-hw', 'next-exam']],
+    ['Next 7 days', ['next-hw', 'next-exam']],
     ['Later', ['later']],
   ]);
 });
@@ -96,13 +96,32 @@ test('groupUpcoming uses the same boundaries as daysLeft', () => {
   ];
   assert.deepEqual(grouped(edge), [
     ['Overdue', ['day-ago']],
-    ['This week', ['hours-ago', 'in-7']],
+    ['Next 7 days', ['hours-ago', 'in-7']],
     ['Later', ['after-7']],
   ]);
   assert.equal(daysLeft(edge[2].due_at, now), 7);
 });
 
 test('groupUpcoming leaves out empty sections', () => {
-  assert.deepEqual(grouped([items[2]]), [['This week', ['next-hw']]]);
+  assert.deepEqual(grouped([items[2]]), [['Next 7 days', ['next-hw']]]);
   assert.deepEqual(grouped([]), []);
+});
+
+test('dueLabel says today and tomorrow instead of in 0 days and in 1 day', () => {
+  assert.equal(dueLabel(-2), 'overdue');
+  assert.equal(dueLabel(0), 'today');
+  assert.equal(dueLabel(1), 'tomorrow');
+  assert.equal(dueLabel(3), 'in 3 days');
+});
+
+test('dueDateText uses the local calendar day', () => {
+  const due = '2027-01-04T22:59:00.000Z';
+  const d = new Date(due);
+  assert.equal(dueDateText(due), `${d.toLocaleString('en', { weekday: 'short' })} ${d.getDate()} ${d.toLocaleString('en', { month: 'short' })}`);
+});
+
+test('splitFeatured keeps the next item out of the list', () => {
+  assert.deepEqual(splitFeatured(items, now), { featured: items[2], rest: [items[0], items[1], items[3]] });
+  assert.deepEqual(splitFeatured([items[0], items[1]], now), { featured: items[0], rest: [items[1]] });
+  assert.deepEqual(splitFeatured([], now), { featured: null, rest: [] });
 });

@@ -1,4 +1,4 @@
--- Test for migration 0035 (study notes). Rolls back.
+-- Test for migration 0036 (study notes). Rolls back.
 -- Success: the last notice reads "ALL STUDY NOTES TESTS PASSED".
 
 begin;

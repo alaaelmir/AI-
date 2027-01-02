@@ -7,6 +7,10 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 
 ## [Unreleased]
 
+### Changed
+- Upcoming shows exam, assignment and due-this-week counts under the title, then the filters and every open exam and assignment. Save, edit, delete, hours and export still work.
+- Profile has Overview and Settings tabs. Overview shows the student's XP, streak, weekly goal, badges and courses. Settings keeps name, photo, rewards, notifications, dark mode and log out. `#settings` opens the Settings tab.
+
 ### Fixed
 - Quiz explanations stay in the language of the quiz: the summary language choice no longer translates them, and the AI is told which language to write in (#126).
 - Study Buddy no longer says a lecture does not cover questions such as "What are the key concepts?": it now also reads the summary, and sends pages even when no word matches (#108).
@@ -24,9 +28,12 @@ Categories: **Added**, **Changed**, **Fixed**, **Removed**.
 - Study Buddy is a chat window with message bubbles, a typing indicator and the question box at the bottom.
 - Flashcards open on Study now and the deck, with the due, learning and mastered counts below; studying adds card flip, Previous, Next and Shuffle.
 - The summary has numbered collapsible sections, a clickable contents list and key concepts, reading progress and PDF export. It opens in its original language and is translated only on request.
-- "Find examples and definitions" on the summary adds both as sections with contents links, written by the AI from the lecture (FR-3.24, migration 0035).
+- "Find examples and definitions" on the summary adds both as sections with contents links, written by the AI from the lecture (FR-3.24, migration 0036).
 - The lecture page's five tabs share one width, alignment and spacing, with a clearer back button and header.
 - The Share tab shows who has access (with confirmation before removing it), and checks the email before sharing.
+- The dashboard shows the study streak: a flame with the day count beside the greeting, and a streak card with the week and a quote that changes on each visit under the copilot. It replaces the "Your progress" card and holds the XP, weekly goal and badges.
+- Removed the "Next up" card from the dashboard: it repeated "Study today" and the calendar.
+- The copilot has an animated robot, and on wide screens sits under Next up.
 - New look: cream pages with pastel cards, a dark sidebar with section names and Log out, and a dashboard with the calendar and day timeline on the right.
 - FR-6.3 accepts the Supabase Auth default session lifetimes (1-hour access token, single-use refresh token without expiry) and is marked Done (#194).
 - Zero Data Retention was turned on in the Groq console on 2027-01-01; the retention review and NFR-7 status record it (#192).

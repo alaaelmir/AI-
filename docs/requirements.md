@@ -276,8 +276,8 @@ object is not used.
 | LLM API | Study plans, lecture summaries and quizzes | OpenAI-compatible HTTP API; Groq `openai/gpt-oss-120b`; set by `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` as Edge Function secrets |
 | Transcription API | Lecture recordings | Groq Whisper, `TRANSCRIBE_MODEL` |
 | Supabase Auth | Accounts and sessions | Email and password |
-| Supabase Storage | Lecture PDFs | Private `lectures` bucket (PDF, 10 MB) and `recordings` bucket (audio, 25 MB), per-user folder policies |
-| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0034` (no `0024`) in `supabase/migrations/` |
+| Supabase Storage | Lecture PDFs | Private `lectures` bucket (PDF, 10 MB), `recordings` bucket (audio, 25 MB) and `avatars` bucket (jpg, png, webp, 2 MB), per-user folder policies |
+| Supabase Postgres | Persistence | Row-level security; migrations `0001` to `0036` (no `0024`) in `supabase/migrations/` |
 | Supabase Edge Functions | LLM and privileged work | One folder each in `supabase/functions/`; see [architecture.md](architecture.md) |
 | `pg_cron` | Deadline reminders | Scans every 15 minutes (migration `0007`; the extension must be enabled) |
 | Notifications | Reminders | In-app `notifications` rows; no email in v1; push in the Android app after the MVP (#193) |
@@ -385,14 +385,14 @@ noted; **Not built** = no code.
 | FR-3.20 to FR-3.21 | Done | `process-recording`, recording and audio upload on the Documents tab (ADR 0013). Not yet tried with real audio against Groq. |
 | FR-3.22 | Done | `generate-exam`, `submit-exam`, mock exam card on the course screen, migration 0030. |
 | FR-3.23 | Done | "Share with a classmate" on the lecture screen, "Shared with me" on the Documents tab, migration 0034, `material_shares.sql`. |
-| FR-3.24 | Done | `study-notes`, "Find examples and definitions" on the summary, migration 0035, `study_notes_rls.sql` (ADR 0023). Not yet tried against Groq. |
+| FR-3.24 | Done | `study-notes`, "Find examples and definitions" on the summary, migration 0036, `study_notes_rls.sql` (ADR 0023). Not yet tried against Groq. |
 | FR-4.1 to FR-4.7 | Done | Groups and Project screens (owner can delete tasks and the project); membership RLS with 28 SQL assertions; assignment notifies the assignee. |
 | FR-4.8 | Done | `suggest-tasks`, "Suggest a task split" on the project screen (ADR 0014). |
 | FR-4.9, FR-4.10 | Done | `reassign_task()` (migration 0023); per-member counts from `lib/projects.ts`. |
 | FR-5.1 to FR-5.5 | Done | Dashboard: "Study today" list (`lib/today.ts`), next 7 days, overdue, today's sessions, week hours, progress, assigned group tasks. |
 | FR-5.6 | Done | `ask-copilot`, card on the dashboard (ADR 0018). |
 | FR-5.7 | Done | "Performance" card on the dashboard, `lib/analytics.ts`. |
-| FR-8.1 to FR-8.3 | Done | "Your progress" card on the Dashboard, settings in Profile, `lib/rewards.ts`; migration 0019, `study_rewards.sql`. |
+| FR-8.1 to FR-8.3 | Done | Streak card on the Dashboard (`components/StreakCard.tsx`), settings in Profile, `lib/rewards.ts`; migration 0019, `study_rewards.sql`. |
 | FR-10.1, FR-10.2 | Done | Focus timer on the Plan screen, `lib/focus.ts`, `focus_logs`. |
 | FR-10.3, FR-10.4 | Done | Study rooms under Groups, `StudyRooms.tsx`, migration 0026 (ADR 0019). |
 | FR-9.1 to FR-9.4 | Done (web) | `lib/offline-cache.ts`, Offline screen, `public/sw.js`. Offline is detected in the browser only; a native build shows saved lectures only when loading the session fails. |

@@ -22,6 +22,10 @@ export type Colors = {
   tint: { yellow: string; pink: string; olive: string; blue: string };
   // The side rail and bottom bar stay dark in both themes.
   side: { bg: string; text: string; muted: string; on: string; onText: string; brand: string };
+  // The copilot robot: white shell, dark face, glowing eyes.
+  robot: { shell: string; edge: string; screen: string; glow: string };
+  // The study streak: flame colours, the text on the flame, and the streak caption.
+  flame: { outer: string; inner: string; number: string; text: string };
   chips: ChipTone[];
   // Pastel purple for buttons and the active choice on the lecture page; dark text on it.
   purple: string;
@@ -48,6 +52,8 @@ export const light: Colors = {
   side: { bg: '#141414', text: '#f5eedb', muted: '#b1ac9b', on: '#f5eedb', onText: '#141414', brand: '#f0bde4' },
   purple: '#b99ae8',
   onPurple: '#161616',
+  robot: { shell: '#ffffff', edge: '#c9c4b6', screen: '#141414', glow: '#5fe3e8' },
+  flame: { outer: '#ff9600', inner: '#ffc800', number: '#2b1400', text: '#9a4d00' },
   chips: [
     { bg: '#ffdfc9', fg: '#93370f' },
     { bg: '#eadcff', fg: '#5a31c9' },
@@ -77,6 +83,8 @@ export const dark: Colors = {
   side: { bg: '#050505', text: '#f5eedb', muted: '#b1ac9b', on: '#f5eedb', onText: '#141414', brand: '#f0bde4' },
   purple: '#b99ae8',
   onPurple: '#161616',
+  robot: { shell: '#ffffff', edge: '#c9c4b6', screen: '#141414', glow: '#5fe3e8' },
+  flame: { outer: '#ff9600', inner: '#ffc800', number: '#2b1400', text: '#ffb347' },
   chips: [
     { bg: '#3d2a1c', fg: '#ffbd94' },
     { bg: '#2c2740', fg: '#d2c6ff' },
