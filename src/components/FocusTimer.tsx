@@ -39,6 +39,8 @@ export default function FocusTimer() {
   const [logs, setLogs] = useState<Log[]>([]);
   const [error, setError] = useState<string | null>(null);
   const saving = useRef(false);
+  const [assignments, setAssignments] = useState<{ id: string; title: string }[]>([]);
+  const [itemId, setItemId] = useState<string | null>(null); // the assignment to study for, if any
 
   const loadLogs = useCallback(async () => {
     const { data, error } = await supabase.from('focus_logs')
@@ -46,6 +48,13 @@ export default function FocusTimer() {
     if (error) setError('Could not load your focus history.');
     else setLogs(data);
   }, []);
+
+  // Read again each time the card opens, so a new assignment is offered.
+  useEffect(() => {
+    if (!open) return;
+    void supabase.from('items').select('id, title').eq('type', 'assignment').eq('done', false).order('due_at')
+      .then(({ data }) => setAssignments(data ?? []));
+  }, [open]);
 
   useEffect(() => {
     loadLogs();
@@ -81,9 +90,16 @@ export default function FocusTimer() {
     setError(null);
     const minutes = Math.floor(focusedMs(run, Date.now()) / 60_000);
     if (minutes >= 1) {
-      const { error } = await supabase.from('focus_logs').insert({
+      const row = {
         started_at: new Date(run.startedAt).toISOString(), focus_minutes: minutes, completed: completed && !run.skippedMs, objective: run.objective,
-      });
+      };
+      // No item_id at all when the session is for nothing specific.
+      const withItem: typeof row & { item_id?: string } = run.itemId ? { ...row, item_id: run.itemId } : row;
+      let { error } = await supabase.from('focus_logs').insert(withItem);
+      // The assignment was deleted while the timer ran: keep the time anyway.
+      if (run.itemId && (error?.code === '42501' || error?.code === '23503')) {
+        ({ error } = await supabase.from('focus_logs').insert(row));
+      }
       // 23505: already saved, for example by another tab.
       if (error && error.code !== '23505') {
         setError('Could not save this session. Check your connection and press Stop to try again.');
@@ -106,7 +122,9 @@ export default function FocusTimer() {
     setMenu(null);
     setResetting(false);
     setOpen(true);
-    keep({ config, startedAt: Date.now(), pausedAt: null, pausedMs: 0, objective: objective.trim().slice(0, 200) });
+    keep({ config, startedAt: Date.now(), pausedAt: null, pausedMs: 0, objective: objective.trim().slice(0, 200),
+      itemId: assignments.find((a) => a.id === itemId)?.id,
+    });
   }
 
   const stats = focusStats(logs, new Date(now));
@@ -124,6 +142,8 @@ export default function FocusTimer() {
   const phase = done ? 'Finished' : onBreak ? 'Break' : 'Focus';
   const mode = custom ? 'custom'
     : MODES.find((m) => m.focus === focus && m.rest === rest && m.rounds === rounds)?.id ?? 'custom';
+
+  const studyingFor = assignments.find((a) => a.id === run?.itemId)?.title;
 
   function toggle() {
     if (!run) return start();
@@ -161,6 +181,7 @@ export default function FocusTimer() {
       </View>
       {run && !done && <Text style={styles.round}>Round {state?.round} of {run.config.rounds}</Text>}
       {run && run.objective !== '' && <Text style={styles.objective}>{run.objective}</Text>}
+      {studyingFor && <Text style={styles.objective}>For {studyingFor}</Text>}
 
       <View style={styles.controls}>
         <Pressable accessibilityRole="button" accessibilityLabel="Reset" disabled={!run} onPress={reset}
@@ -229,6 +250,22 @@ export default function FocusTimer() {
             </View>
           )}
         </>
+      )}
+
+      {!run && assignments.length > 0 && (
+        <View accessibilityRole="radiogroup" accessibilityLabel="Studying for" style={styles.modes}>
+          <Text style={styles.modeLabel}>Studying for</Text>
+          {[{ id: null, title: 'Nothing specific' }, ...assignments].map((a) => {
+            const on = (assignments.some((x) => x.id === itemId) ? itemId : null) === a.id;
+            return (
+              <Pressable key={a.id ?? 'none'} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on}
+                style={[styles.mode, on && styles.modeOn]} onPress={() => setItemId(a.id)}>
+                <Text numberOfLines={1} style={[styles.modeText, on && styles.modeTextOn]}>{a.title}</Text>
+              </Pressable>
+            );
+          })}
+          {itemId && <Text style={styles.meta}>The time you focus is added to its logged hours.</Text>}
+        </View>
       )}
 
       <Pressable accessibilityRole="button" style={styles.main} onPress={() => (run ? finish(done) : start())}>

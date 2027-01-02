@@ -109,7 +109,7 @@ defaulting to `auth.uid()`.
 | `study_notes` | Examples and definitions of a lecture | One row per lecture. Owner reads; only `study-notes` writes. |
 | `reward_settings`, `xp_events` | Reward on/off and weekly goal; points earned | Owner reads both and edits settings. Only triggers write points, once per event. |
 | `busy_times` | Weekly times with no study | Owner adds and deletes. Read by `generate-plan` and `reschedule-session`; labels are not sent to the LLM. |
-| `focus_logs` | Saved focus sessions | Owner reads, adds and deletes; no updates. The running timer is kept on the device. |
+| `focus_logs` | Saved focus sessions | Owner reads, adds and deletes; no updates. The running timer is kept on the device. A session may name one of the owner’s assignments; a trigger then adds the time to its `hours_logged` (migration 0037). |
 | `study_rooms`, `study_room_members`, `study_room_goals` | Shared timer and goals | Membership RLS. The timer is written only by `control_room_timer()` (ADR 0019). Realtime reloads open rooms. |
 | `quiz_attempts` | A submitted quiz | Answers, score, total. A trigger calculates score and total; clients send only the answers. |
 | `document_jobs` | One row per processing run | Rate limit (20 per 24 h). Service role only. |
